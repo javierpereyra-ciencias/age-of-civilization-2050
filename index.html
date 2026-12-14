@@ -1,0 +1,21 @@
+<!doctype html><html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Age of Civilization • 2050</title><link rel="icon" href="data:,"></head>
+<body>
+<canvas id="world"></canvas>
+<div id="intro">
+ <div class="brand"><i class="logo"></i> PROYECTO AUSTRAL</div>
+ <section><div class="eyebrow">ESTRATEGIA EN TIEMPO REAL</div>
+ <h1>AGE OF<br>CIVILIZATION<br><em>2050</em></h1>
+ <div class="row"><button class="primary" id="start">Iniciar partida <i data-lucide="arrow-right"></i></button><button data-act="help">Cómo jugar</button></div></section>
+ <footer>01 &nbsp; / &nbsp; VALLE PATAGÓNICO</footer>
+</div>
+<div id="hud" hidden>
+ <div id="bars"></div><div id="box" hidden></div>
+ <header class="panel row"><i class="logo"></i><b>AUSTRAL</b><div id="stats" class="row"></div></header>
+ <div id="goal" class="panel"></div>
+ <div class="panel row" id="tools"><span id="time"></span><button data-act="sound" title="Sonido"></button><button data-act="help" title="Cómo jugar (H)"><i data-lucide="circle-help"></i></button><button data-act="pause" title="Pausa (P)"><i data-lucide="pause"></i></button></div>
+ <div id="map" class="panel"><canvas width="240" height="240" id="mini"></canvas></div>
+ <div class="row panel" id="commands"></div>
+ <div id="quick" class="panel"></div><div id="toast" hidden></div><div id="tip" class="panel" hidden></div>
+</div>
+<div id="overlay" hidden><article class="panel"></article></div>
+<script type="module" src="/main.js"></script></body></html>

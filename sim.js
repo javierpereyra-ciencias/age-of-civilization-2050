@@ -1,0 +1,511 @@
+// A* con vecindad de ocho celdas. No permite atajos entre dos obstáculos.
+// La cola admite prioridades repetidas para que relajar una arista no
+// requiera buscar entradas previas en el montículo.
+function push(heap, item) {
+  let i = heap.length
+  while (i > 0) {
+    const p = (i - 1) >> 1
+    if (heap[p][0] <= item[0]) break
+    heap[i] = heap[p]
+    i = p
+  }
+  heap[i] = item
+}
+function pop(heap) {
+  const head = heap[0], last = heap.pop()
+  if (heap.length) {
+    let i = 0
+    while (2 * i + 1 < heap.length) {
+      let k = i * 2 + 1
+      if (k + 1 < heap.length && heap[k + 1][0] < heap[k][0]) k++
+      if (heap[k][0] >= last[0]) break
+      heap[i] = heap[k]
+      i = k
+    }
+    heap[i] = last
+  }
+  return head[1]
+}
+import {blocked, river, bridge} from './world.js'
+const buildings = ['house','solar','wind','hydro','factory','tower','lab','nuclear']
+const design = (name, metal, crystal, time, radius, hp, power, desc, extra={}) =>
+  ({name,metal,crystal,time,radius,hp,power,desc,...extra})
+
+export const defs = {
+  hq:design('Centro cívico',0,0,0,4,1500,20,'Produce obreros y sostiene 8 plazas. Su caída elimina la ciudad.',{options:['worker'],cap:8,range:12.5,hit:15,delay:1.2}),
+  house:design('Residencia',85,0,8,2,340,-3,'Suma 8 plazas de población.',{cap:8}),
+  factory:design('Fábrica',180,30,14,3,660,-18,'Produce vehículos terrestres y aéreos.',{options:['tank','drone','heli']}),
+  lab:design('Laboratorio',145,55,12,2.5,460,-16,'Investiga mejoras permanentes para toda tu ciudad.'),
+  tower:design('Torre de defensa',125,25,9,2,550,-9,'Protege un radio de 13. Su cadencia depende de la red.',{range:13,hit:27,delay:1.25}),
+  solar:design('Parque solar',65,0,6,2,240,34,'Genera hasta 34 MW durante el día.'),
+  wind:design('Parque eólico',90,10,8,2,285,24,'Entrega entre 14 y 24 MW según el viento.'),
+  hydro:design('Hidroeléctrica',180,40,14,2,520,65,'Genera 65 MW constantes. Ubicala junto al río, a 6–10 del eje.'),
+  nuclear:design('Central nuclear',290,125,21,2,700,155,'Aporta 155 MW en forma continua.',{requires:'grid'}),
+  worker:design('Obrero',55,0,6,.8,75,0,'Extrae recursos, construye y repara edificios.',{unit:true,speed:4.2,options:buildings}),
+  tank:design('Blindado',105,10,10,.8,260,-4,'Resistente. Bonificación contra edificios.',{unit:true,speed:3.45,range:8,hit:24,delay:1.6}),
+  heli:design('Helicóptero',145,55,13,.8,175,-7,'Unidad aérea rápida de largo alcance.',{unit:true,air:true,speed:6,range:10,hit:19,delay:1,requires:'flight'}),
+  drone:design('Dron',65,25,7,.8,92,-3,'Cruza obstáculos y responde con rapidez.',{unit:true,air:true,speed:7,range:6.5,hit:8,delay:.6,requires:'auto'}),
+  metal:design('Metal',0,0,0,1.6,1,0,'Asigná obreros para extraer metal.'),
+  crystal:design('Cristal',0,0,0,1.6,1,0,'Asigná obreros para extraer cristal.')
+}
+export const techs = {
+  grid:{name:'Red inteligente',metal:95,crystal:55,time:17,desc:'Aumenta la generación un 25 % y habilita la central nuclear.'},
+  auto:{name:'Automatización',metal:115,crystal:60,time:18,desc:'Aumenta la extracción un 60 % y habilita drones.'},
+  flight:{name:'Aeronáutica',metal:160,crystal:95,time:22,requires:'auto',desc:'Habilita la producción de helicópteros.'},
+  shield:{name:'Materiales avanzados',metal:190,crystal:110,time:26,requires:'grid',desc:'Aumenta la salud de los vehículos un 35 %, incluidos los que ya tenés.'}
+}
+const dist = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
+const radius = e => defs[e.type].radius
+const within = (x,z,r=1) => x >= r && z >= r && x <= 120-r && z <= 120-r
+const bases = [{x:28,z:60},{x:94,z:28},{x:94,z:92}]
+const N = 121, count = N*N
+const code = (x,z) => Math.round(z)*N + Math.round(x)
+const decode = k => ({x:k%N,z:Math.floor(k/N)})
+function route(grid, from, to, air) {
+  if (air) return [to]
+  const start = code(from.x,from.z)
+  const cost = new Float32Array(count).fill(Infinity)
+  const prev = new Int32Array(count)
+  const done = new Uint8Array(count)
+  const heap = [[0,start]]
+  cost[start]=0
+  let best=start, nearest=Infinity
+  while(heap.length) {
+    const k = pop(heap)
+    if (done[k]) continue
+    done[k]=1
+    const {x,z}=decode(k)
+    const d=dist({x,z},to)
+    if(d<nearest){nearest=d; best=k}
+    if(d<.75) break
+    for(let dz=-1;dz<=1;dz++) for(let dx=-1;dx<=1;dx++) {
+      const next = k+dz*N+dx
+      if(done[next] || grid[next] || grid[k+dx] || grid[k+dz]) continue
+      const c=cost[k]+(dx && dz ? Math.SQRT2 : 1)
+      if(c>=cost[next]) continue
+      cost[next]=c
+      prev[next]=k
+      push(heap,[c+Math.hypot(to.x-x-dx,to.z-z-dz),next])
+    }
+  }
+  const path=[]
+  for(let k=best;k!==start;k=prev[k]) path.push(decode(k))
+  return path.reverse()
+}
+function nearestOpen(grid, point) {
+  const cx=Math.round(point.x),cz=Math.round(point.z)
+  for(let r=0;r<121;r++) {
+    let best=null, min=Infinity
+    for(let i=-r;i<=r;i++) for(let j=-r;j<=r;j++){
+      if(Math.max(Math.abs(i),Math.abs(j))!==r) continue
+      const x=cx+i,z=cz+j
+      if(!within(x,z)||grid[code(x,z)]) continue
+      const d=dist({x,z},point)
+      if(d<min){min=d;best={x,z}}
+    }
+    if(best) return best
+  }
+  return point
+}
+export function createGame() {
+  let counter=1, revision=0, nextAI=3, alertTime=-15
+  const terrain = new Uint8Array(count)
+  for(let z=0;z<N;z++) for(let x=0;x<N;x++) terrain[code(x,z)]=!within(x,z)||blocked(x,z)
+  const grid = terrain.slice()
+  const entities=[], events=[], byId=new Map()
+  const teams=bases.map((b,i)=>({
+    metal:365,crystal:125,power:0,demand:0,pop:0,cap:0,tech:[],alive:true,
+    wave:i===1?115:185, nextBuild:15+i*9, reserved:0
+  }))
+  // Las órdenes de interfaz solo operan sobre el equipo local. Los rivales
+  // llaman las mismas reglas de costo, proximidad y tiempo desde manage().
+  const local=action=>(id,...args)=>byId.get(id)?.team===0?action(id,...args):'Seleccioná una entidad propia'
+  const g={entities,teams,events,time:0,hour:9,day:1,winner:null,step,order,
+    build:local(build),canBuild:local(canBuild),train:local(train),research:local(research)}
+  function emit(type,e,extra={}) {
+    events.push({type,x:e.x,z:e.z,team:e.team,fromId:e.id,...extra})
+    if(events.length>256) events.shift()
+  }
+  function refreshGrid() {
+    grid.set(terrain)
+    revision++
+    for(const e of entities) {
+      if(defs[e.type].unit) continue
+      const r=radius(e)+.48
+      for(let x=Math.ceil(e.x-r);x<=e.x+r;x++) for(let z=Math.ceil(e.z-r);z<=e.z+r;z++)
+        if(within(x,z)&&dist(e,{x,z})<r) grid[code(x,z)]=1
+    }
+  }
+  function spawn(type,team,x,z,progress=1) {
+    const d=defs[type]
+    const maxHp=Math.round(d.hp*(d.unit&&d.hit&&teams[team].tech.includes('shield')?1.35:1))
+    const e={id:counter++,type,team,x,z,yaw:0,hp:maxHp*(progress||.15),maxHp,progress,
+      queue:[],task:'idle',target:null,path:[],cool:0,repath:0}
+    if(team===-1) e.amount=type==='metal'?3900:2200
+    entities.push(e)
+    byId.set(e.id,e)
+    return e
+  }
+  function updateTeams() {
+    g.hour=(9+g.time/10)%24
+    g.day=Math.min(1,Math.max(0,Math.sin((g.hour-6)*Math.PI/12)*2))
+    teams.forEach(t=>{t.power=t.demand=t.pop=t.cap=t.reserved=0})
+    for(const e of entities) {
+      if(e.team<0 || e.progress<1 || e.hp<=0) continue
+      const d=defs[e.type], t=teams[e.team]
+      if(d.unit) t.pop++
+      t.reserved+=e.type==='lab'?0:e.queue.length
+      t.cap+=d.cap||0
+      e.mw=e.type==='solar'?g.day*d.power:e.type==='wind'?19+5*Math.sin(g.time*.12):d.power
+      if(e.mw<0) t.demand-=e.mw
+      else {
+        if(t.tech.includes('grid')) e.mw*=1.25
+        t.power+=e.mw
+      }
+    }
+    teams.forEach(t=>{
+      t.cap=Math.min(t.cap,64)
+      t.power=Math.round(t.power)
+      t.rate=Math.max(.2,Math.min(1,t.power/Math.max(1,t.demand)))
+    })
+  }
+  const nearest=(a,filter)=>{
+    let best=null,min=Infinity
+    for(const b of entities) {
+      if(b.hp<=0||!filter(b)) continue
+      const d=dist(a,b)
+      if(d<min){best=b;min=d}
+    }
+    return best
+  }
+  function check(e,d) {
+    if(!e||!d||e.team<0||g.winner!==null||e.hp<=0||e.progress<1) return 'Selección no disponible'
+    const t=teams[e.team]
+    if(d.requires&&!t.tech.includes(d.requires)) return 'Requiere '+techs[d.requires].name
+    if(t.metal<d.metal) return 'Falta metal'
+    if(t.crystal<d.crystal) return 'Falta cristal'
+  }
+  function pay(t,d){t.metal-=d.metal;t.crystal-=d.crystal}
+  function canBuild(id,type,x,z) {
+    const e=byId.get(id),d=defs[type]
+    if(e?.type!=='worker'||!buildings.includes(type)) return 'Seleccioná un obrero'
+    const err=check(e,d)
+    if(err) return err
+    const r=d.radius
+    if(!within(x,z,r+1)) return 'Fuera del mapa'
+    if(bridge(z)&&Math.abs(x-river(z))<7+r) return 'Dejá libre el puente'
+    if(type==='hydro'&&(Math.abs(x-river(z))>10||Math.abs(x-river(z))<6)) return 'La hidroeléctrica debe estar en la orilla'
+    if(blocked(x,z)) return 'Terreno inaccesible'
+    for(let i=0;i<12;i++) {
+      const a=i*Math.PI/6
+      if(blocked(x+Math.cos(a)*r,z+Math.sin(a)*r)) return 'Terreno inaccesible'
+    }
+    if(entities.some(b=>!defs[b.type].air && dist({x,z},b)<r+radius(b)+.5)) return 'Lugar ocupado'
+    if(entities.some(b=>b.type==='hq'&&b.team!==e.team&&dist({x,z},b)<15)) return 'Demasiado cerca de otra capital'
+  }
+  function build(id,type,x,z) {
+    const err=canBuild(id,type,x,z)
+    if(err) return err
+    const w=byId.get(id)
+    const b=spawn(type,w.team,x,z,0)
+    refreshGrid()
+    const path=plan(w,b,radius(b)+1.2)
+    if(dist(path.at(-1)||w,b)>radius(b)+2) {
+      entities.pop();byId.delete(b.id);refreshGrid()
+      return 'No hay camino disponible'
+    }
+    pay(teams[w.team],defs[type])
+    assign(w,'build',b)
+  }
+  function enqueue(id,key,tech) {
+    const e=byId.get(id), d=tech?techs[key]:defs[key]
+    const err=check(e,d)
+    if(err) return err
+    const t=teams[e.team]
+    if(tech) {
+      if(e.type!=='lab') return 'Seleccioná un laboratorio'
+      if(t.tech.includes(key)||entities.some(b=>b.team===e.team&&b.queue.some(q=>q.key===key))) return 'Tecnología ya iniciada'
+    } else {
+      if(!d.unit||!defs[e.type].options?.includes(key)) return 'Producción incompatible'
+      if(t.pop+t.reserved>=t.cap) return t.cap>=64?'Límite de 64 unidades':'Sin plazas. Construí una residencia'
+    }
+    if(e.queue.length>=5) return 'Cola llena'
+    pay(t,d)
+    e.queue.push({key,progress:0,tech})
+    if(!tech) t.reserved++
+  }
+  function train(id,key){return enqueue(id,key,false)}
+  function research(id,key){return enqueue(id,key,true)}
+  function produce(e,dt) {
+    const q=e.queue[0],t=teams[e.team]
+    const d=q.tech?techs[q.key]:defs[q.key]
+    q.progress+=dt*t.rate/d.time
+    if(q.progress<1) return
+    if(q.tech) {
+      t.tech.push(q.key)
+      if(q.key==='shield') for(const b of entities) {
+        if(b.team!==e.team||!defs[b.type].unit||!defs[b.type].hit||b.hp<=0) continue
+        b.maxHp=Math.round(b.maxHp*1.35)
+        b.hp=Math.min(b.maxHp,b.hp*1.35)
+      }
+    } else {
+      if(t.pop>=t.cap){q.progress=1;return}
+      const p=vacant({x:e.x,z:e.z+radius(e)+1.5})
+      spawn(q.key,e.team,p.x,p.z)
+      t.pop++
+    }
+    e.queue.shift()
+    emit('complete',e,{text:d.name+' · Listo'})
+  }
+  function vacant(p) {
+    const free=grid.slice()
+    for(const b of entities) if(defs[b.type].unit) {
+      for(let dx=-1;dx<=1;dx++) for(let dz=-1;dz<=1;dz++) free[code(b.x+dx,b.z+dz)]=1
+    }
+    return nearestOpen(free,p)
+  }
+  function plan(u,v,reach) {
+    const air=defs[u.type].air
+    const f=Math.min(1,reach/Math.max(.01,dist(u,v)))
+    const angle=defs[u.type].hit&&reach>4?((u.id%7)-3)*.12:0
+    const dx=(u.x-v.x)*f,dz=(u.z-v.z)*f
+    const goal={x:v.x+dx*Math.cos(angle)-dz*Math.sin(angle),z:v.z+dz*Math.cos(angle)+dx*Math.sin(angle)}
+    let p=air?goal:nearestOpen(grid,goal)
+    if(!air&&reach&&dist(p,v)>reach+.8) p=nearestOpen(grid,v)
+    return route(grid,u,p,air)
+  }
+  function assign(u,task='idle',target=null,dest=null) {
+    u.task=task
+    u.target=target?.id??null
+    u.dest=dest
+    u.path=[]
+    u.repath=0
+  }
+  function order(ids,x,z,targetId) {
+    if(g.winner!==null) return 'Partida terminada'
+    const target=byId.get(targetId)
+    const units=ids.map(id=>byId.get(id)).filter(u=>u&&defs[u.type].unit&&u.team===0)
+    if(!units.length) return 'Seleccioná unidades'
+    let n=0
+    const cols=Math.ceil(Math.sqrt(units.length))
+    for(const u of units) {
+      const worker=u.type==='worker'
+      if(x==null||z==null) assign(u)
+      else if(worker&&target?.team===-1) assign(u,'gather',target)
+      else if(worker&&target?.team===u.team&&!defs[target.type].unit&&target.hp<target.maxHp)
+        assign(u,target.progress<1?'build':'repair',target)
+      else if(!worker&&target?.team>0) assign(u,'attack',target)
+      else {
+        const clamp=v=>Math.min(119,Math.max(1,v))
+        const p={x:clamp(x+2*(n%cols)-(cols-1)),z:clamp(z+2*Math.floor(n/cols)-(Math.ceil(units.length/cols)-1))}
+        assign(u,'move',null,defs[u.type].air?p:nearestOpen(grid,p))
+        n++
+      }
+    }
+  }
+  function navigate(e,v,reach,dt) {
+    if(e.repath<=0||e.revision!==revision) {
+      e.path=plan(e,v,reach)
+      e.repath=e.task==='attack'?1:15
+      e.revision=revision
+    }
+    e.repath-=dt
+    if(!e.path.length) {
+      if(e.task==='move') assign(e)
+      return
+    }
+    let stride=dt*defs[e.type].speed
+    while(e.path.length&&stride>0) {
+      const p=e.path[0],d=dist(e,p)
+      if(d>0) {
+        e.yaw=Math.atan2(p.x-e.x,p.z-e.z)
+        e.x+=(p.x-e.x)*Math.min(1,stride/d)
+        e.z+=(p.z-e.z)*Math.min(1,stride/d)
+      }
+      if(d<=stride) e.path.shift()
+      stride-=d
+    }
+  }
+  function gatherAgain(e) {
+    const node=nearest(e,v=>v.type===e.resource&&v.amount>0)
+    if(node) assign(e,'gather',node)
+    else assign(e)
+  }
+  function tick(e,dt) {
+    if(e.hp<=0||e.team<0||e.progress<1) return
+    const t=teams[e.team],d=defs[e.type]
+    if(e.queue.length) produce(e,dt)
+    let v=byId.get(e.target)
+    if(e.target&&(!v||v.hp<=0)) {
+      if(e.task==='gather') gatherAgain(e)
+      else assign(e)
+      return
+    }
+    if(e.task==='move') {
+      navigate(e,e.dest,0,dt)
+      return
+    }
+    if(e.type==='worker'&&v) {
+      if(e.task==='gather') e.resource=v.type
+      if(dist(e,v)>radius(v)+2) return navigate(e,v,radius(v)+1.15,dt)
+      e.yaw=Math.atan2(v.x-e.x,v.z-e.z)
+      if(e.task==='gather') {
+        const qty=Math.min(v.amount,dt*(v.type==='metal'?3.3:1.9)*(t.tech.includes('auto')?1.6:1))
+        t[v.type]+=qty
+        v.amount-=qty
+        if(v.amount<=0) v.hp=0
+      } else if(v.progress<1) {
+        const delta=Math.min(1-v.progress,dt/defs[v.type].time)
+        v.progress+=delta
+        v.hp=Math.min(v.maxHp,v.hp+delta*v.maxHp*.85)
+        if(v.progress>=1) {
+          emit('complete',v,{text:defs[v.type].name+' · Listo'})
+          assign(e)
+        }
+      } else {
+        const heal=Math.min(v.maxHp-v.hp,dt*20,t.metal*5)
+        t.metal-=heal/5
+        v.hp+=heal
+        if(v.hp>=v.maxHp) assign(e)
+      }
+      return
+    }
+    if(!d.hit) return
+    e.cool=Math.max(0,e.cool-dt*(d.unit?1:t.rate))
+    if(e.team>0&&v?.type==='hq'&&dist(e,v)<18) {
+      const guard=nearest(e,b=>b.team===0&&defs[b.type].hit&&b.type!=='hq'&&dist(e,b)<=d.range+radius(b))
+      if(guard) v=guard
+    }
+    if(!v||dist(e,v)>d.range+radius(v)) {
+      if(v) navigate(e,v,d.range*.7+radius(v),dt)
+      if(e.cool>0) return
+      v=nearest(e,b=>b.team>=0&&b.team!==e.team&&dist(e,b)<=d.range+radius(b))
+      if(!v) return
+    }
+    if(d.unit) e.yaw=Math.atan2(v.x-e.x,v.z-e.z)
+    if(e.cool>0) return
+    e.cool=d.delay
+    emit('shot',e,{toId:v.id,tx:v.x,tz:v.z})
+    v.hp-=d.hit*(e.type==='tank'&&!defs[v.type].unit?1.4:1)
+    if(!v.team&&g.time-alertTime>14) {
+      alertTime=g.time
+      emit('alert',v,{text:defs[v.type].name+' bajo ataque'})
+    }
+  }
+  function manage(i) {
+    const t=teams[i],base=bases[i],all=entities.filter(e=>e.team===i)
+    const of=type=>all.filter(e=>e.type===type)
+    const hq=of('hq')[0],workers=of('worker'), lab=of('lab')[0]
+    if(!hq) return
+    if(workers.length<5&&!hq.queue.length) train(hq.id,'worker')
+    for(const w of workers) if(w.task==='idle') {
+      const site=all.find(b=>b.progress<1)
+      if(site) assign(w,'build',site)
+      else {
+        w.resource=workers.filter(u=>u.task==='gather'&&u.resource==='crystal').length<2&&workers.length>=3?'crystal':'metal'
+        gatherAgain(w)
+      }
+    }
+    const need=t.cap-t.pop-t.reserved<=2?'house':!of('factory').length?'factory':
+      t.demand+12>t.power?'wind':!lab?'lab':!of('tower').length?'tower':null
+    if(need&&g.time>=t.nextBuild&&workers.length&&!all.some(b=>b.progress<1)) {
+      const w=workers[0]
+      for(let j=0;j<32;j++){
+        const a=j*2.4+2.8,r=9+j*.25
+        if(!build(w.id,need,base.x+r*Math.cos(a),base.z+r*Math.sin(a))) {
+          t.nextBuild=g.time+19
+          break
+        }
+      }
+    }
+    if(lab&&lab.progress===1&&!lab.queue.length) {
+      const key=['auto','grid','flight','shield'].find(k=>!t.tech.includes(k))
+      if(key) research(lab.id,key)
+    }
+    const army=all.filter(b=>defs[b.type].unit&&defs[b.type].hit)
+    const armyCap=Math.min(11,6+Math.floor(g.time/120))
+    for(const factory of of('factory')) if(!factory.queue.length&&army.length<armyCap) {
+      const key=army.length%3===2&&t.tech.includes('flight')?'heli':
+        army.length%3===1&&t.tech.includes('auto')?'drone':'tank'
+      train(factory.id,key)
+    }
+    const threat=nearest(base,b=>b.team>=0&&b.team!==i&&dist(b,base)<22)
+    const ready=army.filter(b=>b.task==='idle')
+    if(threat) ready.forEach(u=>assign(u,'attack',threat))
+    else if(g.time>=t.wave&&ready.length>=3) {
+      const target=entities.find(b=>b.team===0&&b.type==='hq')
+      ready.slice(0,Math.min(8,2+Math.floor((g.time-100)/130))).forEach(u=>assign(u,'attack',target))
+      t.wave=g.time+145
+    }
+  }
+  // Separación suave en el mismo plano, sin empujar hacia celdas bloqueadas.
+  function separate(dt) {
+    const units=entities.filter(e=>defs[e.type].unit&&e.hp>0)
+    for(let i=0;i<units.length;i++) for(let j=i+1;j<units.length;j++) {
+      const a=units[i],b=units[j], dx=a.x-b.x,dz=a.z-b.z
+      if(Math.abs(dx)>2||Math.abs(dz)>2||defs[a.type].air!==defs[b.type].air) continue
+      const d=Math.hypot(dx,dz), min=defs[a.type].air?2:1.52
+      if(d>=min)continue
+      const step=Math.min(dt*1.4,(min-d)/2)
+      for(const u of [a,b]){
+        const sign=u===a?1:-1
+        const x=u.x+sign*step*(d?dx/d:1),z=u.z+sign*step*(d?dz/d:0)
+        if(within(x,z)&&(defs[u.type].air||!grid[code(x,z)])){u.x=x;u.z=z}
+      }
+    }
+  }
+  function step(dt) {
+    if(g.winner!==null||!(dt>0)||!Number.isFinite(dt)) return
+    if(dt>.1){while(dt>.1&&g.winner===null){step(.1);dt-=.1} if(dt>0) step(dt);return}
+    g.time+=dt
+    updateTeams()
+    if(g.time>=nextAI) {
+      nextAI=g.time+2
+      for(let i=1;i<=2;i++) if(teams[i].alive) manage(i)
+    }
+    for(const e of entities) tick(e,dt)
+    separate(dt)
+    let rebuild=false
+    for(const e of entities) if(e.type==='hq'&&e.hp<=0) {
+      teams[e.team].alive=false
+      for(const b of entities) if(b.team===e.team) b.hp=0
+      if(e.team) emit('alert',e,{text:'Capital rival eliminada'})
+    }
+    for(let i=entities.length-1;i>=0;i--) {
+      const e=entities[i]
+      if(e.hp>0) continue
+      if(!defs[e.type].unit) rebuild=true
+      if(e.team>=0) emit('destroy',e)
+      entities.splice(i,1)
+      byId.delete(e.id)
+    }
+    if(rebuild) {refreshGrid(); updateTeams()}
+    if(!teams[0].alive) g.winner=-1
+    else if(!teams[1].alive&&!teams[2].alive) g.winner=0
+  }
+  bases.forEach(({x,z},i)=>{
+    const s=i?-1:1
+    spawn('hq',i,x,z)
+    spawn('factory',i,x-8,z-5)
+    spawn('house',i,x+7,z-5)
+    spawn('wind',i,x-8,z+5)
+    spawn('solar',i,x,z+7)
+    const m=spawn('metal',-1,x+11*s,z+6)
+    const c=spawn('crystal',-1,x+12*s,z-1)
+    ;[[i?11:8,i?9:6,m],[11,3,m],[9,-1,c]].forEach(([dx,dz,res])=>{
+      const w=spawn('worker',i,x+dx*s,z+dz)
+      assign(w,'gather',res)
+      w.resource=res.type
+    })
+    spawn('tank',i,x-4,z+4)
+    spawn('tank',i,x+4,z+4)
+    if(!i) spawn('heli',i,x+3,z-7)
+  })
+  for(const [x,z] of [[15,22],[28,28],[45,19],[50,71],[26,96],[45,100],[74,10],[87,44],[101,74],[76,108],[104,98],[68,52]]) {
+    if(!blocked(x,z)&&entities.every(b=>dist({x,z},b)>radius(b)+2))
+      spawn(z%2?'crystal':'metal',-1,x,z)
+  }
+  refreshGrid()
+  updateTeams()
+  return g
+}
