@@ -1,0 +1,47 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Laboratorio visual · Austral</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#081722;color:#eaf6f6;font:16px system-ui}main{max-width:1320px;margin:auto;padding:3vh 3vw}header,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h1{margin:0;font-size:clamp(24px,4vw,40px);letter-spacing:-.04em}small{color:#5ff7cb;letter-spacing:.18em;font-weight:700}nav{justify-content:flex-start;margin:20px 0}button,select,a{font:inherit;color:inherit;padding:8px 14px;border:1px solid #ffffff36;border-radius:6px;background:#152c3a;cursor:pointer;text-decoration:none}button[aria-pressed=true],a{color:#041620;background:#5ff7cb}figure{position:relative;aspect-ratio:16/9;margin:0;overflow:hidden;--cut:45%;border-radius:8px;touch-action:none;cursor:ew-resize}img{display:block;width:100%;position:absolute;inset:0;user-select:none;pointer-events:none}#before{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}figure i{position:absolute;top:0;bottom:0;left:var(--cut);border-left:2px solid white;box-shadow:0 0 6px #000}i:before{position:absolute;top:50%;transform:translate(-51%,-50%);background:white;color:#102433;content:'↔';border-radius:50%;padding:6px;font:bold 21px system-ui}input{width:100%;accent-color:#5ff7cb}p{color:#aabfc7;line-height:1.55}label{display:flex;gap:12px;align-items:center}b{color:#fff}footer{display:flex;justify-content:space-between;margin:8px 0}
+</style>
+<main><header><div><small>AUSTRAL · LABORATORIO VISUAL</small><h1>El valle bajo otra luz</h1></div><a href="../Jugar.html">Abrir el juego</a></header>
+<nav></nav><header><label>Izquierda<select id="left"></select></label><label>Derecha<select id="right"></select></label></header>
+<p>Deslizá la línea. En Capital y Puente podés contrastar el arte conceptual generado con el juego sin interfaz. En las demás vistas se comparan capturas reales de 1280 × 720.</p>
+<figure><img id="after" alt="Versión de la derecha"><img id="before" alt="Versión de la izquierda"><i></i></figure>
+<input type="range" min="0" max="100" value="45" aria-label="Ancho de la imagen de la izquierda">
+<footer><b id="l"></b><b id="r"></b></footer>
+<p>Las dos primeras pruebas de luz y el primer barrio corresponden a iteraciones intermedias. La versión Realista incluye el ajuste posterior de follaje, superficies, modelos y atmósfera. Las capturas comparten reloj y cámara. Los conceptos reinterpretan la perspectiva y no forman parte del render. Elegí Sin luz local frente a Realista para aislar el aporte de las sondas.</p></main>
+<script>
+const get=s=>document.querySelector(s),figure=get('figure'),slider=get('input')
+const versions={conceptos:'Concepto generado',base:'Original · v0.1',previa:'Antes del concepto',sinSondas:'Sin luz local',neutro:'Ensayo A · luz neutra',primerSol:'Ensayo B · sol y niebla',urban:'Primer barrio',rendimiento:'Rendimiento',realista:'Realista',cinematografico:'Cinematográfico'}
+let shot='capital'
+function render(){
+ const match=['capital','puente'].includes(shot)
+ for(const sel of document.querySelectorAll('select')){
+  if(!match&&sel.value==='conceptos')sel.value='base'
+  sel.options[0].disabled=!match
+ }
+ const clean=[get('#left').value,get('#right').value].includes('conceptos')
+ function source(key){
+  if(key==='conceptos')return key+'/'+shot+'.png'
+  const bare=clean&&['rendimiento','realista','cinematografico','sinSondas'].includes(key)
+  return key+'/'+shot+(bare?'-limpia.jpg':'.jpg')
+ }
+ get('#before').src=source(get('#left').value)
+ get('#after').src=source(get('#right').value)
+
+ get('#l').textContent=versions[get('#left').value]
+ get('#r').textContent=versions[get('#right').value]
+ for(const b of document.querySelectorAll('button'))b.setAttribute('aria-pressed',b.value===shot)
+}
+for(const [k,v] of Object.entries({portada:'Introducción',capital:'Capital',detalle:'Acercamiento',puente:'Puente',tarde:'Atardecer',noche:'Noche'})){
+ const b=document.createElement('button');b.textContent=v;b.value=k;b.onclick=()=>{shot=k;render()};get('nav').append(b)
+}
+for(const el of document.querySelectorAll('select')){
+ for(const [k,v] of Object.entries(versions))el.add(new Option(v,k))
+ el.onchange=render
+}
+get('#right').value='realista';render()
+slider.oninput=()=>figure.style.setProperty('--cut',slider.value+'%')
+function move(e){const b=figure.getBoundingClientRect();slider.value=100*(e.clientX-b.left)/b.width;slider.oninput()}
+figure.onpointerdown=e=>{figure.setPointerCapture(e.pointerId);move(e)}
+figure.onpointermove=e=>{if(figure.hasPointerCapture(e.pointerId))move(e)}
+</script></html>

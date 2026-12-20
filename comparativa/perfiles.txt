@@ -1,0 +1,7 @@
+0 Cinematográfico [ 1920, 1080 ]
+1 Rendimiento [ 1299, 731 ]
+2 Realista [ 1813, 1020 ]
+3 Cinematográfico [ 1920, 1080 ]
+4 Rendimiento [ 1299, 731 ]
+5 Realista [ 1813, 1020 ]
+Visor, 54 capturas y dos pares con conceptos, seis cambios, zoom, interfaz y estados OK

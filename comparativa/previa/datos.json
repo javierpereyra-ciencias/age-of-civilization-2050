@@ -1,0 +1,106 @@
+{
+  "kind": "realista",
+  "sha256": "6ca964b6309fa1413e19f1a2a010b75470541e97e8213857681e541cf9ad288d",
+  "chrome": "158.0.8127.108",
+  "samples": [
+    9.6,
+    8,
+    8.8,
+    7.6,
+    9,
+    7.3,
+    8.9,
+    7.5,
+    8.3,
+    7.4,
+    8.7,
+    7,
+    7.9,
+    7.8,
+    9.1,
+    6.8,
+    8.5,
+    7.8,
+    9.5,
+    6.8,
+    8.7,
+    7,
+    8.8,
+    6.9,
+    8.2,
+    8,
+    8.8,
+    6.4,
+    8.5,
+    7.2
+  ],
+  "states": {
+    "portada": {
+      "camera": {
+        "x": 29,
+        "z": 60,
+        "a": 0.55,
+        "d": 39
+      },
+      "time": 0,
+      "hash": "e3e4cbb90474426011bbe742cd8788fb5dc77cb87107b0f86d915e9728d047f8"
+    },
+    "capital": {
+      "camera": {
+        "x": 29,
+        "z": 60,
+        "a": 0.55,
+        "d": 39
+      },
+      "time": 1,
+      "hash": "1f767d161faeb7295fe15ecf669f8d8a25062a1c639cd137dfaf639f2fdf1fdf"
+    },
+    "detalle": {
+      "camera": {
+        "x": 29,
+        "z": 60,
+        "a": 0.55,
+        "d": 23
+      },
+      "time": 3,
+      "hash": "cd614bc25050a4435f8c8c863ea76f5dc08891aedc5681a863062b4b3487ec52"
+    },
+    "puente": {
+      "camera": {
+        "x": 60,
+        "z": 60,
+        "a": 0.55,
+        "d": 23
+      },
+      "time": 3.5,
+      "hash": "cccaa08abf5d872db3acf6a7811f7c0a41cd59b732329382f47a51b29839a1ed"
+    },
+    "tarde": {
+      "camera": {
+        "x": 28,
+        "z": 60,
+        "a": 0.55,
+        "d": 39
+      },
+      "time": 85,
+      "hash": "d43465d552e1195c64b260de5efda49973ba1edcf7e2c5b0ac282d3911cc442d"
+    },
+    "noche": {
+      "camera": {
+        "x": 28,
+        "z": 60,
+        "a": 0.55,
+        "d": 39
+      },
+      "time": 115,
+      "hash": "d27e7e077200e90a5007474156aadacb2f596a9eb1ecf711f1b3148fdd6c1e45"
+    }
+  },
+  "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "pixels": [
+    1280,
+    720
+  ],
+  "median": 8,
+  "p95": 9.5
+}

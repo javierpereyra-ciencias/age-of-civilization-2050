@@ -6,9 +6,16 @@ const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swi
 try{
  const page=await browser.newPage({viewport:{width:1366,height:768}})
  const errors=[]
+ const extras=process.argv.includes('--refuerzos')
  page.on('pageerror',e=>errors.push(e.message))
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
- await page.goto(new URL('./Jugar.html',import.meta.url).href)
+ // El reloj avanza sólo mediante advanceTime. El tiempo que tarda Playwright
+ // entre dos clics no debe darle a un rival turnos de simulación extra.
+ if(!process.argv.includes('--libre')) await page.addInitScript(()=>{
+  const raf=requestAnimationFrame.bind(window)
+  window.requestAnimationFrame=cb=>raf(()=>cb(0))
+ })
+ await page.goto(new URL(process.argv.includes('--base')?'./output/original.html':'./Jugar.html',import.meta.url).href)
  const state=()=>page.evaluate(()=>JSON.parse(window.render_game_to_text()))
  const skip=ms=>page.evaluate(ms=>window.advanceTime(ms),ms)
  const key=k=>page.keyboard.press(k)
@@ -37,12 +44,21 @@ try{
    await key('Space');await skip(200);await click((await own('factory'))[0])
    for(let n=0;n<Math.min(5-f.queue.length,Math.floor(s.teams[0].metal/105));n++)await button('tank')
    console.log(Math.floor(s.seconds),s.teams[0].pop,s.teams[0].cap,Math.floor(s.teams[0].metal),(await own('tank')).length)
-   if((await own('tank')).length>=13)break
+   if((await own('tank')).length>=(extras?15:13))break
    await skip(16700)
  }
  for(let i=0;i<30;i++){
    const s=await state()
    if(s.winner!==null)break
+   if(extras&&i%5===0){
+    await key('Space');await skip(100)
+    const factory=(await own('factory'))[0]
+    if(factory){
+     await click(factory)
+     const team=s.teams[0]
+     for(let k=0;k<Math.min(5-factory.queue.length,Math.floor(team.metal/105),Math.floor(team.crystal/10),team.cap-team.pop-team.reserved);k++)await button('tank')
+    }
+   }
    const h=s.entities.find(e=>e.type==='hq'&&e.team>0)
    await key('m');await skip(100);await mapAt(h,'right');await mapAt(h)
    console.log(h.team,h.hp,s.selected.length)
@@ -54,6 +70,3 @@ try{
  assert.deepEqual(errors,[])
  console.log('Victoria desde la interfaz')
 }finally{await browser.close()}
-
-
-

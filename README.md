@@ -4,7 +4,9 @@
 
 Abrí **Jugar.html** con doble clic en Chrome o Edge de escritorio, con WebGL 2 y aceleración gráfica. Incluye el juego, las fuentes y las licencias. Funciona sin instalar Node, iniciar un servidor o conectarse a internet. Usá teclado y mouse. La cámara inicial recorre el valle mientras elegís si iniciar o consultar la ayuda.
 
-Si el equipo tiene dificultades con el renderizado, pulsá P, elegí **Gráficos · Normal** para cambiar a **Ahorro** y continuá. Probá 1280 × 720 o superior. El sonido se activa al iniciar y podés silenciarlo con el parlante.
+Esta edición experimental inicia en **Realista**. Pulsá **P** y hacé clic en **Gráficos** para alternar entre Realista, Cinematográfico y Rendimiento. Volvé a pulsar P para jugar. Para una GPU integrada empezá con 1280 × 720. El sonido se activa al iniciar y podés silenciarlo con el parlante.
+
+Abrí [el comparador local](comparativa/index.html) para contrastar las imágenes conceptuales con el juego o elegir Original y Realista en los desplegables. Consultá [Computación gráfica](COMPUTACION_GRAFICA.md) para estudiar el motor. El ZIP histórico Age-of-Civilization-2050.zip del repositorio pertenece a la primera etapa.
 
 ## Valle Patagónico
 
@@ -31,6 +33,7 @@ Dirigís Austral, la ciudad turquesa. Carmín e Índigo se expanden al otro lado
 | Ctrl + 1 a 9 / 1 a 9 | Guardar o recuperar un grupo |
 | Esc | Cancelar colocación, deseleccionar o cerrar panel |
 | H / P / F | Ayuda / pausa / pantalla completa |
+| V | Ocultar o recuperar la interfaz para inspección visual |
 
 ## Desarrollo
 

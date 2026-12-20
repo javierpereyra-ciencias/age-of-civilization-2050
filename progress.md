@@ -6,3 +6,7 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 - Se corrigieron separación, lectura de MW, ubicación de obras y sincronización de pruebas. Se añadió Ahorro en Pausa y un árbol de dos ramas.
 - Siete pruebas de simulación aprobadas. Recorridos en Chrome de victoria, derrota y reinicio verificados. Ver PRUEBAS.md.
 - Pendientes para una iteración posterior: medir FPS con la GPU real, ajustar aglomeraciones, estudiar persistencia y mapas adicionales.
+
+## Rama realistic-graphics · 20 de diciembre de 2026
+
+Se preservó v0.1-low-poly en main. Primera pasada en la capital, comparación de luz neutra y solar, renovación de los quince prototipos, valle, cruces y perfiles. Segunda pasada guiada por los conceptos de capital y puente tras estudiar Afterlight. Se integraron sondas locales, materiales, reflejos, vegetación, desgaste y alumbrado. El visor permite aislar las sondas. El informe PRUEBAS.md y los registros de comparativa documentan el cierre. Quedan por evaluar batallas largas bajo carga y equipos sin render targets de punto flotante.

@@ -7,7 +7,10 @@ El juego usa JavaScript modular, Three.js y WebGL 2 para la escena y HTML/CSS pa
 | Archivo | Responsabilidad |
 |---|---|
 | world.js | Relieve, límites transitables, cauce y cruces compartidos entre lógica y gráficos |
-| terrain.js | Topografía, texturas procedurales, vegetación, viaductos y agua |
+| terrain.js, biomeGround.js, biomeCanopy.js | Topografía, materiales y vegetación |
+| river.js, district.js, industry.js | Agua, puentes, calles, luminarias y efectos industriales |
+| archSurface.js, optics.js, probes.js | Superficies PBR, entorno HDR, posprocesado e iluminación difusa local |
+| comparar.mjs, cadencia.mjs, paleta.mjs, perfiles.mjs | Capturas, mediciones, contraste con conceptos y validación de perfiles |
 | models.js | Quince prototipos de edificios, unidades y recursos, paletas y animaciones articuladas |
 | sim.js | Economía, tecnologías, rutas, órdenes, IA, resolución de combate y fin de partida |
 | view.js | Cámara, iluminación, sombras, minimapa, selección espacial y partículas |
@@ -29,7 +32,7 @@ La partida avanza en pasos de 50 ms, independiente del dibujo. El bucle limita a
 
 ## Gráficos y rendimiento
 
-Se agrupan las piezas estáticas por material y se comparten las geometrías entre copias. Los elementos móviles conservan sus propios ejes. El valle se compone de cinco grandes mallas. Las sombras se recalculan en torno al foco de la cámara. El límite de píxeles del lienzo baja de 2,3 millones a 980 mil en Ahorro y el intervalo de actualización de sombras pasa de 120 a 400 ms. La interfaz conserva su resolución. Los límites de resolución y población buscan mantener un costo predecible en equipos integrados.
+Los prototipos comparten geometrías y separan articulaciones. Rendimiento, Realista y Cinematográfico limitan el lienzo a unos 0,95, 1,85 y 3,6 millones de píxeles respectivamente. Los intervalos de sombras son 240, 95 y 40 ms. El HUD conserva su resolución. Consultá [Computación gráfica](COMPUTACION_GRAFICA.md) para ver la cadena de renderizado y sus límites.
 
 ## Referencias y autoría
 

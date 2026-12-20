@@ -1,0 +1,144 @@
+import * as T from 'three'
+
+// Ruido de valores periódico. El período explícito evita costuras en el mapa.
+const hash=(i,j)=>{
+  let h=Math.imul(i,1597334677)^Math.imul(j,3812015801)
+  h=Math.imul(h^(h>>>16),2246822507)
+  return ((h^(h>>>13))>>>0)/4294967296
+}
+export function noise(x,z,n=1024){
+  const a=Math.floor(x),b=Math.floor(z), m=n-1
+  const u=(x-a)**2*(3-2*(x-a)),v=(z-b)**2*(3-2*(z-b))
+  return (1-v)*((1-u)*hash(a&m,b&m)+u*hash((a+1)&m,b&m))+
+            v*((1-u)*hash(a&m,(b+1)&m)+u*hash((a+1)&m,(b+1)&m))
+}
+
+export function texture(bytes,n) {
+  const t=new T.DataTexture(bytes,n,n)
+  t.generateMipmaps=true
+  t.magFilter=T.LinearFilter
+  t.minFilter=T.LinearMipmapLinearFilter
+  t.needsUpdate=true
+  return t
+}
+
+// Mapa empaquetado: altura fractal, grano fino, gradiente en x y z.
+function stoneMap(){
+  const n=512,bytes=new Uint8ClampedArray(n*n*4)
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const k=(i+j*n)*4
+    let f=0
+    for(let p=8,w=.37;p<=256;p*=2,w*=.71) f+=w*noise(p*i/n,p*j/n,p)
+    bytes[k]=255*(f-.05)
+    bytes[k+1]=255*(hash(i,j)*.52+noise(i*.25,j*.25,128)*.48)
+  }
+  const h=(i,j)=>bytes[((i&511)+(j&511)*512)*4]
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const k=(i+j*n)*4
+    bytes[k+2]=128+4*(h(i+1,j)-h(i-1,j))
+    bytes[k+3]=128+4*(h(i,j+1)-h(i,j-1))
+  }
+  const t=texture(new Uint8Array(bytes.buffer),n)
+  t.wrapS=t.wrapT=T.RepeatWrapping
+  return t
+}
+
+// Microrelieve de pastos y grava. Cada canal conserva una escala distinta.
+function meadowMap(){
+  const data=new Uint8ClampedArray(512*512*4)
+  const at=(x,y)=>4*((Math.floor(x)&511)+512*(Math.floor(y)&511))
+  for(let i=0;i<512*512;i++){
+    const x=i&511,y=i>>9
+    data[4*i]=64+hash(x,y)*84
+    data[4*i+1]=28+hash(y,x)*84
+    data[4*i+2]=255*noise(x/16,y/16,32)
+    data[4*i+3]=255*hash(y+37,x)
+  }
+  for(let j=0;j<8300;j++){
+    const x=hash(j,22)*512,y=hash(j,33)*512
+    const r=1+hash(j,43)**3*5
+    for(let b=-r;b<=r;b++)for(let a=-r;a<=r;a++){
+      if(a*a+b*b<r*r)data[at(x+a,y+b)+1]=89+hash(j,72)*85+(a-b)*55/r
+    }
+    const k=hash(j,12)*6.28
+    for(let l=0;l<6;l++){
+      const u=k+(hash(j,l)-.5)*2.8,dx=Math.sin(u),dy=Math.cos(u)
+      const len=3+10*hash(l,j)
+      for(let t=0;t<len;t++){
+        const a=x+t*dx,b=y+t*dy
+        data[at(a-2,b+1)]=41+hash(l,j)*38
+        data[at(a,b)]=93+hash(l,j)*84+64*t/len
+      }
+    }
+  }
+  const t=texture(new Uint8Array(data.buffer),512)
+  t.wrapS=t.wrapT=T.RepeatWrapping
+  return t
+}
+export function groundMaterial(){
+  const mat=new T.MeshLambertMaterial({vertexColors:true})
+  const detail=stoneMap()
+  const micro=meadowMap()
+  mat.addEventListener('dispose',()=>{detail.dispose();micro.dispose()})
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.biomeMap={value:detail}
+    shader.uniforms.meadowMap={value:micro}
+    const vars='varying vec3 vSite; varying vec3 vLand;\n'
+    shader.vertexShader=vars+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vSite=position;
+      vLand=vec3(uv,normal.y);
+    `)
+    shader.fragmentShader=vars+'uniform sampler2D biomeMap,meadowMap;\n'+shader.fragmentShader
+      .replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec2 valley=vSite.xz;
+        float elevation=vSite.y;
+        // La proyección sesgada conserva la escala de las vetas en paredes empinadas.
+        vec4 macro=texture2D(biomeMap,valley*.031);
+        vec4 fine=texture2D(biomeMap,valley*.147);
+        vec2 veins=mat2(.094,-.066,.066,.094)*valley;
+        veins+=vec2(-.026,.079)*elevation+(macro.ba-.5)*.028;
+        vec4 strata=texture2D(biomeMap,veins);
+        float wet=macro.r-.5;
+        float dust=fine.r-.5;
+        float grit=macro.g-.5;
+        float hills=1.-vLand.z;
+        float rock=smoothstep(.03,1.6,elevation*.88+hills*1.48+wet*.78+dust*.7);
+        float snow=smoothstep(4.4,6.42,elevation+wet*6.+dust*3.-hills*9.2+strata.r*2.);
+        float cracks=abs(strata.r+wet*.37+dust*.41-.48);
+        vec3 cliff=mix(vec3(.035,.037,.041),vec3(.315,.271,.231),
+          smoothstep(.0,.24,cracks)*.74+wet*.6+dust*.56);
+        cliff*=.8+.42*strata.g+grit*.41;
+        vec4 thatch=texture2D(meadowMap,valley*.058+macro.r*.016);
+        vec4 sand=texture2D(meadowMap,valley*.116);
+        float blades=thatch.r-.5;
+        float patchiness=thatch.b*.42+sand.b*.31+wet*.79+dust*.82;
+        vec3 meadow=mix(diffuseColor.rgb,vec3(.365,.242,.073),smoothstep(.29,.68,patchiness)*.72);
+        meadow*=max(.22,.90+wet*.58+dust*.94+grit*.66+blades*1.23+(sand.a-.5)*.57);
+        // Rodadas, terraplén y guijarros usan escalas independientes.
+        float dist=vLand.x+dust*.35+wet*.14+grit*.21+blades*.27;
+        float bed=1.-smoothstep(.94,1.26,dist);
+        float lane=abs(vLand.x+dust*.16+grit*.058-.52);
+        float rut=(1.-smoothstep(.035,.19,lane))*(.69+.24*thatch.b+dust);
+        vec3 track=mix(vec3(.241,.195,.142),vec3(.401,.311,.201),rut);
+        float gravel=sand.g-.44;
+        track*=.94+dust*.47+wet*.32+grit*.35+gravel*(.57+1.32*smoothstep(.6,1.08,dist))+(thatch.g-.46)*.51;
+        track*=1.-.26*(1.-smoothstep(.011,.042,abs(lane-.15)))*thatch.b;
+        meadow=mix(meadow,track,bed);
+        float shore=1.-smoothstep(5.24,6.20,vLand.y+dust*.96+wet*.47+grit*.36);
+        meadow=mix(meadow,vec3(.258,.217,.187)*(.83+grit*.68+dust+gravel*1.47+thatch.g-.44),shore);
+        meadow*=.49+.51*smoothstep(-.43,.0,elevation);
+        vec3 frost=vec3(.78,.884,.96)*(.97+dust*.4+wet*.35);
+        diffuseColor.rgb=max(vec3(.007),mix(mix(meadow,cliff,rock),frost,snow));
+      `)
+      .replace('#include <normal_fragment_maps>',`
+        #include <normal_fragment_maps>
+        vec2 dv=mix(fine.ba-.5,strata.ba-.5,rock);
+        dv+=(1.-rock)*(.77-.55*bed)*vec2(blades,gravel);
+        vec3 dp=vec3(dv.x,0.,dv.y)*(.68+.58*rock-.62*snow);
+        normal=normalize(normal+mat3(viewMatrix)*dp);
+      `)
+  }
+  return mat
+}

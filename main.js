@@ -19,7 +19,7 @@ const icons={worker:HardHat,house:House,lab:FlaskConical,wind:Wind,solar:PanelsT
 const names={solar:'Solar',wind:'Eólica',hydro:'Hídrica',nuclear:'Nuclear',house:'Vivienda',lab:'Laboratorio',tower:'Torre',grid:'Red',auto:'Automatizar',shield:'Materiales',flight:'Aeronáutica'}
 const factions=['Austral','Carmín','Índigo']
 const canvas=$('#world'),mini=$('#mini'),team=g.teams[0],keys=new Set(),groups={},mouse={x:0,y:0}
-let mode='intro',modal='',selected=[1],build=null,drag=null,sound=true,ctx,elapsed=0,acc=0,lastUI='',timer,workerIndex=0,eco=false
+let mode='intro',modal='',selected=[1],build=null,drag=null,sound=true,ctx,elapsed=0,acc=0,lastUI='',timer,workerIndex=0
 const byId=id=>g.entities.find(e=>e.id===id)
 const own=type=>g.entities.filter(e=>e.team===0&&(!type||e.type===type))
 const active=()=>mode==='play'&&!modal
@@ -45,6 +45,7 @@ function select(ids){
 }
 function center(e){if(e){f.x=e.x;f.z=e.z}}
 function popup(kind){
+ if(kind&&mode==='play'){photo=false;document.getElementById("hud").hidden=false}
  modal=kind;keys.clear();drag=null;$('#box').hidden=true;$('#tip').hidden=true
  $('#overlay').hidden=!kind
  if(!kind)return
@@ -55,14 +56,14 @@ function popup(kind){
  <p><b>Clic izquierdo</b> para seleccionar. Arrastrá un marco para formar un grupo. <b>Clic derecho</b> para mover, atacar, extraer o reparar. Con Esc cancelás.</p>
  <p><b>Obrero (B)</b> abre construcción. Elegí un edificio y hacé clic en suelo libre. Probá con un laboratorio. Mandá al obrero de vuelta al metal o al cristal cuando termine.</p>
  <p><b>Fábrica</b> produce vehículos. <b>Laboratorio</b> investiga tecnologías. Si la demanda supera la generación, baja el ritmo de producción. La noche apaga las centrales solares.</p>
- <p><b>WASD</b> desplaza · <b>Q/E</b> gira · <b>Rueda</b> acerca · <b>Espacio</b> capital · <b>M</b> ejército · <b>Ctrl + 1–9</b> guarda grupos · <b>1–9</b> selecciona · <b>P</b> pausa · <b>F</b> pantalla completa.</p>`:
+ <p><b>WASD</b> desplaza · <b>Q/E</b> gira · <b>Rueda</b> acerca · <b>Espacio</b> capital · <b>M</b> ejército · <b>Ctrl + 1–9</b> guarda grupos · <b>1–9</b> selecciona · <b>P</b> pausa · <b>F</b> pantalla completa · <b>V</b> ocultar mandos.</p>`:
  '<p>'+Math.floor(g.time/60)+' min · '+team.tech.length+(team.tech.length===1?' tecnología':' tecnologías')+' · '+team.pop+(team.pop===1?' unidad':' unidades')+'</p>')+
  (help||pause?'<button class="primary" data-act="close">'+(mode==='intro'?'Volver':'Continuar')+'</button>':'')+
- (pause?'<button data-act="quality">Gráficos · '+(eco?'Ahorro':'Normal')+'</button>':'')+
+ (pause?'<button data-act="quality">Gráficos · '+v.profile+'</button>':'')+
  (!help?'<button data-act="restart">Nueva partida</button>':'')
 }
 function action(a){
- if(a==='quality'){eco=v.quality();return popup('pause')}
+ if(a==='quality'){v.quality();draw();return popup('pause')}
  if(a==='restart')return location.reload()
  if(a==='close')return popup('')
  if(modal)return
@@ -193,7 +194,7 @@ canvas.onpointerup=e=>{
  if(e.shiftKey)ids=[...new Set([...selected,...ids])].filter(id=>{const u=byId(id);return u?.team===0&&defs[u.type].unit})
  select(ids)
 }
-canvas.onwheel=e=>{if(active())f.d=clamp(f.d*Math.exp(e.deltaY*.001),23,71)}
+canvas.onwheel=e=>{if(active())f.d=clamp(f.d*Math.exp(e.deltaY*.001),15,71)}
 function onMap(e){
  if(!active())return
  const b=mini.getBoundingClientRect(),p={x:(e.clientX-b.left)*120/b.width,z:(e.clientY-b.top)*120/b.height}
@@ -209,6 +210,7 @@ window.onkeydown=e=>{
  if(modal){if(modal!=='end'&&['escape','p','h'].includes(k))popup('');return}
  if(k==='h')return popup('help')
  if(!active())return
+ if(k==='v'){photo=!photo;document.getElementById("hud").hidden=photo;return}
  keys.add(k)
  if(k==='escape'){if(build)build=null;else if(selected.length)select([]);else popup('pause')}
  if(/^[1-9]$/.test(k)){
@@ -250,7 +252,8 @@ function tick(dt){
   if(elapsed>=uiAt){hud();uiAt=elapsed+.13}
  }
 }
-const draw=()=>v.draw(elapsed,mode==='intro',selected,build,mouse)
+let photo=false
+const draw=()=>v.draw(elapsed,mode==='intro',photo?[]:selected,build,mouse)
 let last=performance.now()
 function frame(now){
  const dt=clamp((now-last)/1000,0,.2);last=now
@@ -263,8 +266,7 @@ window.advanceTime=ms=>{
  hud();draw();last=performance.now()
 }
 window.render_game_to_text=()=>JSON.stringify({
- mode:modal||mode,seconds:g.time,hour:g.hour,winner:g.winner,selected,build,camera:f,teams:g.teams,
+ mode:modal||mode,profile:v.profile,seconds:g.time,hour:g.hour,winner:g.winner,selected,build,camera:f,teams:g.teams,
  coordinates:'x este, z sur, 0..120. Río por x≈60, puentes en z 25,60,95. screen en píxeles.',
  entities:g.entities.map(({id,type,team,x,z,hp,task,target,queue,progress,amount})=>({id,type,team,x,z,hp,task,target,queue,progress,amount,screen:v.project({id,x,z},.6)}))
 },(_,v)=>typeof v==='number'?Math.round(v*100)/100:v)
-

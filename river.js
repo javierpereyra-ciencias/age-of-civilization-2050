@@ -1,0 +1,275 @@
+import * as T from 'three'
+import {river} from './world.js'
+
+const crossings = [25,60,95]
+
+// Campo periódico reproducible. RG guarda la pendiente de la superficie,
+// B la altura y A el grano. Los mipmaps filtran las escalas subpíxel.
+function flowField(){
+  let seed=56
+  function random(){
+    seed=(1664525*seed+1013904223)>>>0
+    return seed/4294967296
+  }
+  const size=256, cells=size*size
+  const noise=new Float32Array(cells)
+  for(let n=8;n<=128;n*=2){
+    const lattice=Float32Array.from({length:n*n},()=>random()-.5)
+    const val=(i,j)=>lattice[(i%n)+(j%n)*n]
+    const cubic=t=>t*t*(3-2*t)
+    const mix=(a,b,t)=>a+t*(b-a)
+    for(let i=0;i<cells;i++){
+      const x=(i%size)*n/size,z=(i>>8)*n/size
+      const a=Math.floor(x),b=Math.floor(z)
+      const u=cubic(x-a),v=cubic(z-b)
+      noise[i]+=mix(mix(val(a,b),val(a+1,b),u),mix(val(a,b+1),val(a+1,b+1),u),v)*Math.pow(8/n,.67)
+    }
+  }
+  const data=new Uint8ClampedArray(cells*4)
+  for(let i=0;i<cells;i++){
+    const row=i&~255
+    data[4*i]=128+735*(noise[row+((i+1)&255)]-noise[row+((i-1)&255)])
+    data[4*i+1]=128+735*(noise[(i+size)%cells]-noise[(i+cells-size)%cells])
+    data[4*i+2]=128+200*noise[i]
+    data[4*i+3]=255*random()
+  }
+  const tex=new T.DataTexture(new Uint8Array(data.buffer),size,size)
+  tex.wrapS=tex.wrapT=T.RepeatWrapping
+  tex.generateMipmaps=true
+  tex.minFilter=T.LinearMipmapLinearFilter
+  tex.magFilter=T.LinearFilter
+  tex.needsUpdate=true
+  return tex
+}
+
+// Lecho de cantos rodados. Se hornean el relieve y la luz de cada piedra
+// en una textura de luminancia sin bordes y con filtrado por distancia.
+function gravel(){
+  let seed=21977
+  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const n=512, luma=new Uint8Array(n*n)
+  for(let i=0;i<luma.length;i++)luma[i]=8+rnd()*27
+  for(let i=0;i<14800;i++){
+    const x=Math.floor(rnd()*n),y=Math.floor(rnd()*n)
+    const a=1.6+Math.pow(rnd(),4)*(i<8500?8:17),b=a*(.51+.6*rnd())
+    const value=60+rnd()*137,theta=rnd()*6.28,c=Math.cos(theta),s=Math.sin(theta),r=Math.ceil(Math.max(a,b)*1.1)
+    for(let j=-r;j<=r;j++)for(let k=-r;k<=r;k++){
+      const u=(j*c-k*s)/a,v=(j*s+k*c)/b
+      const d=u*u+v*v+.11*u*v+.09*rnd()+.08*u
+      if(d>1)continue
+      const m=((x+j)&511)+n*((y+k)&511)
+      const light=.2+.62*Math.sqrt(1-d)+.43*(j-k)/a+.23*rnd()
+      luma[m]=Math.min(255,Math.max(9,value*light))
+    }
+  }
+  const map=new T.DataTexture(luma,n,n,T.RedFormat)
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.generateMipmaps=true
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.magFilter=T.LinearFilter
+  map.needsUpdate=true
+  return map
+}
+
+function water(scene,field,clock,day){
+  const g=new T.PlaneGeometry(9.8,222,12,444)
+  const p=g.attributes.position
+  for(let i=0;i<p.count;i++){
+    const z=60-p.getY(i)
+    p.setXYZ(i,river(z)+p.getX(i),-.45,z)
+  }
+  g.computeVertexNormals()
+  const mat=new T.MeshPhysicalMaterial({roughness:.137,ior:1.333,metalness:0})
+  const stones=gravel()
+  // Se conserva el BRDF y la iluminación de Three, incluidas las sombras.
+  mat.onBeforeCompile=s=>{
+    s.uniforms.riverClock=clock
+    s.uniforms.riverDay=day
+    s.uniforms.flowMap={value:field}
+    s.uniforms.stones={value:stones}
+    const base='uniform float riverClock; varying vec2 stream;\n'
+    s.vertexShader=base+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      stream=vec2((uv.x-.5)*9.8,position.z);
+      transformed.y+=.021*sin(stream.x*2.7+stream.y*3.2-riverClock*2.2)
+                    +.012*sin(stream.x*1.2-stream.y*4.7+riverClock*3.6);
+    `)
+    s.fragmentShader=base+'uniform float riverDay; uniform sampler2D flowMap, stones;\n'+s.fragmentShader
+    s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
+      float t=riverClock;
+      vec2 q=stream;
+      vec4 swell=texture2D(flowMap,q*vec2(.105,.081)-vec2(.013,.057)*t);
+      vec4 crossFlow=texture2D(flowMap,q.yx*vec2(.237,.162)-vec2(.095,-.022)*t+.021*swell.rg);
+      vec4 flecks=texture2D(flowMap,q*vec2(.4,.16)-vec2(0.,.103)*t+.025*crossFlow.rg);
+      vec4 grain=texture2D(flowMap,vec2(.59*q.x+.24*q.y,.92*q.y-.18*q.x)-vec2(.11,.47)*t);
+      vec2 ripple=.38*(swell.rg-.5)+.26*(crossFlow.gr-.5)+.24*(flecks.rg-.5)+.18*(grain.rg-.5);
+      float bank=abs(q.x)+.39*(swell.b-.5)+.14*(crossFlow.b-.5);
+      float shallows=smoothstep(1.4,4.5,bank);
+      float depth=clamp(4.54-bank,.0,3.5);
+      vec3 transmittance=exp(-depth*vec3(1.5,.91,.98));
+      float stone=texture2D(stones,(q+.16*ripple)*.146).r;
+      vec3 bed=vec3(.48,.55,.39)*stone*(.68+.82*grain.b);
+      vec3 deep=vec3(.003,.058,.074)*(.29+.66*swell.b+.45*crossFlow.b+.22*flecks.b);
+      vec3 body=mix(deep,bed,transmittance);
+      float crest=abs(.38*flecks.b+.32*crossFlow.b+.3*swell.b-.651);
+      float foam=(1.-smoothstep(.003,.046,crest))*smoothstep(.41,.86,grain.b+.36*(flecks.a-.5));
+      foam+=smoothstep(3.97,4.63,bank)*smoothstep(.60,.78,.45*crossFlow.b+.55*grain.b);
+      foam*=.35+.72*smoothstep(0.,1.3,depth);
+      diffuseColor.rgb=mix(body,vec3(.51,.62,.67),min(.91,foam)*(.29+.93*grain.a));
+    `).replace('#include <roughnessmap_fragment>',`
+      float roughnessFactor=roughness+foam*.42;
+    `).replace('#include <normal_fragment_maps>',`
+      normal=normalize(normal+mat3(viewMatrix)*vec3(ripple.x,0.,ripple.y));
+    `).replace('#include <opaque_fragment>',`
+      // La ordenada donde el rayo reflejado cruza el intradós permite
+      // simular la silueta del puente sin volver a dibujar la escena.
+      vec3 reflected=transpose(mat3(viewMatrix))*reflect(-normalize(vViewPosition),normal);
+      float glitter=smoothstep(.31,.51,ripple.x-ripple.y)*smoothstep(.54,.79,grain.a);
+      outgoingLight+=riverDay*glitter*vec3(2.9,2.65,2.2);
+      float zHit=q.y+.31*reflected.z/max(reflected.y,.14);
+      float bridgeDist=min(abs(zHit-25.),min(abs(zHit-60.),abs(zHit-95.)));
+      outgoingLight*=.32+.68*smoothstep(3.12,3.62,bridgeDist);
+      float spill=exp(-2.6*abs(bridgeDist-3.45))*smoothstep(.4,.95,flecks.b);
+      outgoingLight+=vec3(.22,.112,.04)*spill*(1.-riverDay)*smoothstep(1.1,4.55,bank);
+      #include <opaque_fragment>
+    `)
+  }
+  const surface=new T.Mesh(g,mat)
+  surface.name='Río · corriente de deshielo'
+  surface.receiveShadow=true
+  scene.add(surface)
+}
+
+// Dos lotes para las tres obras, agrupados por superficie opaca y luminosa.
+function bridges(scene,field,day){
+  const body=[],light=[]
+  const solids=new T.MeshStandardMaterial({vertexColors:true,roughness:.76,metalness:.14})
+  const bulbs=new T.MeshBasicMaterial({vertexColors:true})
+  const box=new T.BoxGeometry().toNonIndexed()
+  const cyl=new T.CylinderGeometry(.5,.5,1,8).toNonIndexed()
+  const direction=new T.Vector3(0,1,0)
+  const transform=new T.Matrix4(),identity=new T.Quaternion()
+  // Datos intercalados de posición, normal y color.
+  function part(shape,x,y,z,w,h,d,color,rotation=identity,lit=false){
+    const arr=lit?light:body, c=new T.Color(color)
+    transform.compose(new T.Vector3(x,y,z),rotation,new T.Vector3(w,h,d))
+    const {position,normal}=shape.attributes
+    const pt=new T.Vector3(),n=new T.Vector3()
+    for(let i=0;i<position.count;i++){
+      pt.fromBufferAttribute(position,i).applyMatrix4(transform)
+      n.fromBufferAttribute(normal,i).applyQuaternion(rotation)
+      arr.push(pt.x,pt.y,pt.z,n.x,n.y,n.z,c.r,c.g,c.b)
+    }
+  }
+  function block(...args){part(box,...args)}
+  function beam(a,b,w,d,col,round=false){
+    const delta=b.clone().sub(a),m=a.clone().lerp(b,.5)
+    const len=delta.length()
+    part(round?cyl:box,m.x,m.y,m.z,w,len,d,col,new T.Quaternion().setFromUnitVectors(direction,delta.normalize()))
+  }
+  const steel=0x80979e,concrete=0xa69f93,iron=0x384449,paint=0xe8e2ca
+  for(const z of crossings){
+    const x=river(z)
+    block(x,-.14,z,14,.32,6.38,concrete)
+    block(x,.029,z,14.02,.023,5.46,0x584e4a)
+    for(const j of [-5,-3,-1,1,3,5]){
+      for(const lane of [-1,1])block(x+j,.045,z+.032*lane,1.11,.008,.024,0xf4b352)
+    }
+    for(const s of [-1,1]){
+      block(x,.05,z+s*2.49,14.01,.01,.048,0xb5ada4)
+      block(x,.073,z+s*2.696,14,.08,.08,iron)
+      block(x,.093,z+s*2.96,14.04,.14,.53,concrete)
+      block(x,-.197,z+s*3.18,14.04,.122,.071,iron)
+      block(x,.328,z+s*2.751,13.93,.045,.046,steel)
+      block(x,.406,z+s*2.751,13.93,.044,.046,steel)
+      block(x,.52,z+s*2.75,13.93,.043,.056,paint)
+      for(let i=-6.65;i<=6.7;i+=.95){
+        block(x+i,.314,z+s*2.78,.051,.38,.067,iron)
+        part(box,x+i,.412,z+s*2.724,.073,.04,.038,0xffcf90,identity,true)
+      }
+      block(x+6.21*s,.049,z,.089,.014,5.42,iron)
+      block(x+6.21*s,-.46,z,.96,.88,6.13,concrete)
+      for(const r of [-1,1]){
+        const base=x+r*5.98, edge=z+s*3.032
+        block(base,.303,edge,.64,.42,.41,iron)
+        block(base,.46,edge,.56,.065,.431,steel)
+        for(const side of [-1,1])block(base+.195*side,.514,edge,.056,.044,.29,concrete)
+        const a=new T.Vector3(x+4.77*r,.15,edge)
+        const b=new T.Vector3(a.x,1.98,edge)
+        const c=new T.Vector3(a.x,2.18,edge-.68*s)
+        beam(a,b,.071,.071,iron,true)
+        beam(b,c,.047,.047,iron)
+        block(c.x,c.y,c.z,.173,.052,.35,iron)
+        part(box,c.x,c.y-.041,c.z,.181,.05,.36,0xffda97,identity,true)
+      }
+      // Arcos atirantados de sección cajón con péndolas verticales.
+      const point=u=>new T.Vector3(x+u*5.98,.475+2.35*(1-u*u),z+s*3.05)
+      for(let j=-12;j<12;j++){
+        const a=point(j/12),b=point((j+1)/12)
+        beam(a,b,.208,.247,0x9fa4ac)
+        if(!(j%2)&&j!==-12){
+          const foot=new T.Vector3(a.x,.164,a.z)
+          beam(foot,a,.038,.038,steel)
+          block(foot.x,.218,foot.z,.132,.142,.142,steel)
+          const collar=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),Math.atan(-.786*j/12))
+          part(box,a.x,a.y,a.z,.155,.229,.267,0x84878a,collar)
+          block(a.x,a.y-.141,a.z,.088,.1,.141,iron)
+          for(const r of [-1,1])block(a.x,a.y+.12,a.z+r*.092,.043,.02,.037,iron)
+        }
+      }
+      for(const r of [-1,1]){
+        block(x+r*5.61,.215,z+s*2.7,.116,.37,.122,0xe2a249)
+        part(box,x+r*5.61,.404,z+s*2.7,.119,.083,.124,0xffb63c,identity,true)
+      }
+    }
+  }
+  solids.onBeforeCompile=s=>{
+    s.uniforms.grit={value:field}
+    s.uniforms.riverDay=day
+    s.vertexShader='varying vec3 deck;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ndeck=position;')
+    s.fragmentShader='uniform sampler2D grit; uniform float riverDay; varying vec3 deck;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec4 patina=texture2D(grit,deck.xz*.36);
+      float distLane=abs(mod(deck.z-7.5,35.)-17.5);
+      float tracks=1.-smoothstep(.10,.45,abs(abs(distLane-1.27)-.475));
+      float asphalt=step(.039,deck.y)*step(deck.y,.042);
+      vec4 dust=texture2D(grit,deck.xz*vec2(.068,.94));
+      vec4 chips=texture2D(grit,deck.xz*.227+deck.y*.235);
+      diffuseColor.rgb*=(.56+.38*patina.b+.54*chips.a)*(1.-asphalt*tracks*.29);
+      // Cuatro manchas de luz por tablero sin doce PointLight adicionales.
+      float cx=deck.z<42.5?${river(25)}:(deck.z<77.5?${river(60)}:${river(95)});
+      float shoulder=smoothstep(4.3,7.08,abs(deck.x-cx)+.6*(dust.b-.5));
+      float seam=abs(fract((deck.x-cx)*.5+.017*patina.b)-.5);
+      float joint=1.-smoothstep(.003,.016,seam);
+      float crack=1.-smoothstep(.002,.016,abs(distLane-1.25+.075*(dust.b-.5)));
+      diffuseColor.rgb*=1.+asphalt*(.36*(dust.b-.5)-.25*joint-.4*crack);
+      diffuseColor.rgb+=vec3(.165,.118,.086)*shoulder*asphalt*(.35+dust.b);
+      diffuseColor.rgb*=1.-.36*asphalt*smoothstep(2.44,2.7,distLane);
+      vec2 delta=vec2(abs(deck.x-cx)-4.77,distLane-2.);
+      float pool=exp(-dot(delta,delta)*.53)*(1.-smoothstep(.16,.75,deck.y));
+      totalEmissiveRadiance+=vec3(.92,.58,.26)*pool*(1.-riverDay)*diffuseColor.rgb;
+    `)
+  }
+  for(const [arr,mat,name] of [[body,solids,'Viaductos de acero'],[light,bulbs,'Balizas y luminarias']]){
+    const g=new T.BufferGeometry()
+    const buffer=new T.InterleavedBuffer(new Float32Array(arr),9)
+    for(const [i,key] of ['position','normal','color'].entries())g.setAttribute(key,new T.InterleavedBufferAttribute(buffer,3,3*i))
+    const o=new T.Mesh(g,mat)
+    o.name=name
+    o.castShadow=o.receiveShadow=mat===solids
+    scene.add(o)
+  }
+  box.dispose();cyl.dispose()
+  return bulbs
+}
+
+export function waterways(scene){
+  const field=flowField(),clock={value:0},day={value:1}
+  water(scene,field,clock,day)
+  const bulbs=bridges(scene,field,day)
+  return (time,sun=1)=>{
+    clock.value=time
+    day.value=sun
+    bulbs.color.setScalar(.52+(1-sun)*3.2)
+  }
+}

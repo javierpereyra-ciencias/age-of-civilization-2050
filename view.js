@@ -1,6 +1,10 @@
 import * as T from 'three'
+import {probeField} from './probes.js'
+import {industry} from './industry.js'
+import {district} from './district.js'
 import {terrain} from './terrain.js'
-import {model} from './models.js'
+import {model,modelLight} from './models.js'
+import {environment,optics,profiles} from './optics.js'
 import {defs} from './sim.js'
 import {river,mountain,bridge} from './world.js'
 
@@ -9,6 +13,11 @@ export const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
 export function createView(g){
  const canvas=document.querySelector('#world'),mini=document.querySelector('#mini')
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+ const study=new URLSearchParams(location.search).get('perfil')
+ let profile=profiles.find(p=>p.id===study)||profiles[1]
+ const neutral=study==='neutro'
+ const post=optics(renderer)
+ renderer.toneMapping=neutral?T.NeutralToneMapping:T.ACESFilmicToneMapping
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFShadowMap
  renderer.shadowMap.autoUpdate=false
@@ -20,14 +29,16 @@ export function createView(g){
  sun.shadow.normalBias=.045
  sun.shadow.bias=-.00025
  scene.background=new T.Color(0xb9e3f0)
- scene.fog=new T.FogExp2(0xbadee9,.0065)
+ scene.fog=new T.Fog(0xbadee9,30,120)
  scene.add(sky,sun,sun.target)
- const update=terrain(scene,g.entities)
+ if(post.canHDR)scene.environment=environment(renderer)
+ const temp=new T.Color(),dir=new T.Vector3()
+ const update=terrain(scene,g.entities),urban=district(scene,g.entities),steam=industry(scene),field=probeField(scene,urban.sources,study!=='sinSondas')
  const focus={x:29,z:60,a:.55,d:39}
  const items=new Map(),ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0)
- const ringGeo=new T.RingGeometry(.97,1.04,64).rotateX(-Math.PI/2)
+ const ringGeo=new T.RingGeometry(.986,1.014,80).rotateX(-Math.PI/2)
  const effects=[],holo=new T.MeshBasicMaterial({color:0x55ffbc,transparent:true,opacity:.55})
- let ghost,shadowTime=-1,clock=0,eco=false
+ let ghost,shadowTime=-1,clock=0
  const sparks=new T.BufferGeometry()
  const pts=new T.BufferAttribute(new Float32Array(64*3*3*3),3)
  sparks.setAttribute('position',pts)
@@ -58,8 +69,12 @@ export function createView(g){
  }
  function resize(){
   cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
-  renderer.setPixelRatio(Math.min(devicePixelRatio,eco?1:1.35,Math.sqrt((eco?980000:2300000)/(innerWidth*innerHeight))))
+  renderer.setPixelRatio(Math.min(devicePixelRatio,profile.dpr,Math.sqrt(profile.pixels/(innerWidth*innerHeight))))
   renderer.setSize(innerWidth,innerHeight,false)
+  sun.shadow.mapSize.setScalar(profile.shadow)
+  sun.shadow.radius=profile.shadow/1350
+  shadowTime=-1
+  post.setup(profile)
  }
  resize();window.addEventListener('resize',resize)
  function pointer(x,z){
@@ -114,21 +129,36 @@ export function createView(g){
    d=31+32*k;b=.45+.18*k
    x=28-6.3*Math.cos(a);z=60+6.3*Math.sin(a)
   }
-  const y=intro?2.7:1.1
+  const y=intro?2.7:1.1+Math.max(0,23-d)*.15
   cam.position.set(x+d*Math.sin(a)*Math.cos(b),y+d*Math.sin(b),z+d*Math.cos(a)*Math.cos(b))
   cam.lookAt(x,y,z);cam.updateMatrixWorld()
   const l=intro?1:g.day
-  sun.intensity=.45+1.65*l;sky.intensity=.85+.95*l
-  sky.color.setRGB(.25+.5*l,.43+.5*l,1)
-  sun.color.setRGB(.36+.64*l,.46+.41*l,.95-.3*l)
-  scene.fog.color.setRGB(.04+.45*l,.09+.66*l,.2+.66*l)
+  const h=intro?9:g.hour
+  const low=1-Math.max(0,Math.sin((h-6)*Math.PI/12))
+  const amber=neutral?0:low*low*Math.min(1,l*3)
+  const night=1-l
+  modelLight(l)
+  renderer.toneMappingExposure=neutral?1:.99+.38*night
+  scene.environmentIntensity=.48*l+.085*night
+  sun.intensity=.42*night+(neutral?2.1:4.65)*l
+  sky.intensity=(neutral?1.6:.73)*l+.92*night
+  sky.color.setHex(0xbcd8ff).lerp(temp.setHex(0x6889cb),night)
+  sky.groundColor.setHex(0xb1a394).lerp(temp.setHex(0x34466b),night)
+  sun.color.setHex(neutral?0xffffff:0xffdfae).lerp(temp.setHex(0xff8638),Math.min(1,amber*1.9)).lerp(temp.setHex(0x7eaaff),night)
+  scene.fog.near=d*.85;scene.fog.far=d+136-low*22
+  scene.fog.color.setRGB(.54,.72,.87).lerp(temp.setRGB(.9,.55,.32),amber).lerp(temp.setRGB(.032,.067,.15),night)
   scene.background.copy(scene.fog.color)
-  if(t-shadowTime>(eco?.4:.12)||shadowTime<0){
+  if(t-shadowTime>profile.interval||shadowTime<0||Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>4){
+   const span=clamp(d*.91,25,65)
+   Object.assign(sun.shadow.camera,{left:-span,right:span,bottom:-span,top:span})
+   sun.shadow.camera.updateProjectionMatrix()
    sun.target.position.set(Math.round(x),0,Math.round(z))
-   sun.position.copy(sun.target.position).add(new T.Vector3(42,62,-27))
+   const angle=(h-6)*Math.PI/12
+   dir.set(Math.cos(angle)*l+.48*night,.12+.62*(1-low)+.56*night,-.55).normalize()
+   sun.position.copy(sun.target.position).addScaledVector(dir,88)
    renderer.shadowMap.needsUpdate=true;shadowTime=t
   }
-  update(t,g.entities)
+  update(t,g.entities,l);urban(g.entities,l,t);steam(t,l,g.entities,canvas.height)
   for(const [id,i] of items)if(!g.entities.includes(i.e)){
    scene.remove(i.mesh,i.ring);i.ring.material.dispose();items.delete(id)
   }
@@ -137,7 +167,7 @@ export function createView(g){
    let i=items.get(e.id)
    if(!i){
     const mesh=model(e.type,e.team)
-    mesh.userData.entity=e;scene.add(mesh)
+    mesh.userData.entity=e;field.attach(mesh);scene.add(mesh)
     i={mesh,e,ring:ring(colors[e.team]||'#ffffff')};items.set(e.id,i)
    }
    const {mesh,ring:r}=i,def=defs[e.type]
@@ -152,13 +182,13 @@ export function createView(g){
     }
    }
    mesh.position.set(e.x,flying,e.z)
-   mesh.rotation.y=e.yaw
+   mesh.rotation.y=e.type==='hydro'?Math.sign(river(e.z)-e.x)*Math.PI/2:e.team<0?e.id*2.39996:e.yaw
    mesh.scale.y=mesh.scale.x*(.1+.9*e.progress)
-   mesh.visible=cam.position.distanceToSquared(mesh.position)<(intro?15500:11000)
+   mesh.visible=cam.position.distanceToSquared(mesh.position)<(intro?15500:20000)
    if(mesh.visible)mesh.userData.animate?.(t,!!e.path.length)
    const active=!intro&&selected.includes(e.id)
    r.visible=active
-   r.position.set(e.x,.16,e.z);r.scale.setScalar(def.radius*1.19)
+   r.position.set(e.x,.16,e.z);r.scale.setScalar(def.radius*1.22)
    if(!intro&&(active||e.hp<e.maxHp)&&e.team>=0){
     const p=project(e,({hq:9,wind:7,factory:4,house:4}[e.type]||(def.unit?1.65:3)))
     if(p.x>0&&p.x<innerWidth&&p.y>0&&p.y<innerHeight)
@@ -178,6 +208,7 @@ export function createView(g){
    }
    const p=ground(mouse.x,mouse.y)
    ghost.position.copy(p)
+   if(build==='hydro')ghost.rotation.y=Math.sign(river(p.z)-p.x)*Math.PI/2
    holo.color.set(g.canBuild(selected[0],build,p.x,p.z)?0xff5353:0x55ffbc)
   }
   for(let j=effects.length-1;j>=0;j--){
@@ -185,10 +216,10 @@ export function createView(g){
    if(v>=1){scene.remove(o);o.material.dispose();if(o.geometry!==ringGeo)o.geometry.dispose();effects.splice(j,1)}
    else{o.material.opacity=1-v;if(!o.isLine)o.scale.setScalar(.4+v*2.6)}
   }
-  renderer.render(scene,cam)
+  field.refresh(t,g.entities,dir,sun,l,profile.id==='rendimiento')
+  post.render(scene,cam,d)
   if(!intro) minimap()
  }
- function quality(){eco=!eco;resize();return eco}
- return {draw,pick,project,ground,focus,effect,renderer,quality}
+ function quality(){profile=profiles[(profiles.indexOf(profile)+1)%profiles.length];resize();return profile.name}
+ return {draw,pick,project,ground,focus,effect,renderer,quality,get profile(){return profile.name}}
 }
-

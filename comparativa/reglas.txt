@@ -1,0 +1,19 @@
+
+> test
+> node --test sim.test.js
+
+✔ Extracción, obras, investigación, energía y producción (128.2198ms)
+✔ Cruce terrestre por puente, selección grupal y orden de detención (32.761ms)
+✔ Los rivales progresan y ganan sin intervención del jugador (248.0368ms)
+✔ Partida completa ganable mediante órdenes públicas (486.6522ms)
+✔ Plazas reservadas, cola limitada, propiedad y reparación (48.9528ms)
+✔ El agotamiento del yacimiento reasigna a sus obreros (9.2044ms)
+✔ Energía hídrica, nuclear y mejoras de red (182.0407ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1343.6703

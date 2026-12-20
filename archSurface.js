@@ -1,0 +1,140 @@
+import * as T from 'three'
+
+// RGBA lineal. R recoge la pátina del hormigón, G los paños de vidrio,
+// B las celdas solares y A la ocupación luminosa de las oficinas.
+function surfaceAtlas(){
+  const size=256, data=new Uint8Array(size*size*4)
+  let seed=2050
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const panels=Array.from({length:64},()=>[.34+random()*.35,random()>.64?.18+random()*.8:0])
+  const streaks=Array.from({length:256},()=>random()*.063)
+  for(let v=0,i=0;v<size;v++)for(let u=0;u<size;u++){
+    const x=u%32,y=v%32, [shade,lit]=panels[(u>>5)+8*(v>>5)]
+    const mortar=(u%64<2||v%64<2)
+    const frame=x<2||y<2
+    const blind=y>24
+    const run=streaks[(u>>2)*4]*(1+Math.cos(v*.0491))
+    data[i++]=255*(.67+random()*.2+streaks[u]+run-(mortar?.22:0))
+    data[i++]=255*(frame?.98:blind?.21:shade*(.68+.012*y))
+    data[i++]=255*(frame?1:(u%8===0?.56:.20+.22*shade))
+    data[i++]=255*(frame||blind?0:lit*(.5+.021*y))
+  }
+  const map=new T.DataTexture(data,size,size)
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.magFilter=T.LinearFilter
+  map.generateMipmaps=true
+  map.needsUpdate=true
+  return map
+}
+// Sonda panorámica local para paños de vidrio. El paisaje es una aproximación
+// del valle, generada una vez y filtrada con mipmaps en las vistas lejanas.
+function valleyProbe(){
+  const W=1024,H=256,data=new Uint8Array(W*H*4)
+  let seed=90569
+  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+  function pixel(x,y,r,g,b){
+    const i=((x+W)%W+y*W)*4
+    data[i]=r; data[i+1]=g; data[i+2]=b; data[i+3]=255
+  }
+  for(let x=0;x<W;x++){
+    const a=x/W*2*Math.PI
+    const ridge=145+14*Math.sin(a*6)+8*Math.sin(a*13)+4*Math.sin(a*45)+rand()*2
+    for(let y=0;y<H;y++){
+      const cloud=.46+.19*Math.sin(a*6+y*.19)+.14*Math.cos(a*41+y*.33)+.08*Math.sin(a*119+y*.45)
+      const dust=rand()*.4+cloud
+      if(y>ridge){
+        const haze=1-(y-145)/162
+        pixel(x,y,37+106*haze+47*cloud,97+77*haze+43*cloud,192+49*haze+12*cloud)
+      }else if(y>125){
+        const k=12*cloud+(y-121)*.77
+        pixel(x,y,16+k,26+k,38+k)
+      }else{
+        const road=Math.abs(y-44-14*Math.cos(5*a))
+        const k=road<5?(road>4?135:35):12+44*dust
+        pixel(x,y,k,k*.93,k*.69)
+      }
+    }
+  }
+  for(let i=0;i<540;i++){
+    const x=Math.floor(rand()*W), y=Math.floor(126-i*.193+rand()*15)
+    const h=Math.floor((15+rand()*43)*(.65+i/900))
+    const lit=rand()*.68+.18
+    for(let j=0;j<h;j++){
+      const width=Math.floor((1-j/h)*h*(.15+rand()*.22))
+      for(let k=-width;k<=width;k++){
+        const f=lit*(.24+.76*rand())*(1-k/(width+1))
+        if(rand()<.09)continue
+        pixel(x+k,y+j,3+f*44,6+f*48,6+f*14)
+      }
+    }
+  }
+  const map=new T.DataTexture(data,W,H)
+  map.wrapS=T.RepeatWrapping
+  map.magFilter=T.LinearFilter
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.generateMipmaps=true
+  map.needsUpdate=true
+  return map
+}
+const valley=valleyProbe()
+const night={value:0}
+export function modelLight(day){
+  night.value=1-T.MathUtils.smoothstep(day,.1,.75)
+}
+export const surface=new T.MeshStandardMaterial({vertexColors:true,map:surfaceAtlas()})
+surface.onBeforeCompile=shader=>{
+  shader.uniforms.night=night
+  shader.uniforms.valley={value:valley}
+  shader.vertexShader='attribute vec4 finish; flat varying vec4 coat; varying vec3 panelPos;\n'+shader.vertexShader
+    .replace('#include <uv_vertex>','#include <uv_vertex>\ncoat=finish; panelPos=position;')
+  shader.fragmentShader='uniform float night; flat varying vec4 coat; varying vec3 panelPos; uniform sampler2D valley;\n'+shader.fragmentShader
+    .replace('#include <map_fragment>',`
+      vec4 mask=texture2D(map,vMapUv);
+      // Acumulación en zócalos y escurrimientos verticales sobre revestimientos.
+      vec2 wall=vec2(panelPos.x+panelPos.z*.817,panelPos.y);
+      float dirt=texture2D(map,wall*vec2(.87,.19)).r;
+      float seam=1.-smoothstep(.0,.18,panelPos.y-.08);
+      float patina=clamp((.88-dirt)*3.+seam*.24,0.,1.)*coat.w;
+    `)
+    .replace('#include <opaque_fragment>',`
+      if(coat.z==1. || coat.z==6.){
+        vec3 sight=normalize(vViewPosition);
+        vec3 ray=inverseTransformDirection(reflect(-sight,normal),viewMatrix);
+        float fresnel=pow(1.-clamp(dot(sight,normal),0.,1.),3.);
+        vec2 panel=fract(vMapUv*8.);
+        float pane=coat.z==1.?1.:0.;
+        vec2 jitter=(panel-.5)*vec2(.0019,.009)*pane;
+        vec2 st=vec2(atan(ray.z,ray.x)*.15915494+.136*dot(panelPos.xz,vec2(ray.z,-ray.x)),
+          .516+ray.y*.327+.142*panelPos.y)+jitter;
+        vec3 landscape=texture2D(valley,st,-.82).rgb;
+        float underSlab=smoothstep(.65,.99,panel.y);
+        float occlusion=pane*(.18*underSlab+.35*(1.-smoothstep(.11,.63,panelPos.y)));
+        float frame=1.-smoothstep(.0,.063,min(panel.x,panel.y));
+        float exposure=(1.-.954*night)*(.18+fresnel*.4)*(.65+mask.g*.72);
+        outgoingLight+=landscape*vec3(.83,.89,1.)*exposure;
+        outgoingLight+=pane*frame*(1.-night)*.027;
+        outgoingLight*=1.-occlusion*(1.-night);
+      }
+      #include <opaque_fragment>
+    `)
+    .replace('#include <roughnessmap_fragment>',`
+      float roughnessFactor=min(1.,coat.x+.17*patina);
+      diffuseColor.rgb*=mix(1.,mask.r,coat.w);
+      diffuseColor.rgb*=1.-patina*vec3(.26,.31,.37);
+      if(coat.z==1.){
+        diffuseColor.rgb*=mask.g*.61;
+        totalEmissiveRadiance+=vec3(1.6,1.05,.54)*mask.a*night;
+        roughnessFactor+=.091*mask.g;
+      }else if(coat.z==2.){
+        diffuseColor.rgb*=mask.b;
+      }else if(coat.z==3.){
+        totalEmissiveRadiance+=diffuseColor.rgb*(.75+night*3.);
+      }else if(coat.z==4.){
+        totalEmissiveRadiance+=diffuseColor.rgb*(.12+night*.44);
+      }else if(coat.z==5.){
+        totalEmissiveRadiance+=diffuseColor.rgb*(.07+night*.32);
+      }
+    `)
+    .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=coat.y;')
+}
