@@ -8,6 +8,10 @@ export function createRadio(ctx,master,duck){
  lp.frequency.value=3650
  comp.threshold.value=-22;comp.ratio.value=4;comp.attack.value=.004
  hp.connect(lp).connect(comp).connect(master)
+ // La alarma conserva la voz completa para que no se pierdan las consonantes.
+ const alertFilter=ctx.createBiquadFilter()
+ alertFilter.type='highpass';alertFilter.frequency.value=145
+ alertFilter.connect(comp)
  const noise=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.07),ctx.sampleRate)
  const samples=noise.getChannelData(0)
  for(let i=0;i<samples.length;i++)samples[i]=(Math.random()*2-1)*.065*(1-i/samples.length)**2
@@ -41,7 +45,7 @@ export function createRadio(ctx,master,duck){
   if(current&&priority<=current.priority){
    if(key===current.request||priority<2||key==='warning'&&current.request==='defiendan')return
    // Una única respuesta reciente. Las órdenes nuevas reemplazan a las viejas.
-   if(!queued||priority>=queued.priority)queued={key,priority,expires:ctx.currentTime+2.2}
+   if(!queued||priority>=queued.priority)queued={key,priority,expires:ctx.currentTime+(current.request==='defiendan'?clips.defiendan[1]+.35:2.2)}
    return
   }
   stop()
@@ -53,8 +57,9 @@ export function createRadio(ctx,master,duck){
   last=key
   const src=ctx.createBufferSource(),gain=ctx.createGain()
   src.buffer=buffer
-  gain.gain.value=.78
-  src.connect(gain).connect(hp)
+  const alarm=request==='defiendan'
+  gain.gain.value=alarm?1:.78
+  src.connect(gain).connect(alarm?alertFilter:hp)
   current={src,gain,priority,request}
   src.onended=()=>{
    if(current?.src!==src)return
@@ -63,7 +68,7 @@ export function createRadio(ctx,master,duck){
    if(next&&ctx.currentTime<next.expires)say(next.key,next.priority)
    else{click();duck(false)}
   }
-  duck(true);click()
+  duck(true,alarm);if(!alarm)click()
   src.start(ctx.currentTime+.045,...clips[key])
  }
  function select(type){

@@ -3,7 +3,7 @@ export function createAudio(ctx,createRadio){
  const master=ctx.createGain(),world=ctx.createGain(),limiter=ctx.createDynamicsCompressor()
  const bed=ctx.createGain()
  world.connect(bed).connect(master)
- const radio=createRadio?.(ctx,master,on=>bed.gain.setTargetAtTime(on ? .4 : 1,ctx.currentTime,on ? .025 : .17))
+ const radio=createRadio?.(ctx,master,(on,alarm)=>bed.gain.setTargetAtTime(on ? (alarm?.15:.4) : 1,ctx.currentTime,on ? .025 : .17))
  master.connect(limiter).connect(ctx.destination)
  limiter.threshold.value=-12
  limiter.ratio.value=6

@@ -5,7 +5,13 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 **Abrir [Jugar.html](Jugar.html) en Chrome o Edge de escritorio.** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
-### Versión jugable · Delta del Paraná
+### Versión jugable · Alerta de defensa
+
+Se reemplazó la frase provisoria mexicana por «¡Defiendan, boludos!» con la voz argentina de la jefa de operaciones de Sound. Edición de dos tomas con ajuste de las terminaciones, ecualización y control de picos. Duración de 2,32 s en voces.wav. Se conserva la ubicación de todas las otras líneas. La alerta omite el chasquido de entrada, usa un filtro más abierto y baja los efectos al 15 % durante el grito. La respuesta en espera tiene margen para entrar después de la frase completa.
+
+Se escuchó la salida mezclada de Chrome durante el ataque a la residencia. Pasaron dialogo-check.mjs, radio-check.mjs y las 49 pruebas de simulación. Verificar el balance en los parlantes del jugador. SHA-256 de Jugar.html DFDE0805D345439A33D67A197EF5E0A9963F7CBD79882A749E672D265BC10133.
+
+### Etapa anterior · Delta del Paraná (8134218)
 
 El tercer nivel se elige en portada, con #delta en la URL o al ganar Paso Cordillerano. El Delta tiene dos islas, tres puentes con 240 PV cada uno y un canal navegable. Un derrumbe elimina las unidades terrestres sobre el agua y obliga a recalcular caminos. El minimapa marca con una cruz los pasos destruidos. No se reconstruyen durante la partida.
 
