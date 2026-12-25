@@ -1,0 +1,69 @@
+// Ejecutar con node audio-check.mjs. Se mide la señal estéreo sin usar altavoces.
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+
+const browser=await chromium.launch({channel:'chrome'})
+try{
+ const page=await browser.newPage()
+ const source=await readFile(new URL('./audio.js',import.meta.url),'utf8')
+ await page.route('http://audio.test/**',route=>route.fulfill(
+  route.request().url().endsWith('/audio.js')
+   ?{contentType:'text/javascript',body:source}
+   :{contentType:'text/html',body:'<!doctype html><title>Audio</title>'}
+ ))
+ await page.goto('http://audio.test/')
+ const cases=await page.evaluate(async()=>{
+  const {createAudio}=await import('/audio.js')
+  async function measure({x=70,a=0,d=39,mute=false,pause=false,shot=true,entities=[],env}={}){
+   // El mismo ruido y la misma variación de tono para cada posición.
+   let seed=741
+   Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+   const ctx=new OfflineAudioContext(2,48000,48000)
+   const audio=createAudio(ctx)
+   const camera={x:60,z:60,a,d}
+   audio.update(camera,entities,undefined,env)
+   if(mute)audio.mute(true)
+   if(pause)audio.pause(true)
+   // Esperar a que se estabilicen las rampas de ganancia antes del disparo.
+   const ready=ctx.suspend(.25)
+   const rendering=ctx.startRendering()
+   await ready
+   audio.update(camera,entities,undefined,env)
+   const start=Math.round(ctx.currentTime*ctx.sampleRate)
+   if(shot)audio.effect({type:'shot',x,z:60})
+   await ctx.resume()
+   const buffer=await rendering
+   const rms=(channel,delay=0)=>{
+    const samples=buffer.getChannelData(channel).subarray(start+Math.round(delay*buffer.sampleRate))
+    return Math.sqrt(samples.reduce((s,v)=>s+v*v,0)/samples.length)
+   }
+   const left=rms(0),right=rms(1)
+   return {left,right,total:Math.hypot(left,right),after400ms:Math.hypot(rms(0,.4),rms(1,.4))}
+  }
+  const factory={id:1,type:'factory',team:0,x:60,z:60,progress:1,queue:[]}
+  return {
+   east:await measure(),west:await measure({x:50}),rotated:await measure({a:Math.PI}),
+   near:await measure({x:60,d:15}),far:await measure({x:60,d:71}),
+   muted:await measure({mute:true}),paused:await measure({pause:true}),
+   quiet:await measure({shot:false}),wind:await measure({shot:false,env:{time:0,day:1,relief:0}}),
+   idle:await measure({shot:false,entities:[factory]}),
+   active:await measure({shot:false,entities:[{...factory,queue:[{}]}]}),
+   plain:await measure({env:{relief:0}}),mountain:await measure({env:{relief:1}})
+  }
+ })
+ console.table(cases)
+ const {east,west,rotated,near,far,muted,paused}=cases
+ assert.ok(east.right>east.left*1.05,'El disparo al este debe predominar a la derecha')
+ assert.ok(west.left>west.right*1.05,'El disparo al oeste debe predominar a la izquierda')
+ assert.ok(rotated.left>rotated.right*1.05,'Girar 180° debe invertir el paneo')
+ assert.ok(near.total>far.total*1.1 && far.total>0,'Alejar el zoom debe atenuar la señal central')
+ assert.ok(muted.total<east.total*.001,'El silencio debe reducir la señal al menos 60 dB')
+ assert.ok(paused.total<east.total*.001,'La pausa debe reducir los efectos al menos 60 dB')
+ const {quiet,wind,idle,active,plain,mountain}=cases
+ assert.ok(wind.total>quiet.total+1e-6,'El viento debe producir señal incluso en el instante cero')
+ assert.ok(active.total>idle.total+1e-6,'La producción debe aumentar la señal de la fábrica')
+ assert.ok(mountain.after400ms>plain.after400ms+1e-7,'La reverberación de montaña debe persistir más que en la llanura')
+}finally{
+ await browser.close()
+}

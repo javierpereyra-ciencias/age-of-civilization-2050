@@ -1,3 +1,5 @@
+import {combat} from './laboratorio/combate.mjs'
+const trial=process.argv.includes('--combate'), previous=process.argv.includes('--anterior'), profile=process.argv.find(x=>x.startsWith('--perfil='))?.split('=')[1]||'realista'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -6,7 +8,9 @@ const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swi
 try{
  const page=await browser.newPage({viewport:{width:1366,height:768}})
  const errors=[]
- const extras=process.argv.includes('--refuerzos')
+ // El recorrido de 13 blindados se mantiene para comparativas y --historico.
+ const historic=trial||previous||process.argv.includes('--base')||process.argv.includes('--historico')
+ const extras=process.argv.includes('--refuerzos')||!historic
  page.on('pageerror',e=>errors.push(e.message))
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
  // El reloj avanza sólo mediante advanceTime. El tiempo que tarda Playwright
@@ -15,7 +19,7 @@ try{
   const raf=requestAnimationFrame.bind(window)
   window.requestAnimationFrame=cb=>raf(()=>cb(0))
  })
- await page.goto(new URL(process.argv.includes('--base')?'./output/original.html':'./Jugar.html',import.meta.url).href)
+ await page.goto(new URL(process.argv.includes('--base')?'./output/original.html':previous?'./output/anterior.html':'./Jugar.html',import.meta.url).href+'?perfil='+profile)
  const state=()=>page.evaluate(()=>JSON.parse(window.render_game_to_text()))
  const skip=ms=>page.evaluate(ms=>window.advanceTime(ms),ms)
  const key=k=>page.keyboard.press(k)
@@ -62,7 +66,8 @@ try{
    const h=s.entities.find(e=>e.type==='hq'&&e.team>0)
    await key('m');await skip(100);await mapAt(h,'right');await mapAt(h)
    console.log(h.team,h.hp,s.selected.length)
-   await skip(5100)
+   if(trial&&i===5)await combat(page,previous?'anterior':'actual',profile)
+   else await skip(5100)
    if(i===5)await page.screenshot({path:'output/battle.jpg'})
  }
  await page.screenshot({path:'output/victory.jpg'})
