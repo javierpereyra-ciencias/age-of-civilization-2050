@@ -22,10 +22,16 @@ for(const auto of [false,true]){
   const button=page.locator('#introMusic')
   assert.equal(await page.evaluate(b64=>track.src.split(',')[1]===b64,source),true)
   assert.equal(await page.evaluate(()=>track.paused),!auto)
-  if(!auto)await button.click()
+  assert.equal(await button.getAttribute('aria-pressed'),'true')
+  if(!auto)await page.keyboard.press('ArrowRight')
   await page.waitForFunction(()=>track.currentTime>.12&&!track.paused)
+  assert.equal(await button.getAttribute('aria-label'),'Silenciar música')
   await button.click()
   await page.waitForFunction(()=>track.paused)
+  await page.click('[data-map=delta]')
+  await page.waitForSelector('[data-map=delta][aria-pressed=true]')
+  await page.waitForFunction(()=>window.track?.readyState>=2)
+  assert.equal(await page.evaluate(()=>track.paused&&!track.autoplay),true)
   await page.click('#intro .eyebrow')
   assert.ok(await page.evaluate(()=>track.paused))
   await button.click()
@@ -35,6 +41,15 @@ for(const auto of [false,true]){
   await page.click('#start')
   await page.waitForFunction(()=>track.paused&&track.volume===0)
   assert.equal(await page.evaluate(()=>JSON.parse(render_game_to_text()).mode),'play')
+  if(!auto){
+   await page.reload()
+   await page.waitForFunction(()=>window.track?.readyState>=2)
+   assert.ok(await page.evaluate(()=>track.paused))
+   await page.click('#start')
+   await page.waitForFunction(()=>track.currentTime>.1&&!track.paused)
+   await page.click('[data-act=sound]')
+   await page.waitForFunction(()=>track.paused)
+  }
   assert.deepEqual(errors,[])
  }finally{await browser.close()}
 }

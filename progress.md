@@ -5,7 +5,13 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 **Abrir [Jugar.html](Jugar.html) en Chrome o Edge de escritorio.** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
-### Versión jugable · Resistencia de Austral
+### Versión jugable · Música activada de entrada
+
+Se inicia music/intro_menu.mp3 antes de preparar la escena 3D. El botón Silenciar música funciona incluso antes de que suene y conserva la preferencia al cambiar de mapa dentro de la pestaña. Si el navegador requiere una interacción, se intenta al hacer clic en la portada o al pulsar una tecla. Si la primera interacción es Iniciar partida, la melodía entra a volumen reducido y se desvanece en los primeros 4,2 segundos. El parlante de la partida también corta esa transición. La música no se puede forzar antes del primer gesto si el navegador lo impide.
+
+Pasaron musica-check.mjs con ambas políticas de reproducción, check.mjs sin conexión y el recorrido con client.js. SHA-256 de Jugar.html B3D5BBF43D56C2811ED4749EA815C39824C65C9CCBF09FFCAC5B289BD3C52219.
+
+### Etapa anterior · Resistencia de Austral (962d421)
 
 Antes, destruir el centro cívico eliminaba a todo el equipo y disparaba «Perdimos la capital». Ahora en los tres mapas Austral resiste si tiene al menos una fuente terminada (solar aun de noche) y un ingeniero. Los rivales siguen perdiendo al caer su capital. La IA puede atacar las fuentes, el ingeniero y la obra en curso.
 

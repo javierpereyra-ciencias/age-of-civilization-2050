@@ -2,7 +2,7 @@
 
 ## Empezar a jugar
 
-La portada reproduce la melodía de music/intro_menu.mp3 en bucle. Si el navegador espera una interacción, pulsá **Activar música** arriba a la derecha. El mismo botón la pausa. Al iniciar la partida, la música se apaga gradualmente y quedan los sonidos del mapa y la radio.
+La música de presentación está activada por defecto. Usá **Silenciar música** arriba a la derecha para apagarla. La elección se conserva al cambiar de escenario en esa pestaña. Si el navegador exige interacción, la melodía empieza con un clic en la portada, una tecla o el botón **Iniciar partida**. En este último caso suena unos segundos a volumen reducido. Al entrar en combate quedan los efectos y la radio, con su propio control de sonido.
 
 Abrí **Jugar.html** con doble clic en Chrome o Edge de escritorio, con WebGL 2 y aceleración gráfica. Incluye el juego, las fuentes y las licencias. Funciona sin instalar Node, iniciar un servidor o conectarse a internet. Se juega con teclado y mouse o con los dedos. La cámara inicial recorre el escenario elegido mientras elegís si iniciar o consultar la ayuda.
 

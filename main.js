@@ -14,9 +14,6 @@ import {createView,colors,clamp} from './view.js'
 // Cada partida nueva cambia la secuencia del clima.
 let season=0
 try{season=Number(localStorage.getItem('austral-clima'))||0;}catch{}
-const g=createGame(season),v=createView(g),f=v.focus
-
-
 import {createElement,ArrowRight,CircleQuestionMark,Pause,Gem,Pickaxe,Zap,Users,Sun,Moon,Volume2,VolumeX,House,Factory,FlaskConical,Wind,Waves,Atom,Truck,Helicopter,Bot,Shield,Cpu,Network,Plane,Building2,Square,HardHat,Focus,Swords,Target,RadioTower,PanelsTopLeft} from 'lucide'
 const $=s=>document.querySelector(s)
 const svgCache=new Map()
@@ -36,8 +33,67 @@ const factions=['Austral','Carmín','Índigo']
 Object.assign(icons,{turret:Crosshair,gunner:Rocket,soldier:ShieldUser,truck:Truck,tank:Target,weapons:Crosshair,advanced:ChevronsUp})
 names.turret='Torreta'
 Object.assign(names,{gunner:'Artillero',tank:'Blindado',heli:'Helicóptero',drone:'Dron',truck:'Transporte',soldier:'Soldado'})
-const canvas=$('#world'),mini=$('#mini'),team=g.teams[0],keys=new Set(),groups={},mouse={x:0,y:0}
+const canvas=$('#world'),mini=$('#mini'),keys=new Set(),groups={},mouse={x:0,y:0}
 let mode='intro',modal='',selected=[1],build=null,drag=null,sound=true,mixer,elapsed=0,acc=0,lastUI='',timer
+// La música de portada es independiente de la radio y del sonido de la partida.
+const musicButton=$('#introMusic'),music=new Audio(introTrack)
+music.preload='auto'
+music.loop=true
+music.volume=.32
+let musicEnabled=true
+try{musicEnabled=sessionStorage.getItem('austral-musica')!=='off'}catch{}
+music.autoplay=musicEnabled&&!document.hidden
+function musicStatus(){
+ const label=musicEnabled?'Silenciar música':'Activar música'
+ musicButton.setAttribute('aria-pressed',String(musicEnabled))
+ musicButton.setAttribute('aria-label',label)
+ musicButton.title=musicEnabled&&music.paused?'La música sonará al interactuar con la portada. Clic para silenciar.':label
+ musicButton.innerHTML=icon(musicEnabled?Volume2:VolumeX)+label
+}
+function playIntro(){
+ if(mode!=='intro'||document.hidden||!musicEnabled||!music.paused)return
+ music.play().catch(musicStatus)
+}
+music.onplaying=music.onpause=musicStatus
+musicButton.onclick=()=>{
+ musicEnabled=!musicEnabled
+ music.autoplay=musicEnabled
+ try{sessionStorage.setItem('austral-musica',musicEnabled?'on':'off')}catch{}
+ if(musicEnabled)playIntro()
+ else music.pause()
+ musicStatus()
+}
+$('#intro').addEventListener('click',e=>{
+ if(!e.target.closest('#introMusic,#start,[data-map]'))playIntro()
+})
+document.addEventListener('keydown',e=>{
+ if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest?.('button'))playIntro()
+})
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){music.autoplay=false;music.pause()}
+ else playIntro()
+})
+function finishIntro(){
+ // Si el navegador exigió un gesto, el propio botón Iniciar habilita la melodía.
+ const delayed=musicEnabled&&music.paused
+ if(delayed)playIntro()
+ music.autoplay=false
+ musicEnabled=false
+ if(music.paused)return
+ const start=performance.now(),volume=music.volume
+ function fade(){
+  const t=clamp((performance.now()-start-(delayed?2600:0))/(delayed?1600:650),0,1)
+  music.volume=volume*(delayed?.6:1)*(1-t)**2
+  if(t<1&&!music.paused)requestAnimationFrame(fade)
+  else music.pause()
+ }
+ fade()
+}
+musicStatus()
+playIntro()
+const g=createGame(season),v=createView(g),f=v.focus,team=g.teams[0]
+
+
 const turns={}
 // Reclutamiento: panel abierto y cantidad por clic.
 let war=false,batch=1,boardingId=null
@@ -156,7 +212,7 @@ function action(a){
   notify('Próxima orden · Ruta '+routeName())
   return hud()
  }
- if(a==='sound'){sound=!sound;mixer?.mute(!sound);updateSoundButton()}
+ if(a==='sound'){sound=!sound;if(!sound)music.pause();mixer?.mute(!sound);updateSoundButton()}
  if(a==='home'||a==='recover'){
   const hq=own('hq')[0],unit=byId(selected[0])
   const engineer=unit?.team===0&&unit.type==='engineer'?unit:own('engineer')[0]
@@ -258,50 +314,6 @@ document.addEventListener('click',ev=>{
 document.querySelectorAll('[data-lucide]').forEach(i=>i.outerHTML=icon({'circle-help':CircleQuestionMark,pause:Pause,'arrow-right':ArrowRight}[i.dataset.lucide]))
 const soundButton=$('[data-act=sound]')
 soundButton.className='sound';updateSoundButton()
-// La música de portada es independiente de la radio y del sonido de la partida.
-const musicButton=$('#introMusic'),music=new Audio(introTrack)
-music.loop=true
-music.volume=.32
-let musicEnabled=true
-function musicStatus(){
- const playing=!music.paused
- const label=playing?'Pausar música':'Activar música'
- musicButton.setAttribute('aria-pressed',String(playing))
- musicButton.setAttribute('aria-label',label)
- musicButton.title=label
- musicButton.innerHTML=icon(playing?Volume2:VolumeX)+label
-}
-function playIntro(){
- if(mode!=='intro'||document.hidden||!musicEnabled||!music.paused)return
- music.play().catch(musicStatus)
-}
-music.onplaying=music.onpause=musicStatus
-musicButton.onclick=()=>{
- musicEnabled=music.paused
- if(musicEnabled)playIntro()
- else music.pause()
-}
-$('#intro').addEventListener('click',e=>{
- if(!e.target.closest('#introMusic,#start,[data-map]'))playIntro()
-})
-document.addEventListener('visibilitychange',()=>{
- if(document.hidden)music.pause()
- else playIntro()
-})
-function finishIntro(){
- musicEnabled=false
- if(music.paused)return
- const start=performance.now(),volume=music.volume
- function fade(){
-  const t=Math.min(1,(performance.now()-start)/650)
-  music.volume=volume*(1-t)**2
-  if(t<1&&!music.paused)requestAnimationFrame(fade)
-  else music.pause()
- }
- fade()
-}
-musicStatus()
-playIntro()
 $('#quick').innerHTML=[['area',BoxSelect,'Seleccionar varias unidades','Varias'],['builder',DraftingCompass,'Seleccionar arquitecto (B)','Arquitecto'],['engineer',Wrench,'Seleccionar ingeniero (G)','Ingeniero'],['miner',Pickaxe,'Seleccionar minero (N)','Minero'],['war',Rocket,'Reclutar personal de guerra (R)','Reclutar'],['army',Swords,'Seleccionar ejército (M)','Ejército'],['home',Focus,'Ir al centro cívico (Espacio)','Base']].map(([a,i,t,s])=>'<button data-act="'+a+'" title="'+t+'">'+icon(i)+'<span>'+s+'</span></button>').join('')
 const fleet=$('[data-act=boat]')
 fleet.hidden=!delta
