@@ -39,6 +39,30 @@ export function district(scene,initial){
     ctx.lineWidth=width;ctx.strokeStyle=color
     for(const p of paths)ctx.stroke(p)
    }
+   // Juntas del hormigón y rodadas difusas. Los trazos siguen el eje curvo.
+   ctx.save()
+   ctx.globalCompositeOperation='source-atop'
+   for(const [x,z,angle,n] of [[-8,-1.9,0,15],[5.1,-2.8,0,21],[-7,9.4,-Math.PI/2,23],[-4.2,-4.9,0,14],[-3,4.5,-Math.PI/2,15]]){
+    ctx.save();ctx.translate(x,z);ctx.rotate(angle)
+    for(const sign of [-1,1]){
+     for(let j=0;j<n;j++){
+      ctx.fillStyle='rgba(40,37,31,.52)'
+      ctx.fillRect(sign*.96-.092,j*.45,.184,.025)
+      if(j%9===2){
+       ctx.fillStyle='#282e34'
+       ctx.fillRect(sign*.82-.07,j*.45,.14,.27)
+       ctx.fillStyle='#888780'
+       for(let k=0;k<5;k++)ctx.fillRect(sign*.82-.07,j*.45+.055*k,.14,.018)
+      }
+     }
+     for(const u of [.23,.61]){
+      ctx.fillStyle='rgba(29,24,22,.14)'
+      ctx.fillRect(sign*u-.065,0,.13,n*.45)
+     }
+    }
+    ctx.restore()
+   }
+   ctx.restore()
    ctx.strokeStyle='#e3be75';ctx.setLineDash([.33,.27]);ctx.lineWidth=.032
    for(const p of paths)ctx.stroke(p)
    ctx.fillStyle='#d4d4c6'
@@ -75,7 +99,10 @@ export function district(scene,initial){
   for(const [dx,dz] of lamps){
    const x=hq.x+dx,z=hq.z+dz
    sources.push([x,z])
-   pole.push(new T.CylinderGeometry(.022,.035,1.04,6).translate(x,.52,z),new T.BoxGeometry(.23,.05,.09).translate(x+.07,1.04,z))
+   pole.push(new T.CylinderGeometry(.022,.035,1.04,6).translate(x,.52,z),new T.BoxGeometry(.23,.05,.09).translate(x+.07,1.04,z),
+    new T.CylinderGeometry(.051,.081,.165,8).translate(x,.09,z),
+    new T.BoxGeometry(.024,.18,.023).rotateZ(-.77).translate(x+.06,.946,z))
+   utilities.push(new T.BoxGeometry(.2,.067,.2).translate(x,.036,z))
    light.push(new T.BoxGeometry(.16,.04,.094).translate(x+.096,1.016,z))
   }
   // Pastos bajos en los espacios entre las curvas y los bloques industriales.

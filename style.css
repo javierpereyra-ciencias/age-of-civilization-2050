@@ -46,6 +46,7 @@ small{font-size:10px;letter-spacing:1.5px}
 #tip{bottom:145px;right:85px;padding:16px;width:270px;pointer-events:none;line-height:1.5}
 #toast{left:50%;top:16%;transform:translateX(-50%);padding:10px 18px;border-color:var(--mint);pointer-events:none}
 #box{border:1px solid var(--mint);background:#58ffca26}
+#box::after{content:attr(data-count);position:absolute;right:0;bottom:100%;background:var(--mint);color:#082431;font:700 13px Barlow;padding:2px 7px;border-radius:4px 4px 0 0}
 #bars div{position:absolute;width:38px;height:5px;background:#091822;border:1px solid #091822;border-radius:2px}
 #bars i{display:block;height:100%}
 #overlay{display:grid;place-items:center;background:#00122299;backdrop-filter:blur(5px)}
@@ -59,3 +60,16 @@ article button{margin:4px}
 @media(max-width:880px){.tree .actions button{width:124px}.actions button{font-size:11px}#time{padding:0}#tools button{padding:5px}}
 @keyframes appear{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:none}}
 #intro section{animation:appear 1.2s ease-out both}
+.vitals{display:flex;align-items:center;gap:8px;font-size:12px;font-variant-numeric:tabular-nums;margin:6px 0}
+.vitals .track{flex:1;height:6px;margin:0;border-radius:3px;overflow:hidden}
+.seats{display:flex;gap:5px;margin:6px 0;color:var(--mint)}
+.seats span{flex:1;text-align:center;padding:3px 2px;background:#193544;border-radius:4px}
+.seats .track{margin:2px 1px 0;height:3px}
+.seats .empty{color:#55717e}
+.actions [data-act=unload]{width:94px}
+.actions button:disabled{opacity:.45;cursor:default}
+@media(max-width:860px){
+ .tree .actions{grid-template-columns:minmax(0,1fr) 14px minmax(0,1fr);gap:3px}
+ .tree .actions>svg{width:14px}
+ .tree .actions button{width:100%;padding:4px;gap:3px}
+}

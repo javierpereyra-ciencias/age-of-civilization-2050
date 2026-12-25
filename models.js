@@ -17,7 +17,8 @@ function finishFor(c,lit){
   if(c===photovoltaic)return [.21,.24,2,0]
   if(c===glass)return [.12,.21,6,0]
   if(c===steel||c===trim)return [.265,.74,0,.83]
-  if(copper.includes(c))return [.38,.57,5,.71]
+  if(copper.includes(c))return [.38,.57,7,.71]
+  if([0x544d46,0x696156,0x4e5454,0x625949,0x989487].includes(c))return [.83,.04,8,.68]
   if(teamPaint.includes(c))return [.36,.17,5,.34]
   if(mineral.includes(c))return [.16,.23,4,.29]
   if(c===concrete||c===tire)return [.91,0,0,1]
@@ -65,26 +66,38 @@ function batch(parent){
   }
   // Estratos [elevación, ancho, fondo, chaflán, centro X, centro Z].
   // Se mantienen aristas duras y UV continuas a escala de la fachada.
-  function loft(c,levels,pitch=.088){
+  function loft(c,levels,pitch=.088,segments=1){
     const pts=[],uv=[]
     function tri(a,b,c,u,v,w){
       pts.push(...a,...b,...c);uv.push(...u,...v,...w)
     }
     function corners([y,w,d,r,x=0,z=0]){
       const X=w*.5,Z=d*.5
-      return [[-X+r,Z],[X-r,Z],[X,Z-r],[X,-Z+r],[X-r,-Z],[-X+r,-Z],[-X,-Z+r],[-X,Z-r]].map(([u,v])=>[x+u,y,z+v])
+      // Los arcos son tangentes a los paños rectos. El chaflán simple
+      // corresponde al caso de un único segmento por esquina.
+      r=Math.min(r,X*.98,Z*.98)
+      const path=[]
+      for(let j=0;j<4;j++){
+        const cx=x+(j<2?1:-1)*(X-r),cz=z+(j===0||j===3?1:-1)*(Z-r)
+        for(let i=0;i<=segments;i++){
+          const a=(1-j-i/segments)*P/2
+          path.push([cx+r*Math.cos(a),y,cz+r*Math.sin(a)])
+        }
+      }
+      path.unshift(path.pop())
+      return path
     }
     let lower=corners(levels[0])
     for(let i=1;i<levels.length;i++){
       const upper=corners(levels[i])
       const baseY=levels[0][0],v=(levels[i-1][0]-baseY)/(8*pitch),t=(levels[i][0]-baseY)/(8*pitch)
-      for(let j=0;j<8;j++){
-        const k=(j+1)%8,a=lower[j],b=lower[k],c=upper[k],d=upper[j]
+      for(let j=0;j<lower.length;j++){
+        const k=(j+1)%lower.length,a=lower[j],b=lower[k],c=upper[k],d=upper[j]
         const u=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[2]-a[2])/(pitch*.67)))/8
         tri(a,b,c,[0,v],[u,v],[u,t]);tri(a,c,d,[0,v],[u,t],[0,t])
       }
       const horizontal=p=>[p[0]*1.7,p[2]*1.7]
-      for(let j=1;j<7;j++){
+      for(let j=1;j<lower.length-1;j++){
         if(i===1)tri(lower[0],lower[j+1],lower[j],horizontal(lower[0]),horizontal(lower[j+1]),horizontal(lower[j]))
         if(i===levels.length-1)tri(upper[0],upper[j],upper[j+1],horizontal(upper[0]),horizontal(upper[j]),horizontal(upper[j+1]))
       }
@@ -106,7 +119,7 @@ function batch(parent){
 }
 
 const radii = {hq:4, factory:3, lab:2.5, house:2, solar:2, wind:2, hydro:2, nuclear:2, tower:2,
-  worker:.8,tank:.85,drone:.8,heli:1.6,metal:1.6,crystal:1.6}
+  worker:.8,tank:.85,drone:.8,heli:1.6,metal:1.6,crystal:1.6,soldier:.85,truck:.95}
 function build(type,team){
   const root = new T.Group()
   const teamColor = teamPaint[team] ?? steel
@@ -122,7 +135,16 @@ function build(type,team){
     root.add(group)
   }
   function plinth(c,x,y,z,w,h,d,ch=.044){
-    loft(c,[[y,w,d,ch,x,z],[y+h,w,d,ch,x,z]])
+    const bevel=Math.min(.006,h*.19,ch*.16)
+    const round=['house','hq','worker'].includes(type)
+    const base=[y,w,d,ch,x,z],top=[y+h,w,d,ch,x,z]
+    const profile=round&&c!==curtain&&c!==glass?
+      [base,[y+h-bevel,w,d,ch,x,z],[y+h,w-2*bevel,d-2*bevel,ch-bevel,x,z]]:[base,top]
+    loft(c,profile,.088,round?3:1)
+  }
+  function fence(x,y,z,n,dx,dz,h=.077){
+    for(let j=0;j<=n;j++)b(ice,x+j*dx,y+h*.5,z+j*dz,.007,h,.007)
+    for(const f of [.43,1])b(steel,x+n*dx*.5,y+h*f,z+n*dz*.5,Math.abs(n*dx)+.006,.006,Math.abs(n*dz)+.006)
   }
   function planter(x,y,z,w,d){
     b(0x37342d,x,y+.008,z,w+.021,.016,d+.02)
@@ -189,7 +211,7 @@ function build(type,team){
   }
   function block(x,y,z,w,d,floors,step=.15){
     const top=y+floors*step,ch=Math.min(.063,w*.12,d*.12)
-    loft(curtain,[[y,w,d,ch,x,z],[top,w,d,ch,x,z]],step*.5)
+    loft(curtain,[[y,w,d,ch,x,z],[top,w,d,ch,x,z]],step*.5,type==='house'||type==='hq'?3:1)
     for(let i=1;i<=floors;i++){
       plinth(i===floors?white:ice,x,y+i*step-.014,z,w+.024,.017,d+.024,ch)
     }
@@ -241,7 +263,7 @@ function build(type,team){
         [1.933,.475,.512,.099,-.106,-.194],
         [2.09,.441,.474,.091,-.107,-.211]
       ]
-      loft(curtain,tiers,.063)
+      loft(curtain,tiers,.063,3)
       for(let i=0;i<tiers.length;i++){
         const [y,w,d,c,x,z]=tiers[i]
         if(i===3||i===4||i===0){
@@ -255,7 +277,10 @@ function build(type,team){
           const prev=(u,v)=>[X+s*(W/2-u),Y,Z+v]
           beam(white,prev(C,D/2),point(c,d/2),.02,8)
           beam(white,prev(0,-D/2+C),point(0,-d/2+c),.016,8)
-          beam(dark,prev(C-.018,D/2-.019),point(c-.018,d/2-.019),.009,6)
+          for(const angle of [.39,.78,1.17]){
+            const u=1-Math.sin(angle),v=1-Math.cos(angle)
+            beam(steel,prev(C*u,D/2-C*v),point(c*u,d/2-c*v),.003,4)
+          }
           beam(white,prev(C,-D/2),point(c,-d/2),.018)
           for(const f of [.02,.23,.49,.75,.98]){
             beam(steel,prev(0,D/2-C-(D-2*C)*f),point(0,d/2-c-(d-2*c)*f),.0034,4)
@@ -286,6 +311,8 @@ function build(type,team){
       for(const s of [-1,1]){
         const x=s<0?-.481:.433,y=s<0?west:east,z=s<0?-.095:-.178
         vent(x,y,z-.108)
+        fence(x-.113,y,z-.31,4,.056,0)
+        fence(x+s*.15,y,z-.246,6,0,.08)
         planter(x,y,z+.18,.269,.131)
         for(let i=0;i<4;i++)b(white,x-.119+i*.08,y+.047,z+.244,.006,.073,.006)
         b(steel,x,y+.083,z+.244,.255,.005,.006)
@@ -295,6 +322,15 @@ function build(type,team){
       helipad(-.293,.451,.342,.252)
       for(let j=0;j<4;j++)b(ice,0,.121+j*.021,.678-j*.046,.412-j*.018,.037,.056)
       b(glass,0,.255,.563,.329,.152,.113)
+      for(let i=-2;i<=2;i++)b(dark,.077*i,.261,.624,.007,.139,.011)
+      for(const s of [-1,1]){
+        for(let j=0;j<3;j++){
+          const x=s*(.354+j*.054),y=.112+j*.048
+          b(concrete,x,y,.657,.046,.079+j*.096,.195)
+          planter(x,y+.04+j*.048,.663,.045,.152)
+        }
+        fence(s*.648,.431,-.442,7,0,.119)
+      }
       b(teamColor,0,.348,.631,.511,.03,.214)
       for(let i=-3;i<=3;i++)b(0x54928b,i*.07,.365,.631,.004,.006,.212)
       lamp(0xffebbf,0,.33,.732,.457,.012,.011)
@@ -386,6 +422,16 @@ function build(type,team){
         cyl(teamColor,x,.925,-.609,.133,.055,16)
         beam(steel,[x,1.12,-.61],[x,1.12,-.337],.026)
         beam(steel,[x,1.12,-.337],[x,.74,-.337],.026)
+        cyl(ink,x,1.133,-.609,.043,.022,12)
+        ring(white,x,1.047,-.609,.126,.009)
+      }
+      b(dark,0,.863,-.461,1.249,.023,.119)
+      fence(-.582,.876,-.409,12,.098,0,.112)
+      for(const s of [-1,1]){
+        b(steel,.692*s,.425,-.399,.087,.018,.352)
+        fence(.733*s,.434,-.564,4,0,.082,.087)
+        for(const x of [.05,.12])b(steel,(.567+x)*s,.64,-.408,.012,.497,.012)
+        for(let j=0;j<8;j++)b(ice,.652*s,.463+j*.055,-.408,.082,.009,.012)
       }
       break
     }
@@ -421,6 +467,7 @@ function build(type,team){
       break
     }
     case 'solar': {
+      for(const s of [-1,1])fence(s*.772,.105,-.598,8,0,.149,.18)
       for(const z of [-.51,0,.51]){
         for(const x of [-.36,.36]){
           for(const s of [-1,1]){
@@ -441,6 +488,16 @@ function build(type,team){
       break
     }
     case 'wind': {
+      for(const s of [-1,1]){
+        fence(.731*s,.105,-.484,6,0,.162,.161)
+        fence(.24*s,.105,.69,2,s*.147,0,.161)
+        b(ice,s*.491,.264,.424,.142,.304,.228)
+        for(let i=0;i<6;i++)b(dark,s*.491,.235+i*.024,.541,.116,.011,.012)
+      }
+      for(let i=0;i<12;i++){
+        const a=i*P/6
+        cyl(steel,.258*Math.cos(a),.241,.258*Math.sin(a),.018,.027,6)
+      }
       cyl(concrete,0,.169,0,.381,.128,20,.322)
       cyl(teamColor,0,.32,0,.16,.191,20,.123)
       cyl(white,0,1.49,0,.123,2.183,20,.058)
@@ -468,6 +525,8 @@ function build(type,team){
       break
     }
     case 'hydro': {
+      fence(-.646,.745,.21,12,.108,0,.099)
+      fence(-.609,1.027,-.552,10,.121,0,.092)
       plinth(concrete,0,.111,-.197,1.462,.601,.842,.092)
       plinth(curtain,0,.712,-.299,1.339,.223,.502,.056)
       plinth(teamColor,0,.935,-.299,1.374,.045,.536,.064)
@@ -497,7 +556,12 @@ function build(type,team){
       // Perfil de revolución de las torres de refrigeración.
       for(const x of [-.369,.369]){
         const profile=[[.364,.196],[.345,.341],[.274,.688],[.224,.988],[.218,1.117],[.225,1.241],[.245,1.398],[.297,1.641],[.268,1.641],[.219,1.398],[.202,1.241]]
-        put(new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),24),concrete,x,0,-.268,1,1,1)
+        put(new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),48),concrete,x,0,-.268,1,1,1)
+        for(let j=0;j<12;j++){
+          const a=j*P/6
+          b(steel,x+.289*Math.cos(a),1.685,-.268+.289*Math.sin(a),.006,.057,.006)
+        }
+        ring(steel,x,1.712,-.268,.289,.004)
         cyl(ink,x,1.236,-.268,.203,.011,24)
         ring(white,x,1.645,-.268,.283,.019)
         for(let i=0;i<16;i++){
@@ -540,6 +604,104 @@ function build(type,team){
       })
       break
     }
+    case 'soldier': {
+      // Infantería. La mochila y el visor permiten reconocer el frente desde arriba.
+      const cloth=0x475846,armor=0x293d37
+      plinth(ink,0,.70,0,.345,.12,.229,.048)
+      loft(cloth,[[.81,.32,.22,.046],[1.17,.414,.265,.066,0,.048],[1.24,.25,.19,.042,0,.06]])
+      plinth(armor,0,.91,.059,.405,.27,.293,.078)
+      b(teamColor,0,1.135,.209,.267,.054,.018)
+      plinth(armor,0,.87,-.17,.307,.342,.186,.056)
+      b(teamColor,0,1.093,-.269,.247,.061,.017)
+      beam(ink,[-.126,1.14,-.196],[-.151,1.49,-.249],.009)
+      for(const s of [-1,1]){
+        b(cloth,s*.104,.975,.216,.099,.126,.062)
+        b(dark,s*.164,.814,-.031,.104,.136,.174)
+        // Cadera y rodilla con pivotes independientes. Se conservan coordenadas
+        // de modelo para el sombreado de contacto al hornear las mallas.
+        const hip=new T.Group(),knee=new T.Group()
+        hip.position.set(s*.104,.762,0)
+        hip.userData.leg=s
+        const thigh=batch(hip),calf=batch(knee)
+        thigh.beam(cloth,[0,.77,0],[0,.405,.039],.091,8)
+        thigh.b(armor,s*.077,.582,.012,.062,.177,.128)
+        thigh.finish()
+        hip.children[0].position.y=-.762
+        knee.position.set(0,-.357,.039)
+        calf.beam(cloth,[0,.424,0],[0,.106,-.039],.071,8)
+        calf.b(dark,0,.405,.063,.129,.142,.073)
+        calf.b(ink,0,.132,-.04,.143,.148,.134)
+        calf.b(tire,0,.054,.009,.148,.105,.237)
+        calf.finish()
+        knee.children[0].position.y=-.405
+        hip.add(knee);root.add(hip)
+        const elbow=[s*.284,.929,s<0?.14:.011],hand=[.083,1.057,s<0?.453:.222]
+        beam(cloth,[s*.204,1.159,.053],elbow,.071,8)
+        beam(armor,elbow,hand,.061,8)
+        b(teamColor,s*.229,1.151,.06,.122,.144,.193,[0,0,s*.25])
+        b(ink,...hand,.089,.097,.102)
+      }
+      cyl(ink,0,1.316,.074,.111,.201,10)
+      cyl(glass,0,1.365,.102,.117,.084,12)
+      lamp(light,0,1.373,.217,.132,.024,.012)
+      dome(armor,0,1.405,.075,.152,.143,.163)
+      cyl(teamColor,0,1.409,.075,.151,.046,12)
+      b(teamColor,0,1.538,.074,.066,.022,.118)
+      b(ink,.083,1.121,.279,.092,.103,.447)
+      b(steel,.083,1.129,.392,.097,.068,.157)
+      beam(ink,[.083,1.136,.449],[.083,1.136,.747],.023,8)
+      b(ink,.083,1.193,.291,.06,.067,.126)
+      lamp(light,.083,1.198,.356,.034,.035,.007)
+      break
+    }
+    case 'truck': {
+      // Transporte de tropa de tres ejes, caja cerrada y doble puerta trasera.
+      const hull=0x53605a
+      for(const z of [-.804,-.217,.765]){
+        spin(0,.268,z,'x',15,({cyl,b})=>{
+          for(const s of [-1,1]){
+            cyl(tire,s*.522,0,0,.268,.239,16,.268,[0,0,P/2])
+            cyl(steel,s*.643,0,0,.163,.029,10,.163,[0,0,P/2])
+            cyl(ink,s*.661,0,0,.086,.018,8,.086,[0,0,P/2])
+            for(let j=0;j<10;j++){
+              const a=j*P/5
+              b(0x292b2b,s*.522,.26*Math.cos(a),.26*Math.sin(a),.222,.032,.07,[a,0,0])
+            }
+          }
+        },true)
+      }
+      plinth(dark,0,.236,0,.946,.304,2.251,.114)
+      plinth(hull,0,.536,0,1.289,.163,2.261,.079)
+      plinth(teamColor,0,.699,.779,1.178,.216,.737,.095)
+      loft(glass,[[.915,1.159,.713,.076,0,.778],[1.273,1.049,.562,.058,0,.702]])
+      plinth(hull,0,1.273,.711,1.167,.079,.662,.081)
+      plinth(hull,0,.696,-.386,1.217,.581,1.449,.054)
+      loft(dark,[[1.277,1.215,1.455,.058,0,-.385],[1.408,.985,1.369,.05,0,-.383]])
+      b(teamColor,0,1.409,-.386,.236,.017,1.361)
+      for(const s of [-1,1]){
+        beam(steel,[s*.471,.901,1.136],[s*.447,1.31,.974],.043)
+        b(ink,s*.654,1.074,.905,.081,.185,.075)
+        b(dark,s*.286,.984,-1.122,.533,.539,.062)
+        b(teamColor,s*.286,1.049,-1.161,.502,.119,.019)
+        b(ice,s*.105,.911,-1.166,.126,.036,.026)
+        b(teamColor,s*.615,1.048,-.394,.032,.155,1.378)
+        for(let i=0;i<4;i++){
+          const z=-.928+i*.356
+          b(ink,s*.62,1.194,z,.038,.085,.243)
+          b(steel,s*.62,.849,z,.044,.255,.051)
+        }
+        b(steel,s*.543,.379,.281,.219,.076,.304)
+        lamp(0xfff3d6,s*.45,.78,1.157,.181,.083,.034)
+        lamp(0xff4435,s*.483,.614,-1.143,.159,.068,.021)
+        lamp(light,s*.387,1.385,.773,.197,.073,.119)
+      }
+      b(steel,0,.434,-1.16,.929,.073,.209)
+      b(ink,0,.716,1.151,.562,.299,.037)
+      for(let i=0;i<4;i++)b(steel,0,.612+i*.065,1.18,.533,.024,.025)
+      beam(steel,[0,.901,1.136],[0,1.31,.974],.021)
+      antenna(-.424,1.348,.519,.364)
+      break
+    }
     case 'worker':
     case 'tank': {
       const civil=type==='worker'
@@ -561,7 +723,12 @@ function build(type,team){
       loft(dark,[[.168,1.041,1.562,.182],[.373,1.227,1.796,.148],[.517,1.187,1.758,.147]])
       for(const s of [-1,1]){
         b(dark,s*.571,.588,0,.307,.107,1.736)
-        b(civil?gold:teamColor,s*.61,.637,0,.218,.068,1.685)
+        for(let j=0;j<3;j++){
+          const z=-.569+j*.568
+          b(civil?gold:teamColor,s*.61,.637,z,.218,.068,.538)
+          b(steel,s*.708,.642,z,.046,.103,.364)
+          b(ink,s*.681,.299,z-.237,.105,.305,.043,[.193,0,0])
+        }
         lamp(0xfff9df,s*.483,.466,.877,.164,.079,.042)
         lamp(0xff3022,s*.516,.516,-.881,.174,.066,.037)
         b(steel,s*.619,.353,.846,.106,.241,.106)
@@ -569,7 +736,11 @@ function build(type,team){
       if(civil){
         // Caja nervada, respaldo de cabina y peldaños de acceso.
         plinth(teamColor,0,.51,.496,1.065,.251,.779,.093)
-        loft(glass,[[.761,.984,.676,.094,0,.497],[1.081,.863,.545,.074,0,.432]])
+        loft(glass,[[.761,.984,.676,.094,0,.497],[1.081,.863,.545,.074,0,.432]],.088,3)
+        b(0x827567,0,.682,-.391,.951,.052,.918)
+        for(let j=-2;j<=2;j++)b(0x575147,j*.159,.711,-.391,.021,.015,.884)
+        b(ice,0,1.17,.533,.492,.038,.218)
+        for(let j=-2;j<=2;j++)b(dark,j*.077,1.192,.532,.039,.013,.166)
         plinth(white,0,1.08,.432,.97,.077,.621,.077)
         b(ink,0,.595,.893,.558,.197,.027)
         for(let i=0;i<3;i++)b(steel,0,.54+i*.052,.913,.517,.017,.026)
@@ -583,6 +754,11 @@ function build(type,team){
           beam(dark,[s*.407,.946,.697],[s*.631,.946,.718],.022)
           b(dark,s*.651,.952,.716,.103,.173,.049)
           b(steel,s*.639,.629,.238,.203,.077,.218)
+          b(ink,s*.569,.786,.245,.112,.035,.126)
+          beam(ink,[s*.299,.785,.845],[s*.158,.894,.798],.011,4)
+          b(0xc58f41,s*.505,.827,-.923,.079,.288,.069)
+          lamp(0xf54420,s*.419,.718,-.946,.122,.044,.054)
+          b(0xbd7919,s*.462,1.087,-.395,.144,.025,.926,[-.096,0,0])
           lamp(0xffbf39,s*.283,1.205,.318,.151,.069,.089)
         }
         b(gold,0,.874,-.878,1.044,.381,.094,[.14,0,0])
@@ -593,10 +769,22 @@ function build(type,team){
         // Blindado de reconocimiento. Carrocería facetada y sensores ópticos.
         loft(0x465552,[[.416,1.245,1.798,.211],[.646,1.293,1.676,.221],[.793,1.083,1.351,.18,0,-.086]])
         plinth(teamColor,0,.77,-.094,1.107,.046,1.372,.194)
-        loft(teamColor,[[.813,.933,.952,.214,0,.043],[1.038,.752,.724,.169,0,-.019]])
-        plinth(0x536765,0,1.038,-.019,.757,.034,.729,.17)
-        cyl(steel,-.13,1.08,-.042,.159,.061,10)
-        cyl(dark,-.13,1.116,-.042,.113,.029,10)
+        loft(teamColor,[[.813,.933,.952,.214,0,.043],[1.034,.83,.701,.159,0,-.062],[1.091,.721,.647,.162,0,-.079]],.088,2)
+        loft(glass,[[.854,.819,.883,.172,0,.052],[1.107,.719,.665,.152,0,-.063]],.088,2)
+        plinth(0x536765,0,1.108,-.063,.751,.045,.693,.15)
+        for(const s of [-1,1]){
+          beam(steel,[s*.238,.851,.493],[s*.206,1.123,.271],.026)
+          b(dark,s*.476,.836,-.163,.115,.11,.462)
+          b(ice,s*.48,.891,-.17,.066,.012,.343)
+          b(teamColor,s*.266,1.169,-.094,.04,.046,.489)
+        }
+        b(ink,.116,1.198,.041,.206,.135,.239)
+        b(glass,.116,1.223,.168,.157,.066,.02)
+        lamp(light,.135,1.218,.188,.033,.034,.021)
+        b(dark,0,.684,.851,.478,.103,.08)
+        for(let j=-2;j<=2;j++)b(ink,j*.076,.689,.893,.037,.081,.02)
+        cyl(steel,-.13,1.159,-.042,.122,.061,10)
+        cyl(dark,-.13,1.197,-.042,.104,.029,10)
         b(ink,0,.939,.422,.503,.131,.16,[.17,0,0])
         for(const s of [-1,1]){
           lamp(light,s*.122,.948,.517,.164,.043,.022)
@@ -623,6 +811,15 @@ function build(type,team){
       b(teamColor,0,.562,-1.223,.079,.071,.215,[-.434,0,0])
       b(ice,0,.211,-.945,.671,.043,.136)
       for(const s of [-1,1]){
+        b(dark,s*.291,.061,-.065,.041,.227,.151)
+        b(glass,s*.311,.093,-.065,.026,.142,.112)
+        b(steel,s*.314,-.031,.048,.022,.018,.067)
+        beam(steel,[s*.304,.19,.005],[s*.304,-.059,.005],.011)
+        beam(steel,[s*.233,.218,.346],[s*.309,-.069,.329],.013)
+        beam(steel,[s*.31,-.057,-.132],[s*.309,-.069,.33],.013)
+        for(let j=0;j<5;j++)b(ink,s*.145,.357,-.137+.043*j,.096,.018,.024)
+        b(dark,s*.337,.235,-.944,.02,.145,.131,[-.34,0,0])
+        lamp(s===1?0xff4435:0x52ff83,s*.335,.302,-.958,.024,.018,.074)
         cyl(steel,s*.143,.264,.015,.092,.597,12,.081,[P/2,0,0])
         cyl(ink,s*.143,.264,-.292,.071,.032,12,.071,[P/2,0,0])
         cyl(dark,s*.143,.264,.317,.061,.018,12,.061,[P/2,0,0])
@@ -637,6 +834,8 @@ function build(type,team){
         lamp(s===1?0xff4435:0x52ff83,s*.308,.091,.051,.028,.025,.059)
       }
       cyl(steel,0,.387,0,.048,.246)
+      put(new T.SphereGeometry(1,10,6),ice,0,-.181,.612,.085,.077,.091)
+      cyl(glass,0,-.184,.699,.05,.026,10,.044,[P/2,0,0])
       cyl(dark,0,.426,0,.112,.046)
       spin(0,.514,0,'y',25,({b,cyl})=>{
         cyl(steel,0,.017,0,.089,.061)
@@ -664,6 +863,10 @@ function build(type,team){
         beam(ink,[s*.121,-.054,.264*t],[x,-.047,z],.042)
         ring(dark,x,.068,z,.349,.039)
         ring(teamColor,x,.091,z,.369,.019)
+        for(let j=0;j<3;j++){
+          const a=j*P*2/3+.146
+          beam(steel,[x,-.025,z],[x+.337*Math.sin(a),.046,z+.337*Math.cos(a)],.019,4)
+        }
         cyl(teamColor,x,.041,z,.103,.184)
         cyl(steel,x,.139,z,.071,.036)
         lamp(t===1?light:0xff5332,x,.067,z+t*.357,.091,.035,.076)
@@ -687,30 +890,34 @@ function build(type,team){
         const x=r*Math.sin(a)*1.12-.088
         const z=r*Math.cos(a)*.612+.366*x+.144*Math.cos(6*x)
         const w=.168+.211*rand(),h=(1-r)*(.487+.305*rand())+.063
-        const rock=new T.DodecahedronGeometry(1)
+        const rock=new T.IcosahedronGeometry(1,i<15?1:0)
         const pos=rock.attributes.position
         for(let j=0;j<pos.count;j++){
           const X=pos.getX(j),Y=pos.getY(j),Z=pos.getZ(j)
-          const k=1+.162*Math.sin(13*X+17*Y+5*Z)
-          pos.setXYZ(j,X*k,Y*k,Z*k)
+          const k=1+.185*Math.sin(13*X+17*Y+5*Z+i)
+          pos.setXYZ(j,X*k+.19*Y,Math.round(Y*k*8)/8,Z*k+.13*Y)
         }
         rock.computeVertexNormals()
         put(rock,[0x544d46,0x696156,0x4e5454,0x625949][i%4],x,h*.392,z,w,h,.18+rand()*.138,[.12,a,.1])
         if(ore){
           if(i%6===3)continue
-          put(rock,copper[i%4],x+.043,h*1.121,z-.017,w*.947,h*.321,.088+rand()*.062,[.116,-.514,.379])
+          put(rock,copper[i%4],x+.013,h*.958,z-.017,w*.801,h*.514,.128+rand()*.062,[.116,-.514,.379])
           if(i<10)put(rock,copper[(i+1)%4],x+.098,h*.739,z+.131,w*.461,h*.698,.056,[.254,-.462,.511])
         }else if(i<15){
-          const height=(1.13-r)*(.667+.614*rand())
+          const height=(1.13-r)*(.582+.527*rand())
           const rot=[z*.824-.047,.261*a,-x*.824+.154],radius=.103+rand()*.084
-          const prism=new T.CylinderGeometry(radius*.834,radius,height,6).toNonIndexed()
-          prism.computeVertexNormals()
-          const tip=V(0,height*.5+radius*.856,0).applyEuler(new T.Euler(...rot))
-          const cone=new T.CylinderGeometry(0,radius*.834,radius*1.712,6).toNonIndexed()
-          cone.computeVertexNormals()
           const y=h*.848+height*.357
+          // Fractura oblicua, inclusiones y estratos de cuarzo en una sola pieza.
+          const prism=new T.CylinderGeometry(radius*.61,radius,height+radius,7,4).toNonIndexed()
+          const p=prism.attributes.position
+          for(let j=0;j<p.count;j++){
+            const u=p.getX(j),v=p.getY(j),w=p.getZ(j)
+            const scale=1+.23*Math.sin(u*17+v*8+w*23+i)
+            p.setXYZ(j,u*scale+.14*v,v+.78*u+.46*w,w*scale)
+          }
+          prism.computeVertexNormals()
           put(prism,mineral[i%4],x,y,z,1,1,1,rot)
-          put(cone,mineral[(i+1)%4],x+tip.x,y+tip.y,z+tip.z,1,1,1,rot)
+          put(rock,0x989487,x+.081,y*.893,z+.028,radius*.858,height*.51,radius*.779,rot)
         }
       }
       break
@@ -726,6 +933,16 @@ export function model(type,team=0){
   const key = type+'_'+team
   if(!cache.has(key))cache.set(key,build(type,team))
   const root = cache.get(key).clone()
+  if(type==='soldier'){
+    const legs=root.children.filter(o=>o.userData.leg)
+    root.userData.animate=(time,moving)=>{
+      for(const leg of legs){
+        const side=leg.userData.leg,cycle=time*13+root.id
+        leg.rotation.x=moving?-.44*side*Math.sin(cycle):side*.105
+        leg.children[1].rotation.x=moving ? .52*Math.max(0,side*Math.cos(cycle)) : 0
+      }
+    }
+  }
   const rotors = root.children.filter(o=>o.userData.axis)
   if(rotors.length)root.userData.animate = (time,moving)=>{
     for(const part of rotors){

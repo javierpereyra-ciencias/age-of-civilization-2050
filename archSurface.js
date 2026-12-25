@@ -123,15 +123,37 @@ surface.onBeforeCompile=shader=>{
       diffuseColor.rgb*=mix(1.,mask.r,coat.w);
       diffuseColor.rgb*=1.-patina*vec3(.26,.31,.37);
       if(coat.z==1.){
-        diffuseColor.rgb*=mask.g*.61;
-        totalEmissiveRadiance+=vec3(1.6,1.05,.54)*mask.a*night;
+        // Intersección del rayo visual con el fondo de una oficina virtual.
+        // La cara posterior se desliza respecto de las jambas del paño.
+        vec3 view=normalize(vViewPosition);
+        vec3 vertical=normalize(mat3(viewMatrix)*vec3(0.,1.,0.));
+        vec3 facadeNormal=normalize(vNormal);
+        vec3 across=cross(vertical,facadeNormal);
+        vec2 slope=vec2(dot(view,across),dot(view,vertical))/max(.18,dot(view,facadeNormal));
+        vec2 cell=vMapUv*8.;
+        vec2 rear=fract(cell)-slope*vec2(.42,.27);
+        vec2 edge=min(rear,1.-rear);
+        vec2 footprint=fwidth(cell);
+        float detail=1.-smoothstep(.2,.52,max(footprint.x,footprint.y));
+        float inside=smoothstep(-.035,.035,min(edge.x,edge.y));
+        float office=mix(1.,.38+.5*inside+.28*smoothstep(.07,.14,edge.x),detail);
+        diffuseColor.rgb*=mask.g*.61*office;
+        totalEmissiveRadiance+=vec3(1.6,1.05,.54)*mask.a*night*office;
         roughnessFactor+=.091*mask.g;
       }else if(coat.z==2.){
         diffuseColor.rgb*=mask.b;
       }else if(coat.z==3.){
         totalEmissiveRadiance+=diffuseColor.rgb*(.75+night*3.);
-      }else if(coat.z==4.){
-        totalEmissiveRadiance+=diffuseColor.rgb*(.12+night*.44);
+      }else if(coat.z==4. || coat.z>=7.){
+        vec2 stone=panelPos.xz+panelPos.y*vec2(.427,-.243);
+        float chips=texture2D(map,stone*.147).r;
+        float stratum=dot(stone,vec2(18.,31.))+chips*5.2+sin(33.*stone.x)*.73;
+        float vein=(1.-smoothstep(.0,.32,abs(sin(stratum))))*(1.-smoothstep(.7,2.3,fwidth(stratum)));
+        float quartz=vein*.55+smoothstep(.77,.97,chips)*.43;
+        diffuseColor.rgb*=.53+.67*smoothstep(.67,.89,chips);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.48,.49,.44),quartz*(coat.z==8.?.22:.53));
+        roughnessFactor=min(1.,roughnessFactor+quartz*.33);
+        if(coat.z!=8.)totalEmissiveRadiance+=diffuseColor.rgb*(.06+night*.41);
       }else if(coat.z==5.){
         totalEmissiveRadiance+=diffuseColor.rgb*(.07+night*.32);
       }

@@ -75,9 +75,47 @@ function meadowMap(){
   t.wrapS=t.wrapT=T.RepeatWrapping
   return t
 }
+// Proyección triplanar sin costuras UV sobre bloques erosionados.
+export function boulderMaterial(detail){
+  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.88})
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.granite={value:detail}
+    const vars='varying vec3 siteStone, stoneDir;\n'
+    shader.vertexShader=vars+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      siteStone=position; stoneDir=normal;
+    `)
+    shader.fragmentShader=vars+'uniform sampler2D granite;\n'+shader.fragmentShader
+      .replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec3 w=stoneDir*stoneDir;
+        w=w*w;w/=max(dot(w,vec3(1.)),.00001);
+        vec3 p=siteStone*.29;
+        vec4 a=texture2D(granite,p.yz),b=texture2D(granite,p.zx),c=texture2D(granite,p.xy);
+        vec4 grain=w.x*a+w.y*b+w.z*c;
+        float band=abs(grain.r+.15*siteStone.y-.57);
+        float dark=smoothstep(.0,.062,band);
+        float waterline=1.-smoothstep(-.3,.11,siteStone.y+.28*(grain.r-.5));
+        diffuseColor.rgb*=max(.13,(grain.r+grain.g*.81+.2)*(.47+.64*dark)-waterline*.36);
+        diffuseColor.rgb+=vec3(.093,.068,.04)*smoothstep(.66,.82,grain.r);
+      `)
+      .replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        roughnessFactor-=.51*waterline;
+      `)
+      .replace('#include <normal_fragment_maps>',`
+        #include <normal_fragment_maps>
+        vec3 gradient=w.x*vec3(0.,a.ba-.5)+w.y*vec3(b.a-.5,0.,b.b-.5)+w.z*vec3(c.ba-.5,0.);
+        vec3 facet=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
+        normal=normalize(mix(normal,facet,.32)-mat3(viewMatrix)*gradient*.94);
+      `)
+  }
+  return mat
+}
 export function groundMaterial(){
   const mat=new T.MeshLambertMaterial({vertexColors:true})
   const detail=stoneMap()
+  mat.userData.stone=detail
   const micro=meadowMap()
   mat.addEventListener('dispose',()=>{detail.dispose();micro.dispose()})
   mat.onBeforeCompile=shader=>{

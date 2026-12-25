@@ -2,6 +2,104 @@ import * as T from 'three'
 import {river} from './world.js'
 
 const crossings = [25,60,95]
+const mirrors=new WeakMap()
+const waterLevel=-.45
+
+// El cauce se divide en tramos cortos para poder descartar todo el pase
+// cuando se ve tierra firme. La cota incluye el desplazamiento de las olas.
+function createMirror(surface){
+  const reaches=[]
+  for(let z=-51;z<171;z+=5){
+    const area=new T.Box3()
+    for(let j=0;j<=5;j++)area.expandByPoint(new T.Vector3(river(z+j),waterLevel,z+j))
+    reaches.push(area.expandByVector(new T.Vector3(5,.04,.03)))
+  }
+  return {surface,reaches,cam:new T.PerspectiveCamera(),frustum:new T.Frustum(),
+    vp:new T.Matrix4(),eye:new T.Vector3(),look:new T.Vector3(),plane:new T.Plane(),
+    clip:new T.Vector4(),farCorner:new T.Vector4(),hidden:[],last:-Infinity,
+    reflection:{value:null},project:{value:new T.Matrix4()},enabled:{value:0}}
+}
+
+// Cámara especular con plano cercano oblicuo. La textura conserva la matriz
+// de la última captura para reproyectar al desplazar y rotar la cámara.
+export function reflectRiver(renderer,scene,cam,profile,t){
+  const m=mirrors.get(scene)
+  if(!m||!m.surface.visible||cam.position.y<=waterLevel)return
+  m.frustum.setFromProjectionMatrix(m.vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
+  if(!m.reaches.some(box=>m.frustum.intersectsBox(box))){
+    m.enabled.value=0
+    return
+  }
+  const budget=profile.id==='rendimiento', high=profile.id==='cinematografico'
+  const w=budget?240:high?592:392,h=Math.ceil(w/cam.aspect)
+  const refresh=budget?.25:high?.071:.13
+  if(!m.rt){
+    m.rt=new T.WebGLRenderTarget(w,h,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType})
+    m.rt.texture.name='Reflejo del valle'
+    m.reflection.value=m.rt.texture
+  }
+  const elapsed=t-m.last
+  if(m.enabled.value&&elapsed>=0&&elapsed<refresh&&m.rt.width===w&&m.rt.height===h&&
+    m.eye.distanceToSquared(cam.position)<16&&cam.getWorldDirection(m.look).dot(m.direction)>.99)return
+  m.rt.setSize(w,h)
+  const mirror=m.cam
+  m.eye.copy(cam.position)
+  m.direction??=new T.Vector3()
+  cam.getWorldDirection(m.direction)
+  mirror.position.copy(m.eye)
+  mirror.position.y=2*waterLevel-m.eye.y
+  m.look.copy(m.direction)
+  m.look.y*=-1
+  mirror.up.setFromMatrixColumn(cam.matrixWorld,1)
+  mirror.up.y*=-1
+  mirror.lookAt(m.look.add(mirror.position))
+  mirror.updateMatrixWorld()
+  mirror.near=cam.near
+  mirror.far=cam.far
+  const projection=mirror.projectionMatrix.copy(cam.projectionMatrix)
+  m.plane.normal.set(0,1,0)
+  m.plane.constant=-waterLevel+.015
+  m.plane.applyMatrix4(mirror.matrixWorldInverse)
+  const n=m.plane.normal
+  const plane=m.clip.set(n.x,n.y,n.z,m.plane.constant)
+  const q=m.farCorner.set(Math.sign(n.x)||1,Math.sign(n.y)||1,1,1).applyMatrix4(cam.projectionMatrixInverse)
+  const denom=plane.dot(q)
+  if(denom<=.00001){m.enabled.value=0;return}
+  plane.multiplyScalar(2/denom)
+  const e=projection.elements
+  e[2]=plane.x;e[6]=plane.y;e[10]=plane.z+1;e[14]=plane.w
+  mirror.projectionMatrixInverse.copy(projection).invert()
+  m.project.value.multiplyMatrices(projection,mirror.matrixWorldInverse)
+  const target=renderer.getRenderTarget(),shadows=renderer.shadowMap
+  const background=scene.background,alpha=renderer.getClearAlpha()
+  const pending=shadows.needsUpdate,auto=shadows.autoUpdate
+  try{
+    // No volver a generar sombras ni reflejar cursores, trazadores o la propia lámina.
+    shadows.autoUpdate=shadows.needsUpdate=false
+    scene.background=null
+    renderer.setClearAlpha(0)
+    for(const obj of scene.children){
+      if(!obj.visible)continue
+      if(obj===m.surface||obj.material?.transparent||obj.isPoints||obj.isLine||
+        (obj.userData.entity&&Math.abs(obj.position.x-60)>(budget?10:22))){
+        obj.visible=false
+        m.hidden.push(obj)
+      }
+    }
+    renderer.setRenderTarget(m.rt)
+    renderer.render(scene,mirror)
+    m.last=t
+    m.enabled.value=1
+  }finally{
+    for(const obj of m.hidden)obj.visible=true
+    m.hidden.length=0
+    renderer.setRenderTarget(target)
+    renderer.setClearAlpha(alpha)
+    scene.background=background
+    shadows.needsUpdate=pending
+    shadows.autoUpdate=auto
+  }
+}
 
 // Campo periódico reproducible. RG guarda la pendiente de la superficie,
 // B la altura y A el grano. Los mipmaps filtran las escalas subpíxel.
@@ -81,20 +179,31 @@ function water(scene,field,clock,day){
   g.computeVertexNormals()
   const mat=new T.MeshPhysicalMaterial({roughness:.137,ior:1.333,metalness:0})
   const stones=gravel()
+  const surface=new T.Mesh(g,mat)
+  const mirror=createMirror(surface)
+  mirrors.set(scene,mirror)
+  mat.addEventListener('dispose',()=>{
+    mirror.rt?.dispose();stones.dispose()
+    if(mirrors.get(scene)===mirror)mirrors.delete(scene)
+  })
   // Se conserva el BRDF y la iluminación de Three, incluidas las sombras.
   mat.onBeforeCompile=s=>{
     s.uniforms.riverClock=clock
     s.uniforms.riverDay=day
     s.uniforms.flowMap={value:field}
     s.uniforms.stones={value:stones}
-    const base='uniform float riverClock; varying vec2 stream;\n'
+    s.uniforms.reflectionMap=mirror.reflection
+    s.uniforms.reflectionVP=mirror.project
+    s.uniforms.reflectStrength=mirror.enabled
+    const base='uniform float riverClock; varying vec2 stream; varying vec4 reflectionUV; uniform mat4 reflectionVP;\n'
     s.vertexShader=base+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       stream=vec2((uv.x-.5)*9.8,position.z);
+      reflectionUV=reflectionVP*vec4(position,1.);
       transformed.y+=.021*sin(stream.x*2.7+stream.y*3.2-riverClock*2.2)
                     +.012*sin(stream.x*1.2-stream.y*4.7+riverClock*3.6);
     `)
-    s.fragmentShader=base+'uniform float riverDay; uniform sampler2D flowMap, stones;\n'+s.fragmentShader
+    s.fragmentShader=base+'uniform float riverDay, reflectStrength; uniform sampler2D flowMap, stones, reflectionMap;\n'+s.fragmentShader
     s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
       float t=riverClock;
       vec2 q=stream;
@@ -121,8 +230,18 @@ function water(scene,field,clock,day){
     `).replace('#include <normal_fragment_maps>',`
       normal=normalize(normal+mat3(viewMatrix)*vec3(ripple.x,0.,ripple.y));
     `).replace('#include <opaque_fragment>',`
-      // La ordenada donde el rayo reflejado cruza el intradós permite
-      // simular la silueta del puente sin volver a dibujar la escena.
+      // La reflectancia aumenta en las vistas rasantes. Atenuar bordes
+      // cuando una ola desvía el rayo fuera del encuadre de la captura.
+      vec2 uvMirror=.5+.5*reflectionUV.xy/max(.01,reflectionUV.w);
+      vec2 tilt=(mat3(viewMatrix)*vec3(ripple.x,0.,ripple.y)).xy;
+      uvMirror+=tilt*vec2(.035,.068);
+      vec2 rim=min(uvMirror,1.-uvMirror);
+      float fade=reflectStrength*smoothstep(.0,.057,min(rim.x,rim.y));
+      float fresnel=.31+.67*pow(1.-clamp(dot(normalize(vViewPosition),normal),.0,1.),4.);
+      vec4 mirrorRadiance=texture2D(reflectionMap,uvMirror);
+      float reflectAmount=fade*(1.-.84*min(foam,1.))*(1.-.66*shallows);
+      // El cielo ya llega por el entorno HDR. El alfa sólo mide geometría.
+      outgoingLight+=(mirrorRadiance.rgb-outgoingLight*mirrorRadiance.a)*reflectAmount*fresnel;
       vec3 reflected=transpose(mat3(viewMatrix))*reflect(-normalize(vViewPosition),normal);
       float glitter=smoothstep(.31,.51,ripple.x-ripple.y)*smoothstep(.54,.79,grain.a);
       outgoingLight+=riverDay*glitter*vec3(2.9,2.65,2.2);
@@ -134,7 +253,6 @@ function water(scene,field,clock,day){
       #include <opaque_fragment>
     `)
   }
-  const surface=new T.Mesh(g,mat)
   surface.name='Río · corriente de deshielo'
   surface.receiveShadow=true
   scene.add(surface)

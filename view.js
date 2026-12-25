@@ -1,3 +1,4 @@
+import {reflectRiver} from './river.js'
 import * as T from 'three'
 import {probeField} from './probes.js'
 import {industry} from './industry.js'
@@ -36,6 +37,62 @@ export function createView(g){
  const update=terrain(scene,g.entities),urban=district(scene,g.entities),steam=industry(scene),field=probeField(scene,urban.sources,study!=='sinSondas')
  const focus={x:29,z:60,a:.55,d:39}
  const items=new Map(),ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0)
+ const layer=document.querySelector('#bars'),visibleBars=[],placed=[],anchor=new T.Vector3()
+ const heights={hq:10.8,factory:4,lab:4,house:3,solar:1.3,wind:7.7,hydro:2.4,nuclear:3.5,tower:4.5,
+  worker:1.15,tank:1.4,heli:1.2,drone:.55,truck:1.72,soldier:1.32}
+ let allBars=true
+ function toggleBars(){return allBars=!allBars}
+ function healthBar(item,active,d){
+  const e=item.e
+  anchor.copy(item.mesh.position)
+  anchor.y+=heights[e.type]*(.1+.9*e.progress)+.19
+  anchor.project(cam)
+  if(Math.abs(anchor.x)>1||Math.abs(anchor.y)>1||Math.abs(anchor.z)>1)return false
+  if(!item.bar){
+   const bar=document.createElement('div'),fill=document.createElement('i')
+   bar.dataset.entity=e.id
+   fill.style.background=colors[e.team]
+   bar.append(fill);layer.append(bar);item.bar=bar
+  }
+  const ratio=clamp(e.hp/e.maxHp,0,1),bar=item.bar
+  const width=Math.round(clamp(36*Math.sqrt(39/d),24,46)*(defs[e.type].unit?1:1.48))
+  const left=clamp(Math.round((anchor.x+1)*innerWidth/2-width/2),1,innerWidth-width-1)
+  const frame=active?'white':ratio<=.25?'#ffbd46':''
+  if(item.frame!==frame){
+   bar.style.boxShadow=frame?'0 0 0 1px '+frame:'0 1px 2px #0009'
+   item.frame=frame
+  }
+  if(item.ratio!==ratio){
+   bar.firstChild.style.width=100*ratio+'%'
+   item.ratio=ratio
+  }
+  if(item.width!==width){bar.style.width=width+'px';item.width=width}
+  item.left=left;item.top=Math.max(1,Math.round((1-anchor.y)*innerHeight/2)-7)
+  visibleBars.push(item)
+  return true
+ }
+ function layoutBars(){
+  // Las barras de una formación compacta se apilan sin ocultarse entre sí.
+  visibleBars.sort((a,b)=>b.top-a.top)
+  placed.length=0
+  for(const item of visibleBars){
+   const {bar,left,width}=item
+   let top=item.top
+   let k=0
+   for(;k<placed.length;k++){
+    const other=placed[k]
+    if(other.y<top-8)break
+    if(other.y<top+9&&left<other.left+other.width+3&&left+width+3>other.left)top=other.y-9
+   }
+   while(k>0&&placed[k-1].y<top)k--
+   placed.splice(k,0,item)
+   if(item.x!==left||item.y!==top){
+    bar.style.transform='translate('+left+'px,'+top+'px)'
+    item.x=left;item.y=top
+   }
+   if(bar.hidden)bar.hidden=false
+  }
+ }
  const ringGeo=new T.RingGeometry(.986,1.014,80).rotateX(-Math.PI/2)
  const effects=[],holo=new T.MeshBasicMaterial({color:0x55ffbc,transparent:true,opacity:.55})
  let ghost,shadowTime=-1,clock=0
@@ -120,7 +177,7 @@ export function createView(g){
   }
   m.closePath();m.strokeStyle='white';m.lineWidth=1.6;m.stroke()
  }
- function draw(t,intro,selected,build,mouse){
+ function draw(t,intro,selected,build,mouse,photo=false){
   clock=t
   let {x,z,a,d}=focus,b=.77
   if(intro){
@@ -160,9 +217,11 @@ export function createView(g){
   }
   update(t,g.entities,l);urban(g.entities,l,t);steam(t,l,g.entities,canvas.height)
   for(const [id,i] of items)if(!g.entities.includes(i.e)){
+   i.bar?.remove()
    scene.remove(i.mesh,i.ring);i.ring.material.dispose();items.delete(id)
   }
-  let bars='',n=0
+  visibleBars.length=0
+  let n=0
   for(const e of g.entities){
    let i=items.get(e.id)
    if(!i){
@@ -189,16 +248,12 @@ export function createView(g){
    const active=!intro&&selected.includes(e.id)
    r.visible=active
    r.position.set(e.x,.16,e.z);r.scale.setScalar(def.radius*1.22)
-   if(!intro&&(active||e.hp<e.maxHp)&&e.team>=0){
-    const p=project(e,({hq:9,wind:7,factory:4,house:4}[e.type]||(def.unit?1.65:3)))
-    if(p.x>0&&p.x<innerWidth&&p.y>0&&p.y<innerHeight)
-     bars+='<div style="left:'+Math.round(p.x-19)+'px;top:'+Math.round(p.y)+'px"><i style="background:'+colors[e.team]+';width:'+100*e.hp/e.maxHp+'%"></i></div>'
-   }
+   const show=!intro&&!photo&&mesh.visible&&e.team>=0&&(allBars||active||e.hp<e.maxHp)&&healthBar(i,active,d)
+   if(!show&&i.bar&&!i.bar.hidden)i.bar.hidden=true
   }
   sparks.setDrawRange(0,n)
   if(n)pts.needsUpdate=true
-  const layer=document.querySelector('#bars')
-  if(layer.innerHTML!==bars)layer.innerHTML=bars
+  layoutBars()
   if(ghost&&ghost.name!==build){scene.remove(ghost);ghost=null}
   if(build){
    if(!ghost){
@@ -217,9 +272,10 @@ export function createView(g){
    else{o.material.opacity=1-v;if(!o.isLine)o.scale.setScalar(.4+v*2.6)}
   }
   field.refresh(t,g.entities,dir,sun,l,profile.id==='rendimiento')
+  reflectRiver(renderer,scene,cam,profile,t)
   post.render(scene,cam,d)
   if(!intro) minimap()
  }
  function quality(){profile=profiles[(profiles.indexOf(profile)+1)%profiles.length];resize();return profile.name}
- return {draw,pick,project,ground,focus,effect,renderer,quality,get profile(){return profile.name}}
+ return {draw,pick,project,ground,focus,effect,renderer,quality,toggleBars,get allBars(){return allBars},get profile(){return profile.name}}
 }

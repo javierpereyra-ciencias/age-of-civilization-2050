@@ -1,5 +1,6 @@
 import {waterways} from './river.js'
-import {noise,groundMaterial} from './biomeGround.js'
+import {noise,groundMaterial,boulderMaterial} from './biomeGround.js'
+import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 import {canopy} from './biomeCanopy.js'
 import * as T from 'three'
 import {river, height, bridge} from './world.js'
@@ -86,18 +87,20 @@ export function terrain(scene,entities=[]) {
 
   // Las caras de los cantos rodados proceden de un icosaedro de vértices
   // perturbados. Los guijarros comparten la misma malla en todas las riberas.
-  const stones=[],shades=[]
-  const poly=new T.IcosahedronGeometry(1,0)
-  const shape=poly.attributes.position
+  const stones=[],shades=[],stoneIdx=[]
+  const poly=[0,1].map(n=>mergeVertices(new T.IcosahedronGeometry(1,n).deleteAttribute('normal').deleteAttribute('uv')))
   function stone(x,y,z,r){
     const start=stones.length/3
+    const proto=poly[Number(r>.32)],shape=proto.attributes.position
+    for(const i of proto.index.array)stoneIdx.push(start+i)
     const theta=range(0,PI),u=cos(theta),v=sin(theta)
     const tone=color(choose([0x897e72,0x948e7c,0x75786f,0x636766,0x868581,0x969385]))
     const aspect=range(.61,1.36),h=range(.46,1.03)
     for(let i=0;i<shape.count;i++){
       const a=shape.getX(i),b=shape.getY(i),c=shape.getZ(i)
-      const s=r*(.82+.38*noise(x+a*8,z+c*9+b))
-      stones.push(x+s*(a*u-c*v), y+s*(b*h-.14), z+s*(a*v+c*u)*aspect)
+      // Superelipsoide erosionado, limitado por un plano de fractura oblicuo.
+      const s=r*(.83+.33*noise(x+a*8,z+c*9+b))/(a**4+b**4+c**4)**.16
+      stones.push(x+s*(a*u-c*v), y+s*(min(b,.77+a*.29+c*.13)*h-.14), z+s*(a*v+c*u)*aspect)
       const l=.48+.42*b+.29*noise(a*17+x,c*31+z)
       shades.push(tone.r*l,tone.g*l,tone.b*l)
     }
@@ -154,12 +157,14 @@ export function terrain(scene,entities=[]) {
     if(h>5||h<.1&&rng()<.8)continue
     stone(x,h,z,h>.2?range(.43,1.18):range(.16,.37))
   }
-  poly.dispose()
+  poly.forEach(p=>p.dispose())
   const stoneGeo=new T.BufferGeometry()
   stoneGeo.setAttribute('position',new T.Float32BufferAttribute(stones,3))
   stoneGeo.setAttribute('color',new T.Float32BufferAttribute(shades,3))
+  stoneGeo.setIndex(stoneIdx)
   stoneGeo.computeVertexNormals()
-  const rocks=add(new T.Mesh(stoneGeo,new T.MeshLambertMaterial({vertexColors:true})),'Morrenas y cantos rodados')
+  const valleyMaterial=groundMaterial()
+  const rocks=add(new T.Mesh(stoneGeo,boulderMaterial(valleyMaterial.userData.stone)),'Morrenas y cantos rodados')
 
   // Oclusión de contacto horneada con un índice espacial.
   const bins=new Map()
@@ -212,7 +217,7 @@ export function terrain(scene,entities=[]) {
   geo.setAttribute('uv',new T.Float32BufferAttribute(uvs,2))
   geo.setIndex(idx)
   geo.computeVertexNormals()
-  add(new T.Mesh(geo,groundMaterial()),'Valle cordillerano',false)
+  add(new T.Mesh(geo,valleyMaterial),'Valle cordillerano',false)
 
   // Los claros, las zonas bajas y las orillas reciben especies diferentes.
   const herbs=[0x746c29,0xadb048,0xce9844,0x697027,0x666928,0xc3ab65]

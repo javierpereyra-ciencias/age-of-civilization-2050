@@ -9,6 +9,14 @@ export function probeField(scene,lamps,enabled=true){
  const alpha=new Float32Array(S),source=new Float32Array(S)
  const terrain=new Float32Array(S),rgb=new Uint8Array(S*3),height=new Float32Array(S)
  const data=new Uint8Array(S*4),occluders=new Uint8Array(S)
+ // Mapa auxiliar de altura y color para los rayos especulares del vidrio.
+ const solid=new Uint8Array(S*4),moving=solid.slice(),first=solid.slice()
+ const city=new T.DataTexture(moving,N,N)
+ city.magFilter=city.minFilter=T.LinearFilter
+ const reflections={value:0}
+ const advanced=!new URLSearchParams(location.search).has('simple')
+ const paint=[[13,119,111],[149,31,20],[79,35,149]]
+ let lastVehicles=-10
  const target=new T.DataTexture(data,N,N)
  target.minFilter=target.magFilter=T.LinearFilter
  const axes=[],links=new Int32Array(S*dirs),weights=new Float32Array(S*dirs)
@@ -49,6 +57,8 @@ export function probeField(scene,lamps,enabled=true){
    const albedo=occluders[k]===2?[86,103,115]:occluders[k]===1?[22,35,10]:
     terrain[k]>.2?[54,49,44]:Math.abs(x-river(z))<4.5?[7,38,45]:[62,55,28]
    rgb.set(albedo,3*k)
+   solid.set(albedo,4*k)
+   solid[k*4+3]=Math.min(255,Math.round(16*height[k]))
    let blocked=0
    for(let a=0;a<dirs;a++){
     const offsets=axes[a]
@@ -64,7 +74,7 @@ export function probeField(scene,lamps,enabled=true){
     blocked+=fraction
     // El cielo abierto se aproxima por el suelo iluminado del entorno.
     const sample=fraction>.18?hit:k+offsets[2]
-    links[k*dirs+a]=(sample<0||sample>=S)?k:sample
+    links[k*dirs+a]=(sample<0||sample>=S||Math.abs(sample%N-k%N)>9)?k:sample
     weights[k*dirs+a]=(.18+.48*fraction)/dirs
    }
    alpha[k]=1-.77*blocked/dirs
@@ -72,7 +82,11 @@ export function probeField(scene,lamps,enabled=true){
  }
  let topology='',last=-10
  function refresh(t,entities,dir,sun,day,cheap){
-  if(!enabled||t-last<(cheap?1:.42))return
+  if(!enabled)return
+  const detailed=advanced&&!cheap
+  const changed=reflections.value!==Number(detailed)
+  reflections.value=Number(detailed)
+  if(changed||t-last>=(cheap?1:.42)){
   last=t
   const stamp=entities.filter(e=>e.team>=0&&!defs[e.type].unit).map(e=>e.id+'-'+Math.ceil(e.progress*4)).join()
   if(topology!==stamp){topology=stamp;bake(entities)}
@@ -100,7 +114,37 @@ export function probeField(scene,lamps,enabled=true){
    data[k*4+2]=Math.min(255,b*sun.color.b+.28*glow)
    data[k*4+3]=Math.round(alpha[k]*255)
   }
+  if(detailed){
+   // Segundo rebote difuso de Jacobi, leyendo el pase completo anterior.
+   first.set(data)
+   for(let k=0;k<S;k++){
+    let r=0,g=0,b=0
+    for(let j=k*dirs+1;j<(k+1)*dirs;j+=2){
+     const q=links[j],w=weights[j]*2/255
+     r+=w*rgb[q*3]*first[4*q]
+     g+=w*rgb[q*3+1]*first[4*q+1]
+     b+=w*rgb[q*3+2]*first[4*q+2]
+    }
+    data[k*4]=Math.min(255,Math.round(first[k*4]+r))
+    data[k*4+1]=Math.min(255,Math.round(first[k*4+1]+g))
+    data[k*4+2]=Math.min(255,Math.round(first[k*4+2]+b))
+   }
+  }
   target.needsUpdate=true
+  lastVehicles=-10
+  }
+  if(detailed&&t-lastVehicles>=.10){
+   lastVehicles=t
+   moving.set(solid)
+   for(const e of entities){
+    if(e.team<0||!defs[e.type].unit||defs[e.type].air)continue
+    const i=4*idx(Math.round(e.x),Math.round(e.z))
+    if(moving[i+3]>18)continue
+    moving.set(e.type==='worker'?[159,90,14]:paint[e.team],i)
+    moving[i+3]=17
+   }
+   city.needsUpdate=true
+  }
  }
  const prepared=new WeakSet()
  function attach(root){
@@ -114,11 +158,30 @@ export function probeField(scene,lamps,enabled=true){
    m.onBeforeCompile=function(shader,renderer){
     original.call(this,shader,renderer)
     shader.uniforms.localField=uniform;shader.uniforms.localGain=gain
+    shader.uniforms.cityField={value:city};shader.uniforms.traceGlass=reflections
     shader.vertexShader='varying vec3 australWorld;\n'+shader.vertexShader.replace('#include <project_vertex>',`
       australWorld=(modelMatrix*vec4(transformed,1.)).xyz;
       #include <project_vertex>
     `)
-    shader.fragmentShader='uniform sampler2D localField;uniform float localGain;varying vec3 australWorld;\n'+shader.fragmentShader.replace('#include <lights_fragment_end>',`
+    shader.fragmentShader='uniform sampler2D cityField;uniform float traceGlass;uniform sampler2D localField;uniform float localGain;varying vec3 australWorld;\n'+shader.fragmentShader.replace('vec3 landscape=texture2D(valley,st,-.82).rgb;',`
+      vec3 landscape=texture2D(valley,st,-.82).rgb;
+      if(traceGlass>.5 && ray.y<.45){
+       // Muestreo en espacio mundial. El mapa de altura no depende de la cámara.
+       for(int n=0;n<14;n++){
+        float u=float(n);
+        vec3 q=australWorld+ray*(1.55+u*(.54+.055*u));
+        vec2 uv=(q.xz+4.5)/128.;
+        vec4 hit=texture2D(cityField,uv);
+        if(hit.a*15.9375>=q.y){
+         vec4 light=texture2D(localField,uv);
+         float fade=1.-smoothstep(9.,14.,u);
+         vec3 reflected=hit.rgb*(light.a*1.24+light.rgb);
+         landscape=mix(landscape,reflected,fade*.73);
+         break;
+        }
+       }
+      }
+    `).replace('#include <lights_fragment_end>',`
      vec3 oriented=transformDirectionByInverseViewMatrix(normal,viewMatrix);
      vec2 probeUV=(australWorld.xz+1.05*oriented.xz+4.5)/128.;
      vec4 local=texture2D(localField,probeUV);

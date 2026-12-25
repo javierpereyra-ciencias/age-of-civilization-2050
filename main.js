@@ -3,7 +3,11 @@ import '@fontsource/barlow/latin-700.css'
 import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/barlow-condensed/latin-700.css'
 import './style.css'
-import {createGame,defs,techs} from './sim.js'
+import {createAudio} from './audio.js'
+import {createRadio} from './radio.js'
+import {river,mountain} from './world.js'
+import {createGame,defs,techs,attackPower} from './sim.js'
+import {ShieldUser,Crosshair,ChevronsUp,LogOut} from 'lucide'
 import {createView,colors,clamp} from './view.js'
 const g=createGame(),v=createView(g),f=v.focus
 
@@ -18,45 +22,70 @@ function icon(i){
 const icons={worker:HardHat,house:House,lab:FlaskConical,wind:Wind,solar:PanelsTopLeft,hydro:Waves,nuclear:Atom,tower:RadioTower,factory:Factory,tank:Truck,heli:Helicopter,drone:Bot,grid:Network,auto:Cpu,shield:Shield,flight:Plane,hq:Building2}
 const names={solar:'Solar',wind:'Eólica',hydro:'Hídrica',nuclear:'Nuclear',house:'Vivienda',lab:'Laboratorio',tower:'Torre',grid:'Red',auto:'Automatizar',shield:'Materiales',flight:'Aeronáutica'}
 const factions=['Austral','Carmín','Índigo']
+Object.assign(icons,{soldier:ShieldUser,truck:Truck,tank:Target,weapons:Crosshair,advanced:ChevronsUp})
+Object.assign(names,{truck:'Transporte',soldier:'Soldado'})
 const canvas=$('#world'),mini=$('#mini'),team=g.teams[0],keys=new Set(),groups={},mouse={x:0,y:0}
-let mode='intro',modal='',selected=[1],build=null,drag=null,sound=true,ctx,elapsed=0,acc=0,lastUI='',timer,workerIndex=0
+let mode='intro',modal='',selected=[1],build=null,drag=null,sound=true,mixer,elapsed=0,acc=0,lastUI='',timer,workerIndex=0
 const byId=id=>g.entities.find(e=>e.id===id)
 const own=type=>g.entities.filter(e=>e.team===0&&(!type||e.type===type))
 const active=()=>mode==='play'&&!modal
 const content=key=>defs[key]||techs[key]
 const tasks={idle:'Disponible',move:'En camino',gather:'Recolectando',attack:'En combate',build:'Construyendo',repair:'Reparando'}
+tasks.board='Embarcando'
 const pct=n=>Math.floor(100*n)+' %'
-const track=p=>'<div class="track"><div style="width:'+100*p+'%"></div></div>'
-function tone(hz,d=.11,gain=.045,end=hz){
- if(!ctx||!sound||ctx.state!=='running')return
- const o=ctx.createOscillator(),amp=ctx.createGain(),t=ctx.currentTime
- o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(end,t+d)
- amp.gain.setValueAtTime(gain,t);amp.gain.exponentialRampToValueAtTime(.0001,t+d)
- o.connect(amp).connect(ctx.destination);o.start();o.stop(t+d)
+const track=(p,color='var(--mint)')=>'<div class="track"><div style="background:'+color+';width:'+100*clamp(p,0,1)+'%"></div></div>'
+function health(hp,max){
+ const fraction=hp/max
+ return '<div class="vitals">'+track(fraction,fraction<.25?'#ff7268':fraction<.55?'#ffca62':'var(--mint)')+'<span>'+Math.ceil(hp)+' / '+Math.ceil(max)+' PV</span></div>'
+}
+const tone=(...args)=>mixer?.tone(...args)
+function updateSoundButton(){
+ soundButton.innerHTML=icon(sound?Volume2:VolumeX)
+ soundButton.setAttribute('aria-pressed',String(sound))
+ soundButton.setAttribute('aria-label','Sonido 3D')
+ soundButton.title=sound?'Silenciar sonido 3D':'Activar sonido 3D'
 }
 function notify(s){
  clearTimeout(timer);$('#toast').hidden=false;$('#toast').textContent=s
  timer=setTimeout(()=>$('#toast').hidden=true,2900)
 }
+let airTurn=false
+function speaker(ids=selected,alternate=false){
+ const group=ids.map(byId).filter(e=>e?.team===0&&defs[e.type].unit)
+ if(alternate){
+  const ground=group.find(e=>!defs[e.type].air),air=group.find(e=>defs[e.type].air)
+  if(ground&&air){
+   const unit=airTurn?air:ground
+   airTurn=!airTurn
+   return unit
+  }
+ }
+ return group[0]
+}
 function select(ids){
  selected=ids;build=null;$('#tip').hidden=true
  if(ids.length)tone(540,.1,.03,850)
+ const unit=speaker(ids)
+ if(unit)mixer?.select(unit.type)
  hud()
 }
 function center(e){if(e){f.x=e.x;f.z=e.z}}
 function popup(kind){
  if(kind&&mode==='play'){photo=false;document.getElementById("hud").hidden=false}
- modal=kind;keys.clear();drag=null;$('#box').hidden=true;$('#tip').hidden=true
+ mixer?.pause(Boolean(kind))
+ modal=kind;keys.clear();cancelDrag();$('#tip').hidden=true
  $('#overlay').hidden=!kind
  if(!kind)return
  const help=kind==='help',pause=kind==='pause'
  const title=help?'Cómo jugar':pause?'Partida en pausa':g.winner===0?'Victoria de Austral':'Cayó tu capital'
  $('article').innerHTML='<small>Age of Civilization · 2050</small><h2>'+title+'</h2>'+
  (help?`<p><b>Protegé tu centro cívico y destruí los dos rivales.</b> Los tres puentes conectan el valle. Tu ciudad es la turquesa.</p>
- <p><b>Clic izquierdo</b> para seleccionar. Arrastrá un marco para formar un grupo. <b>Clic derecho</b> para mover, atacar, extraer o reparar. Con Esc cancelás.</p>
+ <p><b>Clic izquierdo</b> sobre una unidad y otro en el suelo para moverla. Para mover varias, mantené el izquierdo, rodealas con el marco, soltá y marcá el destino. Mayús suma unidades. <b>Clic derecho</b> para mover, atacar, extraer o reparar. Esc cancela.</p>
  <p><b>Obrero (B)</b> abre construcción. Elegí un edificio y hacé clic en suelo libre. Probá con un laboratorio. Mandá al obrero de vuelta al metal o al cristal cuando termine.</p>
- <p><b>Fábrica</b> produce vehículos. <b>Laboratorio</b> investiga tecnologías. Si la demanda supera la generación, baja el ritmo de producción. La noche apaga las centrales solares.</p>
- <p><b>WASD</b> desplaza · <b>Q/E</b> gira · <b>Rueda</b> acerca · <b>Espacio</b> capital · <b>M</b> ejército · <b>Ctrl + 1–9</b> guarda grupos · <b>1–9</b> selecciona · <b>P</b> pausa · <b>F</b> pantalla completa · <b>V</b> ocultar mandos.</p>`:
+ <p><b>Infantería.</b> Reclutá soldados en el centro cívico y fabricá un transporte. Seleccioná soldados (I para todos), hacé clic derecho en el camión y esperá que suban. Elegí el camión (T) y usá <b>Desembarcar (U)</b>. Con L alternás entre todas las barras de vida y solo selección o daños.</p>
+ <p><b>Laboratorio.</b> Investigá las dos mejoras de armas en orden. Si falta energía, la producción se demora. La noche apaga las centrales solares.</p>
+ <p><b>Cámara.</b> Arrastrá con el botón derecho para recorrer el mapa o con la rueda presionada para girar. Girá la rueda para acercar o alejar.</p>
+ <p><b>WASD</b> desplaza · <b>Q/E</b> gira · <b>Espacio</b> capital · <b>M</b> ejército · <b>Ctrl + 1–9</b> guarda grupos · <b>1–9</b> selecciona · <b>P</b> pausa · <b>F</b> pantalla completa · <b>V</b> ocultar mandos.</p>`:
  '<p>'+Math.floor(g.time/60)+' min · '+team.tech.length+(team.tech.length===1?' tecnología':' tecnologías')+' · '+team.pop+(team.pop===1?' unidad':' unidades')+'</p>')+
  (help||pause?'<button class="primary" data-act="close">'+(mode==='intro'?'Volver':'Continuar')+'</button>':'')+
  (pause?'<button data-act="quality">Gráficos · '+v.profile+'</button>':'')+
@@ -69,15 +98,36 @@ function action(a){
  if(modal)return
  if(a==='help'||a==='pause')return popup(a)
  if(!active())return
- if(a==='sound'){sound=!sound;$('.sound').innerHTML=icon(sound?Volume2:VolumeX)}
+ if(a==='sound'){sound=!sound;mixer?.mute(!sound);updateSoundButton()}
  if(a==='home'){const e=own('hq')[0];center(e);select([e.id])}
  if(a==='army')select(own().filter(e=>defs[e.type].unit&&defs[e.type].hit).map(e=>e.id))
+ if(a==='infantry'){
+  const troops=own('soldier')
+  if(!troops.length)return notify('No hay soldados a pie · Reclutalos en el centro cívico')
+  select(troops.map(e=>e.id))
+ }
+ if(a==='truck'){
+  const trucks=own('truck')
+  if(!trucks.length)return notify('Producí un transporte en la fábrica')
+  const truck=trucks[(trucks.findIndex(e=>e.id===selected[0])+1)%trucks.length]
+  center(truck);select([truck.id])
+ }
+ if(a==='unload'){
+  const truck=byId(selected[0])
+  if(truck?.type!=='truck'||truck.team!==0)return
+  const before=truck.cargo.map(s=>s.id)
+  const err=g.unload(truck.id)
+  const troops=before.filter(byId)
+  if(troops.length)select(troops)
+  notify(err||'Desembarcaron '+troops.length+' de '+before.length)
+  hud()
+ }
  if(a==='builder'){
   const ws=own('worker')
   if(!ws.length)return notify('Producí un obrero en el centro cívico')
   const w=ws[workerIndex++%ws.length];select([w.id]);center(w)
  }
- if(a==='stop')g.order(selected,null,null)
+ if(a==='stop'&&!g.order(selected,null,null))mixer?.say(defs[speaker().type].air?'hover':'stop',2)
  if(a==='cancel')build=null
 }
 function option(key){
@@ -99,10 +149,17 @@ document.addEventListener('click',ev=>{
 })
 document.querySelectorAll('[data-lucide]').forEach(i=>i.outerHTML=icon({'circle-help':CircleQuestionMark,pause:Pause,'arrow-right':ArrowRight}[i.dataset.lucide]))
 const soundButton=$('[data-act=sound]')
-soundButton.className='sound';soundButton.innerHTML=icon(Volume2)
+soundButton.className='sound';updateSoundButton()
 $('#quick').innerHTML=[['builder',HardHat,'Seleccionar obrero (B)'],['army',Swords,'Seleccionar ejército (M)'],['home',Focus,'Ir al centro cívico (Espacio)']].map(([a,i,t])=>'<button data-act="'+a+'" title="'+t+'">'+icon(i)+'</button>').join('')
 $('#start').onclick=()=>{
- ctx=new AudioContext();ctx.resume();tone(294,.65);tone(440,.8)
+ try{
+  const ctx=new AudioContext()
+  mixer=createAudio(ctx,createRadio)
+  mixer.say('start',0)
+  ctx.resume().then(()=>{tone(294,.65);tone(440,.8)}).catch(()=>notify('Audio no disponible'))
+ }catch{
+  sound=false;updateSoundButton();soundButton.disabled=true;soundButton.title='Audio no disponible'
+ }
  mode='play';$('#intro').hidden=true;$('#hud').hidden=false
  select([1])
 }
@@ -111,6 +168,7 @@ $('#commands').onpointerover=ev=>{
  if(!k)return
  const d=content(k)
  $('#tip').innerHTML='<b>'+d.name+'</b><p>'+d.desc+'</p>'+icon(Pickaxe)+' '+d.metal+' &nbsp; '+icon(Gem)+' '+d.crystal+' &nbsp; · '+d.time+' s'+(d.power<0?' · '+d.power+' MW':'')+(d.requires?'<p>Requiere '+techs[d.requires].name+'</p>':'')
+ $('#tip').style.bottom=(innerHeight-$('#commands').getBoundingClientRect().top+8)+'px'
  $('#tip').hidden=false
 }
 $('#commands').onpointerout=()=>$('#tip').hidden=true
@@ -119,27 +177,42 @@ function hud(){
  selected=selected.filter(byId)
  const e=byId(selected[0]),q=e?.queue[0]
  if(!e)build=null
- const signature=[selected.join(),build,team.tech.join(),e?.progress===1,q?.key].join('/')
+ const signature=[selected.join(),build,team.tech.join(),e?.progress===1,q?.key,e?.cargo?.length].join('/')
  if(signature!==lastUI){
   lastUI=signature
-  const opts=e?.team===0&&e.progress===1?(e.type==='lab'?['grid','shield','auto','flight']:defs[e.type].options||[]):[]
+  const opts=e?.team===0&&e.progress===1?(e.type==='lab'?['grid','shield','auto','flight','weapons','advanced']:defs[e.type].options||[]):[]
+  const unload=e?.team===0&&e.type==='truck'?'<button data-act="unload" title="Desembarcar (U)" '+(e.cargo.length?'':'disabled')+'>'+icon(LogOut)+'Desembarcar</button>':''
   $('#commands').classList.toggle('tree',e?.type==='lab'&&opts.length>0)
   $('#commands').innerHTML='<div class="info"></div><div class="actions">'+(build?'<button data-act="cancel">'+icon(Square)+'Cancelar</button>':opts.map(k=>{
    const d=content(k),done=team.tech.includes(k),lock=d.requires&&!team.tech.includes(d.requires)
    const name=techs[k]?d.name:names[k]||d.name
    return (techs[k]&&d.requires?icon(ArrowRight):'')+'<button data-key="'+k+'" class="'+(done||lock?'locked':'')+'">'+icon(icons[k])+(done?'✓ ':q?.key===k?'… ':'')+name+'</button>'
-  }).join('')+(e?.team===0&&defs[e.type].unit?'<button data-act="stop">'+icon(Square)+'Detener</button>':''))+'</div>'
+  }).join('')+unload+(e?.team===0&&defs[e.type].unit?'<button data-act="stop">'+icon(Square)+'Detener</button>':''))+'</div>'
  }
  let title=e?defs[e.type].name:'Sin selección',sub='Clic para seleccionar',bar='',label=e?factions[e.team]||'Yacimiento':'Mando'
  if(e){
-  if(selected.length>1){title=selected.length+' unidades';sub='Clic derecho para ordenar'}
+  if(selected.length>1){
+   const squad=selected.map(byId)
+   title=selected.length+' unidades'
+   sub='Clic en el suelo para mover el grupo'
+   bar=health(squad.reduce((s,u)=>s+u.hp,0),squad.reduce((s,u)=>s+u.maxHp,0))
+  }
   else if(e.team<0)sub=Math.ceil(e.amount)+' disponibles'
   else{
    const d=defs[e.type]
-   bar=track(e.hp/e.maxHp)
-   sub=Math.ceil(e.hp)+' / '+e.maxHp+' PV'+(d.unit?' · '+tasks[e.task]:d.power?' · '+(e.mw>0?'+':'')+Math.round(e.mw??d.power)+' MW':'')
-   if(e.progress<1){bar=track(e.progress);sub='Obra · '+pct(e.progress)}
-   if(q){bar=track(q.progress);sub=content(q.key).name+' · '+pct(q.progress)+' ('+e.queue.length+')'}
+   bar=health(e.hp,e.maxHp)
+   sub=d.unit?tasks[e.task]:d.power?(e.mw>0?'+':'')+Math.round(e.mw??d.power)+' MW':''
+   if(d.hit)sub+=(sub?' · ':'')+'Daño '+attackPower(e.type,g.teams[e.team]).toLocaleString('es-AR',{maximumFractionDigits:1})
+   if(e.type==='soldier'&&e.task==='idle'&&!e.team)sub+=' · Clic derecho en transporte para subir'
+   if(e.type==='truck'){
+    sub=e.cargo.length+' / '+d.capacity+' a bordo · '+tasks[e.task]
+    bar+='<div class="seats">'+Array.from({length:d.capacity},(_,i)=>{
+     const s=e.cargo[i]
+     return s?'<span title="Soldado · '+Math.ceil(s.hp)+' PV">'+icon(ShieldUser)+track(s.hp/s.maxHp)+'</span>':'<span class="empty">'+icon(ShieldUser)+'</span>'
+    }).join('')+'</div>'
+   }
+   if(e.progress<1){bar+=track(e.progress,'#72cfff');sub='Obra · '+pct(e.progress)}
+   if(q){bar+=track(q.progress,'#72cfff');sub=content(q.key).name+' · '+pct(q.progress)+' ('+e.queue.length+')'}
   }
  }
  if(build){label='Construcción';title=defs[build].name;sub='Clic para colocar';bar=''}
@@ -152,45 +225,83 @@ function hud(){
 function command(p,target){
  const err=g.order(selected,p.x,p.z,target?.id)
  if(err)notify(err)
- else{tone(410,.15,.06,210);v.effect({type:'move',x:p.x,z:p.z,team:target?.team||0})}
+ else{
+  const u=speaker(selected,true),air=defs[u.type].air
+  const line={attack:air?'strike':'attack',move:air?'fly':'move',board:'move',repair:'repair',build:'build',gather:'gather'}
+  if(target?.type==='truck'&&!target.team&&selected.some(id=>byId(id)?.task==='board'))notify('Embarcando · Seleccioná el transporte para ver las plazas')
+  mixer?.say(line[u.task],2)
+  tone(410,.15,.06,210);v.effect({type:'move',x:p.x,z:p.z,team:target?.team||0})
+ }
 }
 document.oncontextmenu=e=>e.preventDefault()
-canvas.onpointerdown=e=>{
- if(!active())return
- const x=e.clientX,y=e.clientY,p=v.ground(x,y)
- if(e.button===2){
-  if(build){build=null;hud();return}
-  return command(p,v.pick(x,y))
+const box=$('#box')
+function framedUnits(start,x,y,extend){
+ const ids=new Set(extend?selected:[])
+ for(const u of g.entities){
+  if(u.team!==0||!defs[u.type].unit)continue
+  const p=v.project(u,.55)
+  if((start.x-p.x)*(x-p.x)<=0&&(start.y-p.y)*(y-p.y)<=0)ids.add(u.id)
  }
- if(build){
+ return [...ids].filter(id=>{const u=byId(id);return u?.team===0&&defs[u.type].unit})
+}
+function cancelDrag(){
+ drag=null
+ box.hidden=true
+ canvas.style.cursor=''
+}
+function panCamera(x,y){
+ if(!drag.panning&&Math.hypot(x-drag.x,y-drag.y)<6)return
+ drag.panning=true
+ canvas.style.cursor='grabbing'
+ // Proyectar ambos puntos con la misma cámara mantiene el arrastre al girar o cambiar el zoom.
+ const from=v.ground(drag.x,drag.y),to=v.ground(x,y)
+ f.x=clamp(f.x+from.x-to.x,5,115)
+ f.z=clamp(f.z+from.z-to.z,5,115)
+ drag.x=x;drag.y=y
+}
+canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+ if(drag?.pointer===e.pointerId)cancelDrag()
+}
+canvas.onpointerdown=e=>{
+ if(!active()||drag||e.button>2)return
+ const x=e.clientX,y=e.clientY,p=v.ground(x,y)
+ if(build&&e.button===0){
   const err=g.build(selected[0],build,p.x,p.z)
   if(err)return notify(err)
-  build=null;notify('Obra iniciada');tone(330);hud();return
+  build=null;notify('Obra iniciada');mixer?.say('build',2);mixer?.effect({type:'build',x:p.x,z:p.z});hud();return
  }
- drag={x,y,a:f.a,button:e.button}
+ drag={x,y,a:f.a,button:e.button,pointer:e.pointerId}
+ if(e.button===2&&!build){drag.point=p;drag.target=v.pick(x,y)}
  canvas.setPointerCapture(e.pointerId)
 }
 canvas.onpointermove=e=>{
  const x=mouse.x=e.clientX,y=mouse.y=e.clientY
- if(!drag)return
+ if(drag?.pointer!==e.pointerId)return
  if(drag.button===1){f.a=drag.a+(drag.x-x)*.006;return}
- const b=$('#box')
- b.hidden=false
- b.style.cssText='left:'+Math.min(x,drag.x)+'px;top:'+Math.min(y,drag.y)+'px;width:'+Math.abs(drag.x-x)+'px;height:'+Math.abs(drag.y-y)+'px'
+ if(drag.button===2)return panCamera(x,y)
+ if(!drag.preview&&Math.hypot(drag.x-x,drag.y-y)<6)return
+ drag.preview=framedUnits(drag,x,y,e.shiftKey)
+ box.hidden=false
+ box.dataset.count=drag.preview.length
+ box.style.cssText='left:'+Math.min(x,drag.x)+'px;top:'+Math.min(y,drag.y)+'px;width:'+Math.abs(drag.x-x)+'px;height:'+Math.abs(drag.y-y)+'px'
 }
 canvas.onpointerup=e=>{
- if(!drag)return
- const {x,y,button}=drag;drag=null;$('#box').hidden=true
- if(button||!active())return
+ if(drag?.pointer!==e.pointerId)return
+ const start=drag
+ if(start.button===2)panCamera(e.clientX,e.clientY)
+ cancelDrag()
+ if(!active()||start.button===1||start.panning)return
+ if(start.button===2){
+  if(build){build=null;hud();return}
+  if(start.point)command(start.point,start.target)
+  return
+ }
  const X=e.clientX,Y=e.clientY
- let ids=[]
- if(Math.hypot(x-X,y-Y)<6){
-  const hit=v.pick(X,Y)
-  if(hit)ids=[hit.id]
- }else ids=own().filter(o=>{
-  const p=v.project(o,.55)
-  return defs[o.type].unit&&(x-p.x)*(X-p.x)<=0&&(y-p.y)*(Y-p.y)<=0
- }).map(e=>e.id)
+ if(start.preview||Math.hypot(start.x-X,start.y-Y)>=6)
+  return select(framedUnits(start,X,Y,e.shiftKey))
+ const hit=v.pick(X,Y)
+ if(!hit&&!e.shiftKey&&speaker())return command(v.ground(X,Y))
+ let ids=hit?[hit.id]:[]
  if(e.shiftKey)ids=[...new Set([...selected,...ids])].filter(id=>{const u=byId(id);return u?.team===0&&defs[u.type].unit})
  select(ids)
 }
@@ -210,21 +321,22 @@ window.onkeydown=e=>{
  if(modal){if(modal!=='end'&&['escape','p','h'].includes(k))popup('');return}
  if(k==='h')return popup('help')
  if(!active())return
+ if(k==='l')return notify(v.toggleBars()?'Vida · Todas las unidades y estructuras':'Vida · Solo selección y daños')
  if(k==='v'){photo=!photo;document.getElementById("hud").hidden=photo;return}
  keys.add(k)
- if(k==='escape'){if(build)build=null;else if(selected.length)select([]);else popup('pause')}
+ if(k==='escape'){if(drag)cancelDrag();else if(build)build=null;else if(selected.length)select([]);else popup('pause')}
  if(/^[1-9]$/.test(k)){
   e.preventDefault()
   if(e.ctrlKey)groups[k]=selected.slice()
   else if(groups[k])select(groups[k].filter(byId))
  }
- const a={p:'pause',' ':'home',b:'builder',m:'army'}[k]
+ const a={p:'pause',' ':'home',b:'builder',m:'army',u:'unload',t:'truck',i:'infantry'}[k]
  if(a){e.preventDefault();action(a)}
 }
 window.onkeyup=e=>keys.delete(e.key.toLowerCase())
-window.onblur=()=>{keys.clear();drag=null;$('#box').hidden=true}
+window.onblur=()=>{keys.clear();cancelDrag()}
 document.onvisibilitychange=()=>{if(document.hidden&&active())popup('pause')}
-let uiAt=0
+let uiAt=0,lowPower=false,nextPower=0
 function tick(dt){
  if(modal)return
  elapsed+=dt
@@ -237,23 +349,30 @@ function tick(dt){
   f.z=clamp(f.z+(-dx*s+dz*c)*dt*f.d*.68,5,115)
   acc+=dt
   while(acc>=.05){g.step(.05);acc-=.05}
+  mixer?.update(f,g.entities,river(f.z),g,mountain)
+  if(team.demand>team.power&&!lowPower&&g.time>=nextPower){
+   mixer?.say('power',2)
+   nextPower=g.time+30
+  }
+  lowPower=team.demand>team.power
   for(const e of g.events.splice(0)){
+   if(e.type==='shot'||e.type==='destroy')mixer?.effect(e)
    const near=Math.hypot(f.x-e.x,f.z-e.z)<f.d*.72
    if(e.type==='alert'||(e.type==='complete'&&!e.team)){
     notify(e.text);tone(e.type==='alert'?210:920,.4)
+    if(e.type==='alert')mixer?.say(e.voice||'enemy',4)
+    else mixer?.say(e.voice||'done',1)
    }
    if(near&&e.type!=='alert'){
     v.effect(e)
-    if(e.type==='shot')tone(180,.13,.035,40)
-    if(e.type==='destroy')tone(115,.5,.12,25)
    }
   }
-  if(g.winner!==null){hud();popup('end');tone(g.winner===0?740:145,1)}
+  if(g.winner!==null){hud();popup('end');tone(g.winner===0?740:145,1);mixer?.say(g.winner===0?'win':'loss',5)}
   if(elapsed>=uiAt){hud();uiAt=elapsed+.13}
  }
 }
 let photo=false
-const draw=()=>v.draw(elapsed,mode==='intro',photo?[]:selected,build,mouse)
+const draw=()=>v.draw(elapsed,mode==='intro',photo?[]:drag?.preview??selected,build,mouse,photo)
 let last=performance.now()
 function frame(now){
  const dt=clamp((now-last)/1000,0,.2);last=now
@@ -266,7 +385,7 @@ window.advanceTime=ms=>{
  hud();draw();last=performance.now()
 }
 window.render_game_to_text=()=>JSON.stringify({
- mode:modal||mode,profile:v.profile,seconds:g.time,hour:g.hour,winner:g.winner,selected,build,camera:f,teams:g.teams,
+ mode:modal||mode,audio:mixer?.state(),profile:v.profile,seconds:g.time,hour:g.hour,winner:g.winner,selected,build,camera:f,teams:g.teams,
  coordinates:'x este, z sur, 0..120. Río por x≈60, puentes en z 25,60,95. screen en píxeles.',
- entities:g.entities.map(({id,type,team,x,z,hp,task,target,queue,progress,amount})=>({id,type,team,x,z,hp,task,target,queue,progress,amount,screen:v.project({id,x,z},.6)}))
+ entities:g.entities.map(({id,type,team,x,z,hp,maxHp,task,target,queue,progress,amount,cargo})=>({id,type,team,x,z,hp,maxHp,task,target,queue,progress,amount,cargo:cargo?.map(s=>s.id),damage:defs[type].hit?attackPower(type,g.teams[team]):undefined,screen:v.project({id,x,z},.6)}))
 },(_,v)=>typeof v==='number'?Math.round(v*100)/100:v)

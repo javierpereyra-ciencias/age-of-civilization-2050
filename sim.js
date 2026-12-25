@@ -32,16 +32,18 @@ const design = (name, metal, crystal, time, radius, hp, power, desc, extra={}) =
   ({name,metal,crystal,time,radius,hp,power,desc,...extra})
 
 export const defs = {
-  hq:design('Centro cívico',0,0,0,4,1500,20,'Produce obreros y sostiene 8 plazas. Su caída elimina la ciudad.',{options:['worker'],cap:8,range:12.5,hit:15,delay:1.2}),
+  hq:design('Centro cívico',0,0,0,4,1500,20,'Forma obreros y soldados. Sostiene 8 plazas. Su caída elimina la ciudad.',{options:['worker','soldier'],cap:8,range:12.5,hit:15,delay:1.2}),
   house:design('Residencia',85,0,8,2,340,-3,'Suma 8 plazas de población.',{cap:8}),
-  factory:design('Fábrica',180,30,14,3,660,-18,'Produce vehículos terrestres y aéreos.',{options:['tank','drone','heli']}),
+  factory:design('Fábrica',180,30,14,3,660,-18,'Produce vehículos terrestres y aéreos.',{options:['tank','truck','drone','heli']}),
   lab:design('Laboratorio',145,55,12,2.5,460,-16,'Investiga mejoras permanentes para toda tu ciudad.'),
   tower:design('Torre de defensa',125,25,9,2,550,-9,'Protege un radio de 13. Su cadencia depende de la red.',{range:13,hit:27,delay:1.25}),
   solar:design('Parque solar',65,0,6,2,240,34,'Genera hasta 34 MW durante el día.'),
   wind:design('Parque eólico',90,10,8,2,285,24,'Entrega entre 14 y 24 MW según el viento.'),
   hydro:design('Hidroeléctrica',180,40,14,2,520,65,'Genera 65 MW constantes. Ubicala junto al río, a 6–10 del eje.'),
   nuclear:design('Central nuclear',290,125,21,2,700,155,'Aporta 155 MW en forma continua.',{requires:'grid'}),
-  worker:design('Obrero',55,0,6,.8,75,0,'Extrae recursos, construye y repara edificios.',{unit:true,speed:4.2,options:buildings}),
+  worker:design('Obrero',55,0,6,.8,75,0,'Extrae recursos, construye y repara edificios y camiones.',{unit:true,speed:4.2,options:buildings}),
+  soldier:design('Soldado',45,0,5,.55,90,0,'Infantería ligera. Clic derecho sobre un camión propio para subir.',{unit:true,speed:3,range:5.5,hit:8,delay:.9}),
+  truck:design('Camión blindado',90,5,8,.95,220,-2,'Transporta 4 soldados. Si lo destruyen, se pierde la tropa a bordo.',{unit:true,speed:5.6,capacity:4}),
   tank:design('Blindado',105,10,10,.8,260,-4,'Resistente. Bonificación contra edificios.',{unit:true,speed:3.45,range:8,hit:24,delay:1.6}),
   heli:design('Helicóptero',145,55,13,.8,175,-7,'Unidad aérea rápida de largo alcance.',{unit:true,air:true,speed:6,range:10,hit:19,delay:1,requires:'flight'}),
   drone:design('Dron',65,25,7,.8,92,-3,'Cruza obstáculos y responde con rapidez.',{unit:true,air:true,speed:7,range:6.5,hit:8,delay:.6,requires:'auto'}),
@@ -52,8 +54,16 @@ export const techs = {
   grid:{name:'Red inteligente',metal:95,crystal:55,time:17,desc:'Aumenta la generación un 25 % y habilita la central nuclear.'},
   auto:{name:'Automatización',metal:115,crystal:60,time:18,desc:'Aumenta la extracción un 60 % y habilita drones.'},
   flight:{name:'Aeronáutica',metal:160,crystal:95,time:22,requires:'auto',desc:'Habilita la producción de helicópteros.'},
-  shield:{name:'Materiales avanzados',metal:190,crystal:110,time:26,requires:'grid',desc:'Aumenta la salud de los vehículos un 35 %, incluidos los que ya tenés.'}
+  shield:{name:'Materiales avanzados',metal:190,crystal:110,time:26,requires:'grid',desc:'Aumenta la salud de los vehículos un 35 %, incluidos los que ya tenés.'},
+  weapons:{name:'Armamento I',metal:125,crystal:55,time:18,desc:'Aumenta un 20 % el daño de los soldados, vehículos y torres.'},
+  advanced:{name:'Armamento II',metal:220,crystal:125,time:28,requires:'weapons',desc:'Eleva al 40 % la bonificación total de daño de los soldados, vehículos y torres.'}
 }
+export function attackPower(type,team) {
+  const hit=defs[type].hit||0
+  if(type==='hq'||!team) return hit
+  return hit*(team.tech.includes('advanced')?1.4:team.tech.includes('weapons')?1.2:1)
+}
+const vehicle=type=>defs[type].unit&&type!=='worker'&&type!=='soldier'
 const dist = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const radius = e => defs[e.type].radius
 const within = (x,z,r=1) => x >= r && z >= r && x <= 120-r && z <= 120-r
@@ -121,7 +131,7 @@ export function createGame() {
   // llaman las mismas reglas de costo, proximidad y tiempo desde manage().
   const local=action=>(id,...args)=>byId.get(id)?.team===0?action(id,...args):'Seleccioná una entidad propia'
   const g={entities,teams,events,time:0,hour:9,day:1,winner:null,step,order,
-    build:local(build),canBuild:local(canBuild),train:local(train),research:local(research)}
+    build:local(build),canBuild:local(canBuild),train:local(train),research:local(research),unload:local(unload)}
   function emit(type,e,extra={}) {
     events.push({type,x:e.x,z:e.z,team:e.team,fromId:e.id,...extra})
     if(events.length>256) events.shift()
@@ -138,10 +148,11 @@ export function createGame() {
   }
   function spawn(type,team,x,z,progress=1) {
     const d=defs[type]
-    const maxHp=Math.round(d.hp*(d.unit&&d.hit&&teams[team].tech.includes('shield')?1.35:1))
+    const maxHp=Math.round(d.hp*(vehicle(type)&&teams[team].tech.includes('shield')?1.35:1))
     const e={id:counter++,type,team,x,z,yaw:0,hp:maxHp*(progress||.15),maxHp,progress,
       queue:[],task:'idle',target:null,path:[],cool:0,repath:0}
     if(team===-1) e.amount=type==='metal'?3900:2200
+    if(type==='truck') e.cargo=[]
     entities.push(e)
     byId.set(e.id,e)
     return e
@@ -153,7 +164,7 @@ export function createGame() {
     for(const e of entities) {
       if(e.team<0 || e.progress<1 || e.hp<=0) continue
       const d=defs[e.type], t=teams[e.team]
-      if(d.unit) t.pop++
+      if(d.unit) t.pop+=1+(e.cargo?.length||0)
       t.reserved+=e.type==='lab'?0:e.queue.length
       t.cap+=d.cap||0
       e.mw=e.type==='solar'?g.day*d.power:e.type==='wind'?19+5*Math.sin(g.time*.12):d.power
@@ -244,7 +255,7 @@ export function createGame() {
     if(q.tech) {
       t.tech.push(q.key)
       if(q.key==='shield') for(const b of entities) {
-        if(b.team!==e.team||!defs[b.type].unit||!defs[b.type].hit||b.hp<=0) continue
+        if(b.team!==e.team||!vehicle(b.type)||b.hp<=0) continue
         b.maxHp=Math.round(b.maxHp*1.35)
         b.hp=Math.min(b.maxHp,b.hp*1.35)
       }
@@ -255,7 +266,7 @@ export function createGame() {
       t.pop++
     }
     e.queue.shift()
-    emit('complete',e,{text:d.name+' · Listo'})
+    emit('complete',e,{text:d.name+' · Listo',voice:q.tech?'tech':d.air?'air':'ready'})
   }
   function vacant(p) {
     const free=grid.slice()
@@ -281,20 +292,60 @@ export function createGame() {
     u.path=[]
     u.repath=0
   }
+  // Los pasajeros no participan de los disparos, la selección ni la separación.
+  // Se conserva el objeto original para mantener su vida e identidad.
+  function unload(id) {
+    const truck=byId.get(id)
+    if(g.winner!==null) return 'Partida terminada'
+    if(truck.type!=='truck') return 'Seleccioná un camión'
+    if(!truck.cargo.length) return 'No hay soldados a bordo'
+    // Buscamos casillas contiguas y transitables, sin saltar orillas ni edificios.
+    const cells=[code(truck.x,truck.z)],seen=new Set(cells),spots=[]
+    for(let i=0;i<cells.length&&spots.length<truck.cargo.length;i++){
+      const cell=cells[i],p=decode(cell)
+      if(!entities.some(b=>defs[b.type].unit&&!defs[b.type].air&&dist(b,p)<1.5)
+        &&!spots.some(b=>dist(b,p)<1.5)) spots.push(p)
+      for(const k of [cell-1,cell+1,cell-N,cell+N]){
+        if(seen.has(k)||grid[k]||dist(decode(k),truck)>5)continue
+        seen.add(k)
+        cells.push(k)
+      }
+    }
+    if(spots.length<truck.cargo.length)return 'Buscá espacio libre para desembarcar'
+    assign(truck)
+    for(const u of entities)if(u.task==='board'&&u.target===id)assign(u)
+    for(const u of truck.cargo){
+      Object.assign(u,spots.pop())
+      byId.set(u.id,u)
+      entities.push(u)
+    }
+    truck.cargo.length=0
+  }
   function order(ids,x,z,targetId) {
     if(g.winner!==null) return 'Partida terminada'
     const target=byId.get(targetId)
     const units=ids.map(id=>byId.get(id)).filter(u=>u&&defs[u.type].unit&&u.team===0)
     if(!units.length) return 'Seleccioná unidades'
+    if(x!=null&&z!=null&&target?.type==='truck'&&target.team===0){
+      const soldiers=units.filter(u=>u.type==='soldier')
+      if(soldiers.length){
+        const waiting=entities.filter(u=>u.task==='board'&&u.target===target.id&&!soldiers.includes(u))
+        const free=defs.truck.capacity-target.cargo.length-waiting.length
+        if(free<=0)return 'Transporte completo'
+        assign(target)
+        for(const u of soldiers.slice(0,free))assign(u,'board',target)
+        return
+      }
+    }
     let n=0
     const cols=Math.ceil(Math.sqrt(units.length))
     for(const u of units) {
       const worker=u.type==='worker'
       if(x==null||z==null) assign(u)
       else if(worker&&target?.team===-1) assign(u,'gather',target)
-      else if(worker&&target?.team===u.team&&!defs[target.type].unit&&target.hp<target.maxHp)
+      else if(worker&&target?.team===u.team&&(!defs[target.type].unit||target.type==='truck')&&target.hp<target.maxHp)
         assign(u,target.progress<1?'build':'repair',target)
-      else if(!worker&&target?.team>0) assign(u,'attack',target)
+      else if(defs[u.type].hit&&target?.team>0) assign(u,'attack',target)
       else {
         const clamp=v=>Math.min(119,Math.max(1,v))
         const p={x:clamp(x+2*(n%cols)-(cols-1)),z:clamp(z+2*Math.floor(n/cols)-(Math.ceil(units.length/cols)-1))}
@@ -306,7 +357,7 @@ export function createGame() {
   function navigate(e,v,reach,dt) {
     if(e.repath<=0||e.revision!==revision) {
       e.path=plan(e,v,reach)
-      e.repath=e.task==='attack'?1:15
+      e.repath=e.task==='attack'||v.type==='truck'?1:15
       e.revision=revision
     }
     e.repath-=dt
@@ -343,6 +394,10 @@ export function createGame() {
     }
     if(e.task==='move') {
       navigate(e,e.dest,0,dt)
+      return
+    }
+    if(e.task==='board'){
+      if(dist(e,v)>2)return navigate(e,v,0,dt)
       return
     }
     if(e.type==='worker'&&v) {
@@ -385,11 +440,11 @@ export function createGame() {
     if(d.unit) e.yaw=Math.atan2(v.x-e.x,v.z-e.z)
     if(e.cool>0) return
     e.cool=d.delay
-    emit('shot',e,{toId:v.id,tx:v.x,tz:v.z})
-    v.hp-=d.hit*(e.type==='tank'&&!defs[v.type].unit?1.4:1)
+    emit('shot',e,{weapon:e.type,toId:v.id,tx:v.x,tz:v.z})
+    v.hp-=attackPower(e.type,t)*(e.type==='tank'&&!defs[v.type].unit?1.4:1)
     if(!v.team&&g.time-alertTime>14) {
       alertTime=g.time
-      emit('alert',v,{text:defs[v.type].name+' bajo ataque'})
+      emit('alert',v,{text:defs[v.type].name+' bajo ataque',voice:defs[v.type].unit?'warning':'base'})
     }
   }
   function manage(i) {
@@ -419,12 +474,15 @@ export function createGame() {
       }
     }
     if(lab&&lab.progress===1&&!lab.queue.length) {
-      const key=['auto','grid','flight','shield'].find(k=>!t.tech.includes(k))
+      const key=['auto','grid','weapons','flight','shield','advanced'].find(k=>!t.tech.includes(k))
       if(key) research(lab.id,key)
     }
     const army=all.filter(b=>defs[b.type].unit&&defs[b.type].hit)
     const armyCap=Math.min(11,6+Math.floor(g.time/120))
-    for(const factory of of('factory')) if(!factory.queue.length&&army.length<armyCap) {
+    const room=armyCap-army.length-all.reduce((n,b)=>n+b.queue.filter(q=>defs[q.key]?.hit).length,0)
+    const recruit=room>0&&!hq.queue.length&&workers.length>=5&&of('soldier').length<(i===1?2:1)
+      &&!train(hq.id,'soldier')
+    for(const factory of of('factory')) if(!factory.queue.length&&room>Number(recruit)) {
       const key=army.length%3===2&&t.tech.includes('flight')?'heli':
         army.length%3===1&&t.tech.includes('auto')?'drone':'tank'
       train(factory.id,key)
@@ -434,6 +492,9 @@ export function createGame() {
     if(threat) ready.forEach(u=>assign(u,'attack',threat))
     else if(g.time>=t.wave&&ready.length>=3) {
       const target=entities.find(b=>b.team===0&&b.type==='hq')
+      // Conservá una escolta de infantería aun en las primeras oleadas pequeñas.
+      const infantry=ready.findIndex(u=>u.type==='soldier')
+      if(infantry>1) ready.splice(1,0,ready.splice(infantry,1)[0])
       ready.slice(0,Math.min(8,2+Math.floor((g.time-100)/130))).forEach(u=>assign(u,'attack',target))
       t.wave=g.time+145
     }
@@ -465,7 +526,7 @@ export function createGame() {
     }
     for(const e of entities) tick(e,dt)
     separate(dt)
-    let rebuild=false
+    let rebuild=false,casualties=false
     for(const e of entities) if(e.type==='hq'&&e.hp<=0) {
       teams[e.team].alive=false
       for(const b of entities) if(b.team===e.team) b.hp=0
@@ -473,13 +534,27 @@ export function createGame() {
     }
     for(let i=entities.length-1;i>=0;i--) {
       const e=entities[i]
+      if(e.task==='board'&&e.hp>0){
+        const truck=byId.get(e.target)
+        if(!truck||truck.hp<=0||truck.cargo.length>=defs.truck.capacity)assign(e)
+        else if(dist(e,truck)<=2){
+          assign(e)
+          truck.cargo.push(e)
+          entities.splice(i,1)
+          byId.delete(e.id)
+          continue
+        }
+      }
       if(e.hp>0) continue
+      casualties=true
+      if(e.cargo)for(const u of e.cargo)u.hp=0
       if(!defs[e.type].unit) rebuild=true
       if(e.team>=0) emit('destroy',e)
       entities.splice(i,1)
       byId.delete(e.id)
     }
-    if(rebuild) {refreshGrid(); updateTeams()}
+    if(rebuild) refreshGrid()
+    if(casualties) updateTeams()
     if(!teams[0].alive) g.winner=-1
     else if(!teams[1].alive&&!teams[2].alive) g.winner=0
   }

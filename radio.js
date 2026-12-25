@@ -1,0 +1,69 @@
+import bank from './voces.wav?inline'
+import clips from './voces.json'
+
+// Un canal de radio compartido. La central puede interrumpir una respuesta rutinaria.
+export function createRadio(ctx,master,duck){
+ const hp=ctx.createBiquadFilter(),lp=ctx.createBiquadFilter(),comp=ctx.createDynamicsCompressor()
+ hp.type='highpass';hp.frequency.value=290
+ lp.frequency.value=3650
+ comp.threshold.value=-22;comp.ratio.value=4;comp.attack.value=.004
+ hp.connect(lp).connect(comp).connect(master)
+ const noise=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.07),ctx.sampleRate)
+ const samples=noise.getChannelData(0)
+ for(let i=0;i<samples.length;i++)samples[i]=(Math.random()*2-1)*.065*(1-i/samples.length)**2
+ let buffer,current,last='',pending,kind,count=0,previous=-10,jokeAt=-30
+ const variants=new Set()
+ const raw=Uint8Array.from(atob(bank.split(',')[1]),c=>c.charCodeAt(0))
+ ctx.decodeAudioData(raw.buffer).then(b=>{
+  buffer=b
+  if(pending)say(...pending)
+  pending=null
+ }).catch(()=>console.warn('No se pudo decodificar la radio'))
+ function click(){
+  const s=ctx.createBufferSource()
+  s.buffer=noise;s.connect(hp);s.start()
+ }
+ function stop(){
+  pending=null
+  if(current){
+   current.src.onended=null
+   current.gain.gain.setTargetAtTime(0,ctx.currentTime,.004)
+   current.src.stop(ctx.currentTime+.025)
+   current=null
+   duck(false)
+  }
+ }
+ function say(key,priority=1){
+  if(!clips[key])return
+  if(!buffer){if(!pending||priority>=pending[1])pending=[key,priority];return}
+  if(current&&(current.priority>priority||(current.priority===priority&&ctx.currentTime-current.at<.55)))return
+  stop()
+  if(clips[key+'2']){
+   if(variants.has(key)){variants.delete(key);key+='2'}
+   else variants.add(key)
+  }
+  last=key
+  const src=ctx.createBufferSource(),gain=ctx.createGain()
+  src.buffer=buffer
+  gain.gain.value=.78
+  src.connect(gain).connect(hp)
+  current={src,gain,priority,at:ctx.currentTime}
+  src.onended=()=>{
+   if(current?.src!==src)return
+   current=null;click();duck(false)
+  }
+  duck(true);click()
+  src.start(ctx.currentTime+.045,...clips[key])
+ }
+ function select(type){
+  const t=ctx.currentTime
+  count=kind===type&&t-previous<2?count+1:1
+  kind=type;previous=t
+  if(count>=3&&t-jokeAt>20){
+   count=0;jokeAt=t
+   say(type==='heli'||type==='drone'?'hey':'che',3)
+  }else if(type==='soldier'||type==='truck')say('tank2')
+  else say(type)
+ }
+ return {say,select,stop,state:()=>({ready:!!buffer,last,playing:!!current})}
+}
