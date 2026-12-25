@@ -5,7 +5,13 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 **Abrir [Jugar.html](Jugar.html) en Chrome o Edge de escritorio.** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
-### Versión jugable · Música activada de entrada
+### Versión jugable · Dicción de «¡Fuego en el hoyo!»
+
+Se reemplazó exclusivamente la última línea del banco por una nueva toma de la voz argentina terrestre de Sound. Se recortó la entrada, se ajustaron el ritmo y el volumen de «en el» y se dejó una pausa breve antes de «hoyo». Duración de 1,608 s. Se compararon los 1.431.540 bytes de audio anteriores a la toma con el commit 180f94f. Se conserva intacto «¡Defiendan, boludos!», con la misma duración, posición y mezcla.
+
+Se escuchó la salida del juego durante el segundo ataque en Chrome sin conexión. Pasaron dialogo-check.mjs y radio-check.mjs. Queda comprobar cómo se percibe la frase en los parlantes del jugador. SHA-256 de Jugar.html 68EF01866D9212CD2E59AB247B6E4C9B921D1BC281DB03F6DBFA0EC6E8D12D0B.
+
+### Etapa anterior · Música activada de entrada (180f94f)
 
 Se inicia music/intro_menu.mp3 antes de preparar la escena 3D. El botón Silenciar música funciona incluso antes de que suene y conserva la preferencia al cambiar de mapa dentro de la pestaña. Si el navegador requiere una interacción, se intenta al hacer clic en la portada o al pulsar una tecla. Si la primera interacción es Iniciar partida, la melodía entra a volumen reducido y se desvanece en los primeros 4,2 segundos. El parlante de la partida también corta esa transición. La música no se puede forzar antes del primer gesto si el navegador lo impide.
 
