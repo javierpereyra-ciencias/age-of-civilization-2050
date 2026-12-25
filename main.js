@@ -536,6 +536,38 @@ window.onkeyup=e=>keys.delete(e.key.toLowerCase())
 window.onblur=()=>{keys.clear();cancelDrag()}
 document.onvisibilitychange=()=>{if(document.hidden&&active())popup('pause')}
 let shouted=-20,uiAt=0,lowPower=false,nextPower=0
+const defenseReports=new Map()
+let answered=false
+function reportDefense(e){
+ if(elapsed-shouted>=3){
+  defenseReports.clear()
+  answered=false
+  shouted=elapsed
+  tone(170,.6)
+  mixer?.say('defiendan',5)
+ }
+ defenseReports.set(e.fromId,e)
+ const counts=new Map()
+ for(const {building} of defenseReports.values()){
+  const name=defs[building].name
+  counts.set(name,(counts.get(name)||0)+1)
+ }
+ const places=Array.from(counts,([name,n])=>n>1?name+' ×'+n:name)
+ notify('¡Defiendan, boludos! · '+places.join(' y ')+' bajo ataque')
+}
+function answerDefense(events){
+ if(answered||elapsed-shouted>4)return
+ // Solo responde una tripulación que ya esté disparando al agresor.
+ for(const e of events){
+  if(e.type!=='shot'||e.team!==0||!defs[e.weapon]?.unit)continue
+  for(const report of defenseReports.values()){
+   if(report.attacker!==e.toId)continue
+   answered=true
+   mixer?.say(defs[e.weapon].air?'strike':'attack2',3)
+   return
+  }
+ }
+}
 function tick(dt){
  if(modal)return
  elapsed+=dt
@@ -554,7 +586,8 @@ function tick(dt){
    nextPower=g.time+30
   }
   lowPower=team.demand>team.power
-  for(const e of g.events.splice(0)){
+  const events=g.events.splice(0)
+  for(const e of events){
    if(['shot','destroy','hammer','lightning'].includes(e.type))mixer?.effect(e)
    if(e.type==='lightning'){v.effect(e,elapsed);continue}
    if(e.type==='energy'||e.type==='blackout'){
@@ -564,13 +597,7 @@ function tick(dt){
     tone(e.type==='energy'?660:180,.5)
     continue
    }
-   // La alerta de estructuras tiene prioridad incluso si recién avisaron de una unidad.
-   if(e.type==='alert'&&e.voice==='defiendan'){
-    notify(e.text)
-    tone(170,.6);mixer?.say('defiendan',5)
-    shouted=elapsed
-    continue
-   }
+   if(e.type==='alert'&&e.voice==='defiendan')continue
    const near=Math.hypot(f.x-e.x,f.z-e.z)<f.d*.72
    if(e.type==='alert'||(e.type==='complete'&&!e.team)){
     if(elapsed-shouted>2)notify(e.text)
@@ -582,6 +609,9 @@ function tick(dt){
     v.effect(e,elapsed)
    }
   }
+  // Procesar al final para que otro aviso del mismo paso no tape la emergencia.
+  for(const e of events)if(e.type==='alert'&&e.voice==='defiendan')reportDefense(e)
+  answerDefense(events)
   if(g.winner!==null){hud();popup('end');tone(g.winner===0?740:145,1);mixer?.say(g.winner===0?'win':'loss',5)}
   if(elapsed>=uiAt){hud();uiAt=elapsed+.13}
  }

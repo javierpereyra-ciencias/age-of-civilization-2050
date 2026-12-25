@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createGame,defs,techs,attackPower,isSource,sourceDamage,powerDelay,skies,calmTime,hammerHeal,infantry} from './sim.js'
 import {targets} from './targets.js'
-import {blocked} from './world.js'
+import {blocked,river} from './world.js'
 
 const units=(g,type,team=0)=>g.entities.filter(e=>e.team===team&&e.type===type)
 const first=(g,type,team)=>units(g,type,team)[0]
@@ -419,4 +419,69 @@ test('Un impacto sobre una estructura dispara la alerta aunque haya avisado de u
  assert.deepEqual(alerts.map(e=>e.voice),['warning','defiendan'])
  assert.equal(alerts[1].fromId,building.id)
  assert.ok(building.hp>0&&building.hp<building.maxHp)
+})
+
+// Fijamos el blanco antes del disparo. Solo el ensayo de ráfaga usa un arma de tres tiros.
+function impact(g,attacker,target){
+ const {x,z}=attacker
+ const before=target.hp
+ Object.assign(attacker,{x:target.x+4,z:target.z,cool:30,burst:{target:target.id,left:defs[attacker.type].burst||1,wait:0}})
+ g.step(.05)
+ if(defs[attacker.type].burst)g.step(.35)
+ Object.assign(attacker,{x,z})
+ assert.ok(target.hp<before,'El ensayo debe causar un impacto en '+target.type)
+}
+const alerts=g=>g.events.filter(e=>e.type==='alert')
+
+test('Cada estructura propia terminada avisa a la defensa una sola vez por ráfaga',()=>{
+ const types=['hq',...defs.architect.options,...defs.engineer.options]
+ for(const type of types){
+  const g=createGame(),enemy=first(g,'hq',1)
+  if(!first(g,type)){
+   g.teams[0].tech.push('grid')
+   const builder=first(g,defs.engineer.options.includes(type)?'engineer':'architect')
+   const site=type==='hydro'?[river(50)-9,50]:[28,48]
+   assert.equal(g.build(builder.id,type,...site),undefined,type)
+   until(g,()=>first(g,type).progress===1,60)
+  }
+  const target=first(g,type)
+  g.events.length=0
+  impact(g,enemy,target)
+  assert.equal(g.events.filter(e=>e.type==='shot'&&e.fromId===enemy.id&&e.toId===target.id).length,3,type)
+  assert.deepEqual(alerts(g).map(e=>[e.voice,e.fromId,e.building,e.attacker]),
+   [['defiendan',target.id,type,enemy.id]],type)
+ }
+})
+
+test('Dos residencias, una en obra, tienen avisos independientes y cada una espera 15 s',()=>{
+ const g=createGame(),enemy=first(g,'tank',1),house=first(g,'house')
+ assert.equal(g.build(first(g,'architect').id,'house',28,48),undefined)
+ const site=units(g,'house').find(e=>e.progress<1)
+ assert.ok(site)
+ impact(g,enemy,house)
+ g.step(2)
+ impact(g,enemy,site)
+ assert.ok(site.progress<1)
+ const ids=()=>alerts(g).filter(e=>e.voice==='defiendan').map(e=>e.fromId)
+ assert.deepEqual(ids(),[house.id,site.id])
+ g.step(12.7)
+ impact(g,enemy,house)
+ assert.deepEqual(ids(),[house.id,site.id])
+ g.step(.4)
+ impact(g,enemy,house)
+ impact(g,enemy,site)
+ assert.deepEqual(ids(),[house.id,site.id,house.id])
+ g.step(2)
+ impact(g,enemy,site)
+ assert.deepEqual(ids(),[house.id,site.id,house.id,site.id])
+})
+
+test('Dañar estructuras rivales no dispara una alerta propia',()=>{
+ const g=createGame(),tank=first(g,'tank')
+ for(const team of [1,2]){
+  // Evitamos un contraataque legítimo durante la prueba.
+  for(const e of g.entities)if(e.team===team)e.cool=5
+  impact(g,tank,first(g,'factory',team))
+ }
+ assert.deepEqual(alerts(g),[])
 })

@@ -149,7 +149,7 @@ function nearestOpen(grid, point) {
 export function createGame(seed=0) {
   let sky='despejado',before='despejado',skyAt=0,boltAt=0,noise=(seed*7919+12345)>>>0
   const random=()=>(noise=(Math.imul(noise,1664525)+1013904223)>>>0)/4294967296
-  let counter=1, revision=0, nextAI=3, alertTime=-15, defenseAlert=-15
+  let counter=1, revision=0, nextAI=3, alertTime=-15
   const terrain = new Uint8Array(count)
   for(let z=0;z<N;z++) for(let x=0;x<N;x++) terrain[code(x,z)]=!within(x,z)||blocked(x,z)
   const grid = terrain.slice()
@@ -533,9 +533,10 @@ export function createGame(seed=0) {
     emit('shot',e,{weapon:e.type,toId:v.id,tx:v.x,tz:v.z,round:n-b.left,rounds:n})
     v.hitAt=g.time
     v.hp-=attackPower(e.type,teams[e.team])/n*((e.type==='tank'||e.type==='gunner')&&!defs[v.type].unit?1.4:1)*exposed(v)
-    if(v.team===0&&!defs[v.type].unit&&g.time-defenseAlert>=15){
-      defenseAlert=g.time
-      emit('alert',v,{text:'¡Defiendan, boludos! · '+defs[v.type].name+' bajo ataque',voice:'defiendan'})
+    if(v.team===0&&!defs[v.type].unit&&g.time>=(v.nextDefenseAlert??0)){
+      v.nextDefenseAlert=g.time+15
+      emit('alert',v,{text:'¡Defiendan, boludos! · '+defs[v.type].name+' bajo ataque',
+        voice:'defiendan',building:v.type,attacker:e.id})
     }else if(v.team===0&&defs[v.type].unit&&g.time-alertTime>14) {
       alertTime=g.time
       emit('alert',v,{text:defs[v.type].name+' bajo ataque',voice:'warning'})

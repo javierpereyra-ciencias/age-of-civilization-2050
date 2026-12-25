@@ -13,6 +13,7 @@ export function createRadio(ctx,master,duck){
  for(let i=0;i<samples.length;i++)samples[i]=(Math.random()*2-1)*.065*(1-i/samples.length)**2
  let buffer,current,last='',pending,kind,count=0,previous=-10,jokeAt=-30
  const variants=new Set()
+ let queued
  const raw=Uint8Array.from(atob(bank.split(',')[1]),c=>c.charCodeAt(0))
  ctx.decodeAudioData(raw.buffer).then(b=>{
   buffer=b
@@ -25,6 +26,7 @@ export function createRadio(ctx,master,duck){
  }
  function stop(){
   pending=null
+  queued=null
   if(current){
    current.src.onended=null
    current.gain.gain.setTargetAtTime(0,ctx.currentTime,.004)
@@ -36,8 +38,14 @@ export function createRadio(ctx,master,duck){
  function say(key,priority=1){
   if(!clips[key])return
   if(!buffer){if(!pending||priority>=pending[1])pending=[key,priority];return}
-  if(current&&(current.priority>priority||(current.priority===priority&&ctx.currentTime-current.at<.55)))return
+  if(current&&priority<=current.priority){
+   if(key===current.request||priority<2||key==='warning'&&current.request==='defiendan')return
+   // Una única respuesta reciente. Las órdenes nuevas reemplazan a las viejas.
+   if(!queued||priority>=queued.priority)queued={key,priority,expires:ctx.currentTime+2.2}
+   return
+  }
   stop()
+  const request=key
   if(clips[key+'2']){
    if(variants.has(key)){variants.delete(key);key+='2'}
    else variants.add(key)
@@ -47,10 +55,13 @@ export function createRadio(ctx,master,duck){
   src.buffer=buffer
   gain.gain.value=.78
   src.connect(gain).connect(hp)
-  current={src,gain,priority,at:ctx.currentTime}
+  current={src,gain,priority,request}
   src.onended=()=>{
    if(current?.src!==src)return
-   current=null;click();duck(false)
+   const next=queued
+   current=null;queued=null
+   if(next&&ctx.currentTime<next.expires)say(next.key,next.priority)
+   else{click();duck(false)}
   }
   duck(true);click()
   src.start(ctx.currentTime+.045,...clips[key])
@@ -66,5 +77,5 @@ export function createRadio(ctx,master,duck){
   else if(type==='architect'||type==='engineer')say('worker')
   else say(type)
  }
- return {say,select,stop,state:()=>({ready:!!buffer,last,playing:!!current})}
+ return {say,select,stop,state:()=>({ready:!!buffer,last,playing:!!current,queued:queued?.key??null})}
 }

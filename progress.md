@@ -5,7 +5,13 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 **Abrir [Jugar.html](Jugar.html) en Chrome o Edge de escritorio.** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
-### Último cambio · Torretas y aviso de defensa
+### Último cambio · Diálogo de defensa de Austral
+
+El tiempo de espera de 15 segundos es individual para cada componente fijo, incluso obras en construcción. Durante tres segundos los impactos en nuevos edificios comparten el llamado de la central y se suman al aviso escrito. La primera unidad propia que dispara al agresor en los cuatro segundos siguientes puede contestar. La radio conserva una intervención pendiente y descarta mensajes vencidos. Se reutilizan las voces existentes. El grito sigue con la toma provisoria mexicana. Queda pendiente el acento rioplatense de esa línea.
+
+Pasaron las 31 pruebas de simulación y los recorridos radio-check.mjs, dialogo-check.mjs y client.js. El primer ataque de prueba alcanzó la residencia y respondió el helicóptero. Captura local en output/dialogo/aviso.jpg. SHA-256 de Jugar.html en esta entrega: 68678B0FA061B9BAAACF946FAEF5097209DBD74E70DF176F9F3A29C2F7F32C0B.
+
+### Etapa anterior · Torretas y aviso de defensa
 
 Sobre la versión d374018 con oficios, clima, artilleros, controles táctiles y vista despejada. El ingeniero (G) puede colocar la nueva torreta doble de alcance 8 o la torre existente de alcance 13. Ambas muestran su radio de cobertura. La alerta «¡Defiendan, boludos!» se activa al recibir daño una estructura propia, con un intervalo global de 15 segundos independiente de las alertas de unidades. Sustituye el disparador anterior de pérdidas en la base. Se reutiliza la toma 35 de voces.wav, sintética mexicana. Queda pendiente el acento argentino de esta línea.
 
