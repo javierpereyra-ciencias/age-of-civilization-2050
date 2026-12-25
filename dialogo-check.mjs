@@ -33,6 +33,9 @@ try{
  await page.screenshot({path:'output/dialogo/aviso.jpg',quality:90})
  await page.waitForFunction(()=>JSON.parse(window.render_game_to_text()).audio.radio.last==='strike',null,{timeout:4500})
  assert.equal((await step(0)).radio.queued,null)
+ const second=await step(12000)
+ assert.match(second.toast,/¡Fuego en el hoyo! · Centro cívico bajo ataque/)
+ assert.equal(second.radio.last,'fuego')
  assert.deepEqual(errors,[])
  console.log('Central y piloto verificados en el primer ataque')
 }finally{await browser.close()}

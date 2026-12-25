@@ -37,7 +37,7 @@ const design = (name, metal, crystal, time, radius, hp, power, desc, extra={}) =
   ({name,metal,crystal,time,radius,hp,power,desc,...extra})
 
 export const defs = {
-  hq:design('Centro cívico',0,0,0,4,1500,20,'Forma mineros, arquitectos, ingenieros, soldados y artilleros. Sostiene 10 plazas. Su caída elimina la ciudad.',{options:['worker','architect','engineer','soldier','gunner'],cap:10,range:12.5,hit:15,delay:1.2,burst:3,gap:.15}),
+  hq:design('Centro cívico',0,0,18,4,1500,20,'Forma personal y aporta 10 plazas. Si cae, un ingeniero puede reconstruirlo gratis mientras quede una fuente terminada.',{options:['worker','architect','engineer','soldier','gunner'],cap:10,range:12.5,hit:15,delay:1.2,burst:3,gap:.15}),
   house:design('Residencia',85,0,8,2,340,-3,'Suma 8 plazas de población.',{cap:8}),
   factory:design('Fábrica',180,30,14,3,660,-18,'Taller de vehículos terrestres y aéreos. Necesita un ingeniero para armarlos.',{options:['tank','truck','drone','heli']}),
   lab:design('Laboratorio',145,55,12,2.5,460,-16,'Investiga mejoras permanentes para toda tu ciudad.'),
@@ -176,7 +176,8 @@ export function createGame(seed=0) {
   // Las órdenes de interfaz solo operan sobre el equipo local. Los rivales
   // llaman las mismas reglas de costo, proximidad y tiempo desde manage().
   const local=action=>(id,...args)=>byId.get(id)?.team===0?action(id,...args):'Seleccioná una entidad propia'
-  const g={entities,teams,events,time:0,hour:9,day:1,winner:null,step,order,buyBoat,
+  teams[0].recovering=false
+  const g={entities,teams,events,time:0,hour:9,day:1,winner:null,lossReason:'',step,order,buyBoat,
     weather:{kind:'despejado',cloud:0,rain:0,wind:.35},
     build:local(build),canBuild:local(canBuild),train:local(train),research:local(research),unload:local(unload),
     needs:(key,id)=>needs(0,key,id),recruit:(key,n,id)=>recruit(0,key,n,id)}
@@ -271,7 +272,10 @@ export function createGame(seed=0) {
   function pay(t,d){t.metal-=d.metal;t.crystal-=d.crystal}
   function canBuild(id,type,x,z) {
     const e=byId.get(id),d=defs[type]
-    if(!defs[e?.type]?.unit||!defs[e.type].options?.includes(type)) return defense(type)?'Las defensas las arma un ingeniero':'Seleccioná un arquitecto'
+    if(type==='hq'){
+      if(e?.type!=='engineer'||e.team!==0)return 'Seleccioná un ingeniero'
+      if(!teams[0].recovering||entities.some(v=>v.team===0&&v.type==='hq'))return 'Ya hay un centro cívico o una obra en marcha'
+    }else if(!defs[e?.type]?.unit||!defs[e.type].options?.includes(type)) return defense(type)?'Las defensas las arma un ingeniero':'Seleccioná un arquitecto'
     const err=check(e,d)
     if(err) return err
     const r=d.radius
@@ -328,8 +332,9 @@ export function createGame(seed=0) {
     if(d.unit) {
       const all=makers(team,key,id),ready=all.filter(e=>e.progress===1)
       const shop=defs.hq.options.includes(key)?'hq':'factory'
-      if(!ready.length) add('maker',all.length?'Fábrica en obra':'Sin '+defs[shop].name.toLowerCase(),
-        all.length?'Esperá a que termine la fábrica':'Construí una fábrica con el arquitecto')
+      if(!ready.length) add('maker',all.length?defs[shop].name+' en obra':'Sin '+defs[shop].name.toLowerCase(),
+        shop==='hq'?(all.length?'Esperá a que termine el centro cívico':'Reconstruí el centro cívico con un ingeniero'):
+          all.length?'Esperá a que termine la fábrica':'Construí una fábrica con el arquitecto')
       else if(ready.every(e=>e.queue.length>=5)) add('queue','Cola llena','La cola está llena: esperá a que salga una unidad')
       if(shop==='factory'&&!own('engineer').length) add('engineer','Sin ingeniero','Formá un ingeniero en el centro cívico para armar vehículos',true)
       if(shop==='factory'&&t.dark) add('power','Sin energía','Construí una fuente de energía',true)
@@ -543,11 +548,11 @@ export function createGame(seed=0) {
     if(!v||v.hp<=0||v.team!==u.team||v===u) return
     const unit=defs[v.type].unit,tower=defense(v.type),broken=v.hp<v.maxHp
     if(u.type==='architect'&&!unit) {
-      if(v.progress<1) return tower?undefined:'build'
+      if(v.progress<1) return tower||v.type==='hq'?undefined:'build'
       return broken?'repair':undefined
     }
     if(u.type==='engineer') {
-      if(tower&&v.progress<1) return 'build'
+      if((tower||v.type==='hq')&&v.progress<1) return 'build'
       if(v.type==='factory'&&v.progress===1&&(v.queue.length||!broken)) return 'assemble'
       if((tower||vehicle(v.type))&&broken) return 'repair'
     }
@@ -657,7 +662,11 @@ export function createGame(seed=0) {
     let v=byId.get(e.target)
     if(e.target&&(!v||v.hp<=0)) {
       if(e.task==='gather') gatherAgain(e)
-      else assign(e)
+      else if(e.team>0&&e.task==='attack'&&teams[0].recovering){
+        const target=assaultTarget(e)
+        if(target)assign(e,'attack',target)
+        else assign(e)
+      }else assign(e)
       return
     }
     if(e.task==='move') {
@@ -739,6 +748,10 @@ export function createGame(seed=0) {
       if(dist(u,p)>2) assign(u,'move',null,p)
     }
   }
+  function assaultTarget(from){
+    return entities.find(b=>b.team===0&&b.type==='hq'&&b.hp>0)||
+      nearest(from,b=>b.team===0&&b.progress===1&&(isSource(b.type)||b.type==='engineer'))
+  }
   function manage(i) {
     const t=teams[i],base=bases[i],all=entities.filter(e=>e.team===i)
     const of=type=>all.filter(e=>e.type===type)
@@ -789,7 +802,8 @@ export function createGame(seed=0) {
     if(threat) ready.forEach(u=>assign(u,'attack',threat))
     // Una ciudad a oscuras no puede reponer bajas: se repliega a defender.
     else if(!t.dark&&g.time>=t.wave&&ready.length>=(isolated?1:3)) {
-      const target=entities.find(b=>b.team===0&&b.type==='hq')
+      const target=assaultTarget(base)
+      if(!target)return
       // Conservá una escolta de infantería aun en las primeras oleadas pequeñas.
       const infantry=ready.findIndex(u=>u.type==='soldier')
       if(infantry>1) ready.splice(1,0,ready.splice(infantry,1)[0])
@@ -838,6 +852,24 @@ export function createGame(seed=0) {
     const name=['norte','central','sur'][crossings.indexOf(span.z)]
     emit('alert',span,{text:'Puente '+name+' destruido'+(openBridges.size?'':' · Sólo quedan las vías fluvial y aérea')})
   }
+  // Una fuente terminada sigue siendo útil aunque la noche apague sus paneles.
+  // El centro en obra no reemplaza a la fuente ni al último ingeniero.
+  function resolveAustral(){
+    const team=teams[0]
+    const ready=check=>entities.some(e=>e.team===0&&e.hp>0&&e.progress===1&&check(e))
+    if(ready(e=>e.type==='hq')){
+      if(team.recovering)updateTeams()
+      team.recovering=false
+      return
+    }
+    const power=ready(e=>isSource(e.type)),engineer=ready(e=>e.type==='engineer')
+    team.recovering=power&&engineer
+    if(team.recovering)return
+    team.alive=false
+    g.lossReason=!power&&!engineer?'Sin centro cívico, fuentes terminadas ni ingenieros.':
+      !power?'Sin centro cívico ni fuentes de energía terminadas.':'Sin centro cívico ni ingenieros para reconstruirlo.'
+    for(const e of entities)if(e.team===0)e.hp=0
+  }
   function step(dt) {
     if(g.winner!==null||!(dt>0)||!Number.isFinite(dt)) return
     if(dt>.1){while(dt>.1&&g.winner===null){step(.1);dt-=.1} if(dt>0) step(dt);return}
@@ -857,10 +889,11 @@ export function createGame(seed=0) {
     separate(dt)
     if(delta)for(const e of entities)if(e.type==='bridge'&&e.hp<=0)collapse(e)
     let rebuild=false,casualties=false
-    for(const e of entities) if(e.type==='hq'&&e.hp<=0) {
+    if(teams[0].recovering||entities.some(e=>e.team===0&&e.type==='hq'&&e.hp<=0))resolveAustral()
+    for(const e of entities) if(e.team>0&&e.type==='hq'&&e.hp<=0) {
       teams[e.team].alive=false
       for(const b of entities) if(b.team===e.team) b.hp=0
-      if(e.team) emit('alert',e,{text:'Capital rival eliminada'})
+      emit('alert',e,{text:'Capital rival eliminada'})
     }
     for(let i=entities.length-1;i>=0;i--) {
       const e=entities[i]

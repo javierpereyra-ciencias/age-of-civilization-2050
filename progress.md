@@ -5,7 +5,15 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 **Abrir [Jugar.html](Jugar.html) en Chrome o Edge de escritorio.** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
-### Versión jugable · Alerta de defensa
+### Versión jugable · Resistencia de Austral
+
+Antes, destruir el centro cívico eliminaba a todo el equipo y disparaba «Perdimos la capital». Ahora en los tres mapas Austral resiste si tiene al menos una fuente terminada (solar aun de noche) y un ingeniero. Los rivales siguen perdiendo al caer su capital. La IA puede atacar las fuentes, el ingeniero y la obra en curso.
+
+Usar el aviso **Sin capital · Reconstruir gratis** o G y Reconstruir. Marcar un sitio seguro. La obra requiere 18 s de trabajo y no consume recursos. Solo una obra a la vez. Hasta completarla, hay que conservar ambas condiciones. Si se pierde una, se explica el motivo de la derrota y suena la línea final. La radio alterna «¡Defiendan, boludos!» y «¡Fuego en el hoyo!» al empezar cada nuevo grupo de avisos de defensa. La segunda línea se editó a partir de dos tomas de la voz terrestre argentina de Sound.
+
+Pasaron las 59 pruebas de simulación, incluidas diez nuevas en recuperacion.test.js, y los recorridos sin conexión recuperacion-check.mjs, dialogo-check.mjs y radio-check.mjs. En el Valle con semilla 0, el centro cayó a los 306,7 s. Con una orden inmediata hacia (15,46), el ingeniero terminó la obra a los 327,7 s. Sin intervención, la derrota llegó a los 314,8 s al perder el ingeniero. Conviene probar con jugadores si el tiempo para reaccionar alcanza. Capturas en output/dialogo. SHA-256 de Jugar.html C1046B586DFB9DF84A2AD8C88C964FF90FD7CF59F165818A930A126C60EA6FF4.
+
+### Etapa anterior · Alerta de defensa (9c95e6f)
 
 Se reemplazó la frase provisoria mexicana por «¡Defiendan, boludos!» con la voz argentina de la jefa de operaciones de Sound. Edición de dos tomas con ajuste de las terminaciones, ecualización y control de picos. Duración de 2,32 s en voces.wav. Se conserva la ubicación de todas las otras líneas. La alerta omite el chasquido de entrada, usa un filtro más abierto y baja los efectos al 15 % durante el grito. La respuesta en espera tiene margen para entrar después de la frase completa.
 

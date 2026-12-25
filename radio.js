@@ -39,13 +39,14 @@ export function createRadio(ctx,master,duck){
    duck(false)
   }
  }
+ const defense=key=>key==='defiendan'||key==='fuego'
  function say(key,priority=1){
   if(!clips[key])return
   if(!buffer){if(!pending||priority>=pending[1])pending=[key,priority];return}
   if(current&&priority<=current.priority){
-   if(key===current.request||priority<2||key==='warning'&&current.request==='defiendan')return
+   if(key===current.request||priority<2||key==='warning'&&defense(current.request))return
    // Una única respuesta reciente. Las órdenes nuevas reemplazan a las viejas.
-   if(!queued||priority>=queued.priority)queued={key,priority,expires:ctx.currentTime+(current.request==='defiendan'?clips.defiendan[1]+.35:2.2)}
+   if(!queued||priority>=queued.priority)queued={key,priority,expires:ctx.currentTime+(defense(current.request)?clips[current.request][1]+.35:2.2)}
    return
   }
   stop()
@@ -57,7 +58,7 @@ export function createRadio(ctx,master,duck){
   last=key
   const src=ctx.createBufferSource(),gain=ctx.createGain()
   src.buffer=buffer
-  const alarm=request==='defiendan'
+  const alarm=defense(request)
   gain.gain.value=alarm?1:.78
   src.connect(gain).connect(alarm?alertFilter:hp)
   current={src,gain,priority,request}

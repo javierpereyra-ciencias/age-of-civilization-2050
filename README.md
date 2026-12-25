@@ -42,7 +42,9 @@ En Cordillera y el Delta, seleccioná tropas terrestres o un camión. Pulsá **R
 
 ## Objetivo de los tres escenarios
 
-Dirigís Austral, la ciudad turquesa. Carmín e Índigo se expanden al otro lado del río. Para ganar, eliminá los dos centros cívicos rivales antes de que caiga el tuyo. El mapa está visible desde el inicio y la partida se juega en una sesión. Recargar o elegir Nueva partida reinicia el escenario.
+Dirigís Austral, la ciudad turquesa. Carmín e Índigo se expanden al otro lado del río. Para ganar, eliminá los dos centros cívicos rivales. Austral puede seguir peleando si cae su capital. El mapa está visible desde el inicio y la partida se juega en una sesión. Recargar o elegir Nueva partida reinicia el escenario.
+
+**Si cae tu centro cívico**, necesitás al menos un ingeniero vivo y una fuente de energía terminada. Una solar cuenta aun de noche. Pulsá **Sin capital · Reconstruir gratis** o elegí un ingeniero con **G** y pulsá **Reconstruir**. Marcá terreno libre lejos del fuego. La obra requiere 18 segundos de trabajo y no consume metal ni cristal. Defendé al ingeniero y la fuente hasta que se complete. Si se destruye la obra, podés volver a intentarlo mientras cumplas esas dos condiciones. Si falta alguna antes de completar el centro, perdés y la pantalla explica el motivo. La regla de recuperación se aplica solo a Austral.
 
 1. Tus tres mineros ya extraen metal y cristal. Encargá dos más en el centro cívico. Seleccionalos al salir y hacé clic derecho en un yacimiento.
 2. Con **B** elegís al arquitecto y con **G** al ingeniero, que arma torres y torretas. Seleccioná un edificio y buscá un terreno donde su silueta se vea verde. Hacé clic para iniciar la obra. Si recibe otra orden, la construcción se interrumpe. Podés reanudarla con clic derecho o sumar varios especialistas a la misma obra.
@@ -68,7 +70,7 @@ La torreta cubre accesos cercanos y la torre protege una zona más amplia. Ambas
 |---|---|---|
 | Minero (55 de metal) | N | Extrae metal y cristal. Es quien paga todo lo demás |
 | Arquitecto (70 de metal) | B | Levanta edificios y repara estructuras a martillazos |
-| Ingeniero (80 de metal) | G | Construye torres y torretas. En la fábrica arma blindados, camiones, drones y helicópteros. También repara vehículos |
+| Ingeniero (80 de metal) | G | Reconstruye la capital, construye torres y torretas. En la fábrica arma blindados, camiones, drones y helicópteros. También repara vehículos |
 
 - **Reparar lleva tiempo.** Cada martillazo devuelve 9 puntos de vida y cuesta metal. Recuperar media capital lleva algo más de un minuto. Nadie repara bajo fuego: la estructura tiene que pasar 15 segundos sin impactos.
 - **Sin ingeniero no hay vehículos.** El pedido espera hasta que haya uno en la fábrica. Con dos o tres, se arma más rápido.
@@ -153,6 +155,8 @@ npm.cmd ci
 npm.cmd run dev
 npm.cmd test
 node delta-check.mjs
+node recuperacion-check.mjs
+node dialogo-check.mjs
 npm.cmd run build
 npm.cmd run check
 npm.cmd run victory
@@ -168,6 +172,6 @@ Con auriculares estéreo, iniciá la partida y dejá el helicóptero a un costad
 Para escuchar la actividad industrial, acercate a la fábrica y encargá un blindado. La prensa se oye mientras haya unidades en producción. En campo abierto se distinguen las ráfagas, las aves de día y los grillos de noche. Las fachadas producen reflejos breves y en la montaña los sonidos tardan más en apagarse.
 
 ### Radio de Austral
-Las voces en castellano rioplatense vienen incluidas en Jugar.html. Cuando atacan cualquier edificio, fuente de energía, defensa u obra de Austral, la central grita «¡Defiendan, boludos!». El aviso identifica el componente afectado. Cada estructura tiene su propia espera de 15 segundos. Los ataques que comienzan dentro de tres segundos se agrupan en un único llamado con los nombres de los objetivos. Si una tropa terrestre o aérea devuelve el fuego contra el agresor en los primeros cuatro segundos, responde por radio. La alerta usa la voz argentina de la jefa de operaciones de Sound. Durante el grito bajan los efectos de combate y se conserva la respuesta por radio hasta que termina. Elegí un arquitecto con B o un blindado con el mouse. Probá tres selecciones rápidas del mismo tipo para escuchar una respuesta informal. Incluye «Che, boludo, ¿qué pasa?». Hay una espera de 20 segundos entre bromas.
+Las voces en castellano rioplatense vienen incluidas en Jugar.html. Cuando atacan cualquier edificio, fuente de energía, defensa u obra de Austral, la radio alterna «¡Defiendan, boludos!» y «¡Fuego en el hoyo!» entre ataques. El aviso identifica el componente afectado. Cada estructura tiene su propia espera de 15 segundos. Los ataques que comienzan dentro de tres segundos se agrupan en un único llamado con los nombres de los objetivos. Si una tropa terrestre o aérea devuelve el fuego contra el agresor en los primeros cuatro segundos, responde por radio. Las alertas usan las voces argentinas de la jefa de operaciones y de la unidad terrestre de Sound. «Perdimos la capital» se reserva para la derrota definitiva. Durante el grito bajan los efectos de combate y se conserva la respuesta por radio hasta que termina. Elegí un arquitecto con B o un blindado con el mouse. Probá tres selecciones rápidas del mismo tipo para escuchar una respuesta informal. Incluye «Che, boludo, ¿qué pasa?». Hay una espera de 20 segundos entre bromas.
 
 Con M seleccionás el ejército. Si hay unidades terrestres y aéreas en el grupo, ambas tripulaciones se turnan al responder a tus órdenes. Dejá terminar cada respuesta para escuchar la siguiente. La central anuncia ataques, obras, unidades, investigaciones, problemas de energía y el resultado de la partida. El parlante controla también las voces.

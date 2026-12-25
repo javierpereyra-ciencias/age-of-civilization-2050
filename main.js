@@ -107,9 +107,9 @@ function popup(kind){
  $('#overlay').hidden=!kind
  if(!kind)return
  const help=kind==='help',pause=kind==='pause'
- const title=help?'Cómo jugar':pause?'Partida en pausa':g.winner===0?'Victoria de Austral':'Cayó tu capital'
+ const title=help?'Cómo jugar':pause?'Partida en pausa':g.winner===0?'Victoria de Austral':'Derrota de Austral'
  $('article').innerHTML='<small>Age of Civilization · 2050</small><h2>'+title+'</h2>'+
- (help?`<p><b>Protegé tu centro cívico y destruí los dos rivales.</b> ${delta?'<b>Delta del Paraná.</b> K selecciona una lancha. Embarcá hasta cuatro infantes cercanos, hacé clic en una costa y al llegar pulsá U. Para volar un puente, seleccioná tropas armadas y hacé clic en el tablero. Las tropas sobre el puente se pierden. J cambia de cruce.':cordillera?'Seleccioná tropas terrestres y usá Ruta (J) para elegir el puente antes de dar la orden. El círculo amarillo marca el cruce.':'Los tres puentes conectan el valle.'} Tu ciudad es la turquesa.</p>
+ (help?`<p><b>Destruí los dos centros cívicos rivales.</b> Si cae el tuyo, protegé a un ingeniero y una fuente de energía terminada. Pulsá Reconstruir y marcá un terreno seguro. La obra es gratis y lleva 18 segundos de trabajo. ${delta?'<b>Delta del Paraná.</b> K selecciona una lancha. Embarcá hasta cuatro infantes cercanos, hacé clic en una costa y al llegar pulsá U. Para volar un puente, seleccioná tropas armadas y hacé clic en el tablero. Las tropas sobre el puente se pierden. J cambia de cruce.':cordillera?'Seleccioná tropas terrestres y usá Ruta (J) para elegir el puente antes de dar la orden. El círculo amarillo marca el cruce.':'Los tres puentes conectan el valle.'} Tu ciudad es la turquesa.</p>
  <p><b>Clic izquierdo</b> sobre una unidad y otro en el suelo para moverla. Para mover varias, mantené el izquierdo, rodealas con el marco, soltá y marcá el destino. Con tropas seleccionadas, hacé clic en un rival para atacarlo. Mayús suma unidades. <b>Clic derecho</b> para mover, atacar, extraer o reparar. Esc cancela.</p>
  <p><b>Elegir qué atacar (X).</b> Todo se hace con el <b>clic izquierdo</b>: uno sobre tus tropas y otro sobre lo que querés destruir, sea una unidad o un edificio como la eólica. El puntero dice qué vas a atacar y un círculo rojo marca el blanco. Con <b>X</b> aparece la lista de objetivos.</p>
  <p><b>Celular y tablet.</b> Tocá para elegir y para mandar. Arrastrá con un dedo para recorrer, con dos para acercar o girar. «Varias» permite rodear un grupo. Mantené apretado para mover o reparar sin cambiar la selección.</p>
@@ -123,6 +123,7 @@ function popup(kind){
  <p><b>Cámara.</b> Arrastrá con el botón derecho para recorrer el mapa o con la rueda presionada para girar. Girá la rueda para acercar o alejar.</p>
  <p><b>WASD</b> desplaza · <b>Q/E</b> gira · <b>Espacio</b> capital · <b>M</b> ejército · <b>Ctrl + 1–9</b> guarda grupos · <b>1–9</b> selecciona · <b>P</b> pausa · <b>F</b> pantalla completa · <b>V</b> ocultar mandos.</p>`:
  '<p>'+Math.floor(g.time/60)+' min · '+team.tech.length+(team.tech.length===1?' tecnología':' tecnologías')+' · '+team.pop+(team.pop===1?' unidad':' unidades')+'</p>')+
+ (!help&&!pause&&g.lossReason?'<p>'+g.lossReason+'</p>':'')+
  (help||pause?'<button class="primary" data-act="close">'+(mode==='intro'?'Volver':'Continuar')+'</button>':'')+
  (pause?'<button data-act="quality">Gráficos · '+v.profile+'</button>':'')+
  (!help&&!pause&&g.winner===0&&!delta?'<button class="primary" data-act="next">Siguiente nivel · '+(cordillera?'Delta del Paraná':'Paso Cordillerano')+'</button>':'')+
@@ -156,7 +157,15 @@ function action(a){
   return hud()
  }
  if(a==='sound'){sound=!sound;mixer?.mute(!sound);updateSoundButton()}
- if(a==='home'){const e=own('hq')[0];center(e);select([e.id])}
+ if(a==='home'||a==='recover'){
+  const hq=own('hq')[0],unit=byId(selected[0])
+  const engineer=unit?.team===0&&unit.type==='engineer'?unit:own('engineer')[0]
+  const e=hq||engineer
+  if(!e)return
+  center(e);select([e.id])
+  if(!hq&&team.recovering&&a==='recover')option('hq')
+  return
+ }
  if(a==='army')select(own().filter(e=>defs[e.type].unit&&defs[e.type].hit).map(e=>e.id))
  if(a==='aim'){
   if(!fighters().length)return notify('Elegí primero tus tropas · Botón Ejército')
@@ -357,12 +366,22 @@ function hud(){
  selected=selected.filter(byId)
  const e=byId(selected[0]),q=e?.queue[0]
  if(!e)build=null
- const signature=[delta&&crossings.some(intact),f.viaZ,selected.join(),build,team.tech.join(),e?.progress===1,q?.key,e?.cargo?.length,war,batch,aim&&squadTargets().map(o=>o.key+o.count).join(),fighters().length>0].join('/')
+ const rebuilding=team.recovering&&own('hq')[0]
+ const recover=$('#recover')
+ recover.hidden=!team.recovering
+ $('#goal').hidden=team.recovering
+ if(team.recovering){
+  const msg=rebuilding?'Centro cívico en obra · '+pct(rebuilding.progress):'Sin capital · Reconstruir gratis'
+  if(recover.textContent!==msg)recover.textContent=msg
+  recover.title='Protegé al último ingeniero y mantené una fuente de energía en pie'
+ }
+ const signature=[team.recovering,rebuilding?.id,delta&&crossings.some(intact),f.viaZ,selected.join(),build,team.tech.join(),e?.progress===1,q?.key,e?.cargo?.length,war,batch,aim&&squadTargets().map(o=>o.key+o.count).join(),fighters().length>0].join('/')
  $('#commands').classList.toggle('idle',!e&&!war&&!aim&&!build)
  if(signature!==lastUI){
   lastUI=signature
   const foes=aim?squadTargets():null
-  const opts=foes?[]:war?troopKeys:e?.team===0&&e.progress===1?(e.type==='lab'?['grid','shield','auto','flight','weapons','advanced']:defs[e.type].options||[]):[]
+  let opts=foes?[]:war?troopKeys:e?.team===0&&e.progress===1?(e.type==='lab'?['grid','shield','auto','flight','weapons','advanced']:defs[e.type].options||[]):[]
+  if(team.recovering&&!rebuilding&&!foes&&!war&&e?.team===0&&e.type==='engineer')opts=['hq',...opts]
   const route=canRoute()&&!war&&crossings.some(intact)?'<button data-act="route" title="Cambiar puente para la próxima orden (J)">'+icon(Focus)+'Ruta · '+routeName()+'</button>':''
   const naval=delta&&!war&&!aim&&e?.team===0&&(e.type==='boat'||e.type==='hq')?
    (e.type==='boat'&&e.cargo.length<defs.boat.capacity?'<button data-act="board" title="Subir infantería cercana">'+icon(ShieldUser)+'Embarcar</button>':'')+
@@ -371,7 +390,7 @@ function hud(){
   $('#commands').classList.toggle('tree',e?.type==='lab'&&opts.length>0)
   $('#commands').innerHTML='<div class="info"></div><div class="actions">'+(build?'<button data-act="cancel">'+icon(Square)+'Cancelar</button>':opts.map(k=>{
    const d=content(k),done=team.tech.includes(k),lock=d.requires&&!team.tech.includes(d.requires)
-   const name=techs[k]?d.name:names[k]||d.name
+   const name=k==='hq'?'Reconstruir':techs[k]?d.name:names[k]||d.name
    return (techs[k]&&d.requires?icon(ArrowRight):'')+'<button data-key="'+k+'" class="'+(done||lock?'locked':'')+'">'+icon(icons[k])+(done?'✓ ':q?.key===k?'… ':'')+name+(defs[k]?'<span class="need" data-for="'+k+'"></span>':'')+'</button>'
   }).join('')+(foes?foes.map(o=>'<button data-foe="'+o.key+'" style="border-color:'+colors[o.team]+'">'+icon(icons[o.type]||Building2)+(names[o.type]||defs[o.type].name)+(o.count>1?' ×'+o.count:'')+'<span class="foe" style="color:'+colors[o.team]+'">'+factions[o.team]+(o.source?' ⚡':'')+'</span></button>').join('')+'<button data-act="aim">'+icon(Square)+'Volver</button>':'')+(!build&&opts.some(k=>defs[k]?.unit)?'<button data-act="batch" title="Cantidad por clic">'+icon(Layers)+'Pedir de a '+batch+'</button>':'')+route+unload+naval+(!foes&&e?.team===0&&defs[e.type].unit?'<button data-act="stop">'+icon(Square)+'Detener</button>':''))+'</div>'
  }
@@ -665,14 +684,15 @@ window.onblur=()=>{keys.clear();cancelDrag()}
 document.onvisibilitychange=()=>{if(document.hidden&&active())popup('pause')}
 let shouted=-20,uiAt=0,lowPower=false,nextPower=0
 const defenseReports=new Map()
-let answered=false
+let answered=false,callout
 function reportDefense(e){
  if(elapsed-shouted>=3){
   defenseReports.clear()
   answered=false
   shouted=elapsed
   tone(170,.6)
-  mixer?.say('defiendan',5)
+  callout=callout==='defiendan'?'fuego':'defiendan'
+  mixer?.say(callout,5)
  }
  defenseReports.set(e.fromId,e)
  const counts=new Map()
@@ -681,7 +701,7 @@ function reportDefense(e){
   counts.set(name,(counts.get(name)||0)+1)
  }
  const places=Array.from(counts,([name,n])=>n>1?name+' ×'+n:name)
- notify('¡Defiendan, boludos! · '+places.join(' y ')+' bajo ataque')
+ notify((callout==='fuego'?'¡Fuego en el hoyo!':'¡Defiendan, boludos!')+' · '+places.join(' y ')+' bajo ataque')
 }
 function answerDefense(events){
  if(answered||elapsed-shouted>4)return
@@ -707,6 +727,7 @@ function tick(dt){
   f.x=clamp(f.x+(dx*c+dz*s)*dt*f.d*.68,5,size-5)
   f.z=clamp(f.z+(-dx*s+dz*c)*dt*f.d*.68,5,size-5)
   acc+=dt
+  const wasRecovering=team.recovering
   while(acc>=.05){g.step(.05);acc-=.05}
   mixer?.update(f,g.entities,river(f.z),g,mountain,v.fires,elapsed)
   if(team.demand>team.power&&!lowPower&&g.time>=nextPower){
@@ -742,6 +763,10 @@ function tick(dt){
   // Procesar al final para que otro aviso del mismo paso no tape la emergencia.
   for(const e of events)if(e.type==='alert'&&e.voice==='defiendan')reportDefense(e)
   answerDefense(events)
+  if(team.recovering!==wasRecovering&&g.winner===null){
+   notify(team.recovering?'¡Seguimos en pie! Protegé al ingeniero y una fuente de energía':'Centro cívico recuperado')
+   hud()
+  }
   if(g.winner!==null){hud();popup('end');tone(g.winner===0?740:145,1);mixer?.say(g.winner===0?'win':'loss',5)}
   if(elapsed>=uiAt){hud();uiAt=elapsed+.13}
  }
@@ -787,7 +812,7 @@ window.advanceTime=ms=>{
 window.render_game_to_text=()=>JSON.stringify({
  defenseRange:v.rangeRadius,
  wrecks:v.fires.map(({id,x,z,kind,start})=>({id,x,z,kind,age:elapsed-start})),
- mode:modal||mode,audio:mixer?.state(),profile:v.profile,seconds:g.time,hour:g.hour,weather:g.weather,winner:g.winner,selected,build,war,batch,aim,marked,touchMode:document.body.classList.contains('touch'),camera:f,teams:g.teams,
+ mode:modal||mode,audio:mixer?.state(),profile:v.profile,seconds:g.time,hour:g.hour,weather:g.weather,winner:g.winner,lossReason:g.lossReason,selected,build,war,batch,aim,marked,touchMode:document.body.classList.contains('touch'),camera:f,teams:g.teams,
  map:{id:mapId,size,crossings,viaZ:f.viaZ??null},
  coordinates:`x este, z sur, 0..${size}. Río por x≈${size/2}, puentes en z ${crossings.join()}. screen en píxeles.`,
  entities:g.entities.map(({id,type,team,x,z,hp,maxHp,task,target,via,queue,progress,amount,cargo})=>({id,type,team,x,z,hp,maxHp,task,target,via,queue,progress,amount,cargo:cargo?.map(s=>s.id),damage:defs[type].hit?attackPower(type,g.teams[team]):undefined,screen:v.project({id,x,z},.6)}))
