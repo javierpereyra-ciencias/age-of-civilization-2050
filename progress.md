@@ -5,7 +5,13 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 **Abrir [Jugar.html](Jugar.html) en Chrome o Edge de escritorio.** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
-### Versión jugable · Dicción de «¡Fuego en el hoyo!»
+### Versión jugable · Grito de la central
+
+«¡Fuego en el hoyo!» usa ahora la misma voz argentina de Sound que «¡Defiendan, boludos!». La pausa va después de «Fuego» y se mantiene la continuidad de «en el hoyo» para evitar que la entrada de la vocal suene como una p. Se ajustaron el ritmo y los niveles de la nueva toma de 2,006 s. Se verificó contra 275ef91 que el audio de todas las demás frases quedó idéntico.
+
+Se escuchó la mezcla de Chrome en el segundo ataque. Pasaron dialogo-check.mjs y radio-check.mjs sin conexión. SHA-256 de Jugar.html 7050C09DED723923F277122FF24118B44F8589E059E43ABBBADCD1118BB12451.
+
+### Etapa anterior · Dicción de «¡Fuego en el hoyo!» (275ef91)
 
 Se reemplazó exclusivamente la última línea del banco por una nueva toma de la voz argentina terrestre de Sound. Se recortó la entrada, se ajustaron el ritmo y el volumen de «en el» y se dejó una pausa breve antes de «hoyo». Duración de 1,608 s. Se compararon los 1.431.540 bytes de audio anteriores a la toma con el commit 180f94f. Se conserva intacto «¡Defiendan, boludos!», con la misma duración, posición y mezcla.
 
