@@ -88,13 +88,16 @@ export function district(scene,initial){
  }
  const road=new T.MeshStandardMaterial({map:make(false),emissiveMap:make(true),emissive:0xffdeb4,alphaTest:.48,roughness:.82})
  const ground=new T.PlaneGeometry(24,24).rotateX(-Math.PI/2)
- const pole=[],light=[]
+ const pole=[],cities=[]
  let seed=156
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const gardens=canopy(rand)
  const utilities=[],sources=[]
  for(const hq of initial.filter(e=>e.type==='hq')){
-  const base=new T.Mesh(ground,road)
+  // Cada ciudad tiene su propio alumbrado para poder apagarse por separado.
+  const street=road.clone(),bulbs=new T.MeshBasicMaterial(),light=[]
+  cities.push({team:hq.team,street,bulbs})
+  const base=new T.Mesh(ground,street)
   base.position.set(hq.x,.006,hq.z);base.receiveShadow=true;scene.add(base)
   for(const [dx,dz] of lamps){
    const x=hq.x+dx,z=hq.z+dz
@@ -124,6 +127,7 @@ export function district(scene,initial){
    for(let i=-2;i<=2;i++)pole.push(new T.BoxGeometry(.023,.48,.023).translate(x+i*.35,.24,z-.44))
    for(let i=0;i<3;i++)pole.push(new T.BoxGeometry(1.42,.014,.014).translate(x,.44-.15*i,z-.44))
   }
+  scene.add(new T.Mesh(mergeGeometries(light),bulbs))
  }
  const boxes=new T.Mesh(mergeGeometries(utilities),new T.MeshStandardMaterial({color:0xb3b7b3,roughness:.66}))
  const patches=gardens.mesh()
@@ -131,8 +135,6 @@ export function district(scene,initial){
  scene.add(boxes,patches)
  const steel=new T.Mesh(mergeGeometries(pole),new T.MeshStandardMaterial({color:0x344048,roughness:.58,metalness:.4}))
  steel.castShadow=true;scene.add(steel)
- const bulbs=new T.MeshBasicMaterial()
- scene.add(new T.Mesh(mergeGeometries(light),bulbs))
  // Un único lote de penumbras bajo las bases y los móviles.
  const shade=new T.ShaderMaterial({transparent:true,depthWrite:false,
  vertexShader:`varying vec2 p;
@@ -146,7 +148,7 @@ export function district(scene,initial){
  const shadows=new T.InstancedMesh(new T.PlaneGeometry(2,2).rotateX(-Math.PI/2),shade,512)
  shadows.frustumCulled=false;scene.add(shadows)
  const mat=new T.Matrix4()
- function update(entities,day,t){
+ function update(entities,day,t,teams){
   gardens.breeze.value=t
   let n=0
   for(const e of entities){
@@ -157,8 +159,12 @@ export function district(scene,initial){
   }
   shadows.count=n;shadows.instanceMatrix.needsUpdate=true
   const night=1-T.MathUtils.smoothstep(day,.05,.76)
-  road.emissiveIntensity=.46*night
-  bulbs.color.setRGB(.75+night*6,.69+night*3,.53+night)
+  for(const {team,street,bulbs} of cities){
+   const on=!teams?.[team].dark&&teams?.[team].alive!==false
+   street.emissiveIntensity=on?.46*night:0
+   if(on)bulbs.color.setRGB(.75+night*6,.69+night*3,.53+night)
+   else bulbs.color.setRGB(.06,.06,.07)
+  }
  }
  update.sources=sources
  return update

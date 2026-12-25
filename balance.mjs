@@ -1,6 +1,6 @@
-import {createGame,defs} from './sim.js'
+import {createGame,defs,isSource} from './sim.js'
 // Estrategias deterministas. Las órdenes se revisan cada segundo y la partida avanza a 20 Hz.
-for(const policy of ['pasivo','torre','ataque-inicial','asalto-temprano','asalto-preparado']){
+for(const policy of ['pasivo','torre','ataque-inicial','asalto-temprano','asalto-preparado','asalto-energia']){
  const g=createGame()
  const list=(type,team=0)=>g.entities.filter(e=>e.team===team&&e.type===type)
  const unit=(type,team=0)=>list(type,team)[0]
@@ -19,8 +19,10 @@ for(const policy of ['pasivo','torre','ataque-inicial','asalto-temprano','asalto
    const f=unit('factory')
    if(f&&!f.queue.length)g.train(f.id,'tank')
   }
-  if(i%4===0&&(policy==='ataque-inicial'||policy==='asalto-temprano'&&i>40||policy==='asalto-preparado'&&i>170)){
-   const h=unit('hq',1)??unit('hq',2)
+  if(i%4===0&&(policy==='ataque-inicial'||policy==='asalto-temprano'&&i>40||(policy==='asalto-preparado'||policy==='asalto-energia')&&i>170)){
+   const hq=unit('hq',1)??unit('hq',2)
+   // El corte de energía ataca primero las fuentes de la ciudad y después su capital.
+   const h=policy==='asalto-energia'&&hq&&g.entities.find(e=>e.team===hq.team&&isSource(e.type))||hq
    if(h)g.order(army().map(u=>u.id),h.x,h.z,h.id)
   }
   for(let s=0;s<20&&g.winner===null;s++){
@@ -30,6 +32,7 @@ for(const policy of ['pasivo','torre','ataque-inicial','asalto-temprano','asalto
    g.teams.forEach((team,n)=>{if(n>0&&team.wave!==prev[n])info.attacks.push([t,n,g.entities.filter(e=>e.team===n&&e.target===home.id).map(e=>e.type)])})
    if(!info.firstAlert&&g.events.some(e=>e.type==='alert'&&e.team===0))info.firstAlert=t
    if(!info.firstDamage&&home.hp<home.maxHp)info.firstDamage=t
+   g.teams.forEach((t,n)=>{if(n>0&&t.dark&&!info.dark?.[n])(info.dark??={})[n]=+g.time.toFixed(1)})
    const count=g.teams.filter(t=>t.alive).length
    if(count<teams){info.capitalLost.push(t);teams=count}
    g.events.length=0

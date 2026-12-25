@@ -18,7 +18,7 @@ try{
  const state=()=>page.evaluate(()=>JSON.parse(window.render_game_to_text()))
  const step=ms=>page.evaluate(ms=>window.advanceTime(ms),ms)
  const shot=name=>page.screenshot({path:'output/fuego/'+name+'.jpg',quality:94})
- for(const [kind,seconds,x,z] of [['heli',16.2,80,28],['tank',25.7,82,30],['truck',16.45,90,25]]){
+ for(const [kind,x,z] of [['heli',80,28],['tank',82,30],['truck',90,25]]){
   await page.click('#start');await step(0)
   if(kind==='truck'){
    const factory=(await state()).entities.find(e=>!e.team&&e.type==='factory')
@@ -38,9 +38,19 @@ try{
    // Ver la calle desde el lado opuesto para que la capital no tape el camión.
    await page.keyboard.down('q');await step(1963);await page.keyboard.up('q')
   }
-  await step(seconds*1000-400-(kind==='truck'?1963:0))
+  // El instante de la caída depende de dónde forma el rival. Se espera el estado, no una hora fija.
+  const until=limit=>page.evaluate(([id,limit])=>{
+   for(let i=0;i<600;i++){
+    const e=JSON.parse(window.render_game_to_text()).entities.find(e=>e.id===id)
+    if(!e||e.hp/e.maxHp<limit)return true
+    window.advanceTime(100)
+   }
+   return false
+  },[unit.id,limit])
+  assert.ok(await until(.4),'La unidad recibe daño')
   await shot(kind+'-antes')
-  await step(550)
+  assert.ok(await until(0),'La unidad cae')
+  await step(150)
   const destroyed=await state()
   assert.ok(!destroyed.entities.some(e=>e.id===unit.id))
   assert.ok(destroyed.wrecks.some(e=>e.id===unit.id&&e.kind===kind))

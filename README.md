@@ -17,7 +17,16 @@ Dirigís Austral, la ciudad turquesa. Carmín e Índigo se expanden al otro lado
 3. Expandí la población con residencias y protegé el acceso a la ciudad. Revisá el rayo de la barra superior. El primer número es el consumo y el segundo, la generación. Cada día dura cuatro minutos. Reservá energía para la noche.
 4. Construí un laboratorio para mejorar el suministro, automatizar la extracción o investigar armamento. Pasá el puntero por los botones para conocer costos, duración y requisitos.
 5. Hacé clic izquierdo sobre una unidad y otro en el suelo para moverla. Para formar un grupo, mantené apretado el izquierdo y arrastrá un marco sobre tus unidades. El número indica cuántas seleccionás. Soltá y hacé clic en el destino. El grupo sigue seleccionado para la próxima orden. Con Esc lo deseleccionás.
-6. Hacé clic derecho sobre una unidad o edificio rival para atacar. Las unidades terrestres buscan los puentes, las aéreas cruzan directamente. En reposo las unidades militares responden automáticamente a amenazas cercanas.
+6. Seleccioná tus tropas y hacé clic izquierdo o derecho sobre una unidad o edificio rival para atacar. Para consultar los datos de un rival, deseleccioná antes con Esc. Las unidades terrestres buscan los puentes, las aéreas cruzan directamente. En reposo las unidades militares responden automáticamente a amenazas cercanas.
+
+## Cortar la energía
+
+No hace falta superar en fuerza a un rival para anularlo. La barra superior muestra cuántas fuentes de energía le quedan a cada ciudad y el minimapa las marca con un centro amarillo.
+
+- Las fuentes son frágiles: reciben el triple de daño. Al perder una, el rival tarda al menos 90 segundos en empezar otra.
+- Si destruís todas, incluidas las que estén en obra, la ciudad queda en **apagón permanente**. Se detienen su fábrica, su laboratorio y sus torres, no construye más, no lanza oleadas nuevas y sus vehículos recargan a la mitad. Su capital recibe el triple de daño.
+- El centro cívico conserva un generador mínimo: todavía forma obreros y soldados, aunque muy despacio. Para ganar seguís teniendo que destruirlo.
+- Austral sigue las mismas reglas con una diferencia: vos sí podés salir del apagón construyendo una fuente.
 
 ## Infantería y transporte
 
@@ -25,7 +34,7 @@ Reclutá soldados en el centro cívico (45 de metal cada uno) y encargá un cami
 
 Con el camión seleccionado, hacé clic derecho en el destino y, al llegar, pulsá **U**. Los soldados bajan en terreno libre y quedan seleccionados. Si no hay espacio, mové el vehículo y volvé a intentar.
 
-En el laboratorio, **Armamento I** mejora el daño un 20 % y **Armamento II** eleva el beneficio total al 40 %. Se aplican a soldados, vehículos armados, aeronaves y torres, incluidos los existentes. Un soldado pasa de 8 a 9,6 y luego a 11,2 de daño por disparo.
+En el laboratorio, **Armamento I** mejora el daño un 20 % y **Armamento II** eleva el beneficio total al 40 %. Se aplican a soldados, vehículos armados, aeronaves y torres, incluidos los existentes. Un soldado pasa de 8 a 9,6 y luego a 11,2 de daño por ráfaga.
 
 Las barras sobre las unidades y edificios muestran vida en el color de cada equipo. El contorno blanco indica selección. El dorado advierte que queda un 25 % de vida o menos en un objetivo sin seleccionar. El panel inferior muestra los puntos de vida (PV) y, por separado, el progreso de la obra o la producción en azul.
 
@@ -33,7 +42,7 @@ Las barras sobre las unidades y edificios muestran vida en el color de cada equi
 
 | Entrada | Acción |
 |---|---|
-| Clic izquierdo / arrastre | Seleccionar una unidad o un grupo. Otro clic izquierdo en suelo libre ordena el traslado |
+| Clic izquierdo / arrastre | Seleccionar una unidad o un grupo. Otro clic izquierdo ordena el traslado en suelo libre o el ataque sobre un rival |
 | Mayús + selección | Sumar unidades propias |
 | Clic derecho corto | Mover, atacar, recolectar, construir o reparar según el destino |
 | Mantener el derecho y arrastrar | Desplazar la cámara sin cambiar la selección ni dar órdenes |

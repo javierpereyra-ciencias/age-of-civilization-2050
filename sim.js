@@ -28,25 +28,27 @@ function pop(heap) {
 }
 import {blocked, river, bridge} from './world.js'
 const buildings = ['house','solar','wind','hydro','factory','tower','lab','nuclear']
+// burst es la cantidad de disparos por ráfaga y gap su separación en segundos.
+// hit es el daño de la ráfaga completa: el daño sostenido no depende de burst.
 const design = (name, metal, crystal, time, radius, hp, power, desc, extra={}) =>
   ({name,metal,crystal,time,radius,hp,power,desc,...extra})
 
 export const defs = {
-  hq:design('Centro cívico',0,0,0,4,1500,20,'Forma obreros y soldados. Sostiene 8 plazas. Su caída elimina la ciudad.',{options:['worker','soldier'],cap:8,range:12.5,hit:15,delay:1.2}),
+  hq:design('Centro cívico',0,0,0,4,1500,20,'Forma obreros y soldados. Sostiene 8 plazas. Su caída elimina la ciudad.',{options:['worker','soldier'],cap:8,range:12.5,hit:15,delay:1.2,burst:3,gap:.15}),
   house:design('Residencia',85,0,8,2,340,-3,'Suma 8 plazas de población.',{cap:8}),
   factory:design('Fábrica',180,30,14,3,660,-18,'Produce vehículos terrestres y aéreos.',{options:['tank','truck','drone','heli']}),
   lab:design('Laboratorio',145,55,12,2.5,460,-16,'Investiga mejoras permanentes para toda tu ciudad.'),
-  tower:design('Torre de defensa',125,25,9,2,550,-9,'Protege un radio de 13. Su cadencia depende de la red.',{range:13,hit:27,delay:1.25}),
+  tower:design('Torre de defensa',125,25,9,2,550,-9,'Protege un radio de 13. Su cadencia depende de la red.',{range:13,hit:27,delay:1.25,burst:2,gap:.2}),
   solar:design('Parque solar',65,0,6,2,240,34,'Genera hasta 34 MW durante el día.'),
   wind:design('Parque eólico',90,10,8,2,285,24,'Entrega entre 14 y 24 MW según el viento.'),
   hydro:design('Hidroeléctrica',180,40,14,2,520,65,'Genera 65 MW constantes. Ubicala junto al río, a 6–10 del eje.'),
   nuclear:design('Central nuclear',290,125,21,2,700,155,'Aporta 155 MW en forma continua.',{requires:'grid'}),
   worker:design('Obrero',55,0,6,.8,75,0,'Extrae recursos, construye y repara edificios y camiones.',{unit:true,speed:4.2,options:buildings}),
-  soldier:design('Soldado',45,0,5,.55,90,0,'Infantería ligera. Clic derecho sobre un camión propio para subir.',{unit:true,speed:3,range:5.5,hit:8,delay:.9}),
+  soldier:design('Soldado',45,0,5,.55,90,0,'Infantería ligera. Clic derecho sobre un camión propio para subir.',{unit:true,speed:3,range:5.5,hit:8,delay:.9,burst:3,gap:.1}),
   truck:design('Camión blindado',90,5,8,.95,220,-2,'Transporta 4 soldados. Si lo destruyen, se pierde la tropa a bordo.',{unit:true,speed:5.6,capacity:4}),
   tank:design('Blindado',105,10,10,.8,260,-4,'Resistente. Bonificación contra edificios.',{unit:true,speed:3.45,range:8,hit:24,delay:1.6}),
-  heli:design('Helicóptero',145,55,13,.8,175,-7,'Unidad aérea rápida de largo alcance.',{unit:true,air:true,speed:6,range:10,hit:19,delay:1,requires:'flight'}),
-  drone:design('Dron',65,25,7,.8,92,-3,'Cruza obstáculos y responde con rapidez.',{unit:true,air:true,speed:7,range:6.5,hit:8,delay:.6,requires:'auto'}),
+  heli:design('Helicóptero',145,55,13,.8,175,-7,'Unidad aérea rápida de largo alcance.',{unit:true,air:true,speed:6,range:10,hit:19,delay:1,burst:4,gap:.1,requires:'flight'}),
+  drone:design('Dron',65,25,7,.8,92,-3,'Cruza obstáculos y responde con rapidez.',{unit:true,air:true,speed:7,range:6.5,hit:8,delay:.6,burst:2,gap:.1,requires:'auto'}),
   metal:design('Metal',0,0,0,1.6,1,0,'Asigná obreros para extraer metal.'),
   crystal:design('Cristal',0,0,0,1.6,1,0,'Asigná obreros para extraer cristal.')
 }
@@ -58,6 +60,9 @@ export const techs = {
   weapons:{name:'Armamento I',metal:125,crystal:55,time:18,desc:'Aumenta un 20 % el daño de los soldados, vehículos y torres.'},
   advanced:{name:'Armamento II',metal:220,crystal:125,time:28,requires:'weapons',desc:'Eleva al 40 % la bonificación total de daño de los soldados, vehículos y torres.'}
 }
+// Un rival tarda powerDelay segundos en poder reponer una fuente destruida.
+export const sourceDamage=3,darkDamage=3,powerDelay=90
+export const isSource=type=>type!=='hq'&&defs[type].power>0
 export function attackPower(type,team) {
   const hit=defs[type].hit||0
   if(type==='hq'||!team) return hit
@@ -67,7 +72,8 @@ const vehicle=type=>defs[type].unit&&type!=='worker'&&type!=='soldier'
 const dist = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const radius = e => defs[e.type].radius
 const within = (x,z,r=1) => x >= r && z >= r && x <= 120-r && z <= 120-r
-const bases = [{x:28,z:60},{x:94,z:28},{x:94,z:92}]
+// post es el campo abierto donde forma el ejército rival entre oleadas.
+const bases = [{x:28,z:60},{x:94,z:28,post:{x:94,z:46.5}},{x:94,z:92,post:{x:108,z:76}}]
 const N = 121, count = N*N
 const code = (x,z) => Math.round(z)*N + Math.round(x)
 const decode = k => ({x:k%N,z:Math.floor(k/N)})
@@ -160,8 +166,9 @@ export function createGame() {
   function updateTeams() {
     g.hour=(9+g.time/10)%24
     g.day=Math.min(1,Math.max(0,Math.sin((g.hour-6)*Math.PI/12)*2))
-    teams.forEach(t=>{t.power=t.demand=t.pop=t.cap=t.reserved=0})
+    teams.forEach(t=>{t.power=t.demand=t.pop=t.cap=t.reserved=t.sources=0})
     for(const e of entities) {
+      if(e.team>=0&&e.hp>0&&isSource(e.type)) teams[e.team].sources++
       if(e.team<0 || e.progress<1 || e.hp<=0) continue
       const d=defs[e.type], t=teams[e.team]
       if(d.unit) t.pop+=1+(e.cargo?.length||0)
@@ -174,12 +181,19 @@ export function createGame() {
         t.power+=e.mw
       }
     }
-    teams.forEach(t=>{
+    teams.forEach((t,i)=>{
+      // Sin ninguna fuente, ni siquiera en obra, la ciudad se apaga. Austral puede
+      // reconstruir. Los rivales pierden la red en forma definitiva.
+      const dark=t.alive&&(!t.sources||(i>0&&!!t.dark))
+      if(dark&&!t.dark) emit('blackout',{...bases[i],team:i,id:0})
+      t.dark=dark
       t.cap=Math.min(t.cap,64)
       t.power=Math.round(t.power)
-      t.rate=Math.max(.2,Math.min(1,t.power/Math.max(1,t.demand)))
+      t.rate=t.dark?0:Math.max(.2,Math.min(1,t.power/Math.max(1,t.demand)))
     })
   }
+  // El centro cívico tiene generador propio: en un apagón funciona al mínimo.
+  const rateOf=e=>e.type==='hq'?Math.max(.2,teams[e.team].rate):teams[e.team].rate
   const nearest=(a,filter)=>{
     let best=null,min=Infinity
     for(const b of entities) {
@@ -250,7 +264,7 @@ export function createGame() {
   function produce(e,dt) {
     const q=e.queue[0],t=teams[e.team]
     const d=q.tech?techs[q.key]:defs[q.key]
-    q.progress+=dt*t.rate/d.time
+    q.progress+=dt*rateOf(e)/d.time
     if(q.progress<1) return
     if(q.tech) {
       t.tech.push(q.key)
@@ -377,6 +391,25 @@ export function createGame() {
       stride-=d
     }
   }
+  // Las fuentes son frágiles y una capital a oscuras pierde sus defensas.
+  const exposed=v=>isSource(v.type)?sourceDamage:v.type==='hq'&&teams[v.team].dark?darkDamage:1
+  function round(e) {
+    const b=e.burst,d=defs[e.type],v=byId.get(b.target)
+    // La ráfaga se corta si el blanco cae o se aleja.
+    if(!v||v.hp<=0||dist(e,v)>d.range+radius(v)+1.5) {
+      e.burst=null
+      return
+    }
+    const n=d.burst||1
+    emit('shot',e,{weapon:e.type,toId:v.id,tx:v.x,tz:v.z,round:n-b.left,rounds:n})
+    v.hp-=attackPower(e.type,teams[e.team])/n*(e.type==='tank'&&!defs[v.type].unit?1.4:1)*exposed(v)
+    if(!v.team&&g.time-alertTime>14) {
+      alertTime=g.time
+      emit('alert',v,{text:defs[v.type].name+' bajo ataque',voice:defs[v.type].unit?'warning':'base'})
+    }
+    b.wait+=d.gap||0
+    if(!--b.left) e.burst=null
+  }
   function gatherAgain(e) {
     const node=nearest(e,v=>v.type===e.resource&&v.amount>0)
     if(node) assign(e,'gather',node)
@@ -386,6 +419,10 @@ export function createGame() {
     if(e.hp<=0||e.team<0||e.progress<1) return
     const t=teams[e.team],d=defs[e.type]
     if(e.queue.length) produce(e,dt)
+    if(e.burst) {
+      e.burst.wait-=dt
+      while(e.burst&&e.burst.wait<=1e-9) round(e)
+    }
     let v=byId.get(e.target)
     if(e.target&&(!v||v.hp<=0)) {
       if(e.task==='gather') gatherAgain(e)
@@ -425,8 +462,9 @@ export function createGame() {
       }
       return
     }
-    if(!d.hit) return
-    e.cool=Math.max(0,e.cool-dt*(d.unit?1:t.rate))
+    if(!d.hit||(!d.unit&&!rateOf(e))) return
+    // Los vehículos consumen de la red: sin ella recargan a la mitad. La infantería no depende de ella.
+    e.cool=Math.max(0,e.cool-dt*(!d.unit?rateOf(e):t.dark&&d.power<0?.5:1))
     if(e.team>0&&v?.type==='hq'&&dist(e,v)<18) {
       const guard=nearest(e,b=>b.team===0&&defs[b.type].hit&&b.type!=='hq'&&dist(e,b)<=d.range+radius(b))
       if(guard) v=guard
@@ -440,11 +478,22 @@ export function createGame() {
     if(d.unit) e.yaw=Math.atan2(v.x-e.x,v.z-e.z)
     if(e.cool>0) return
     e.cool=d.delay
-    emit('shot',e,{weapon:e.type,toId:v.id,tx:v.x,tz:v.z})
-    v.hp-=attackPower(e.type,t)*(e.type==='tank'&&!defs[v.type].unit?1.4:1)
-    if(!v.team&&g.time-alertTime>14) {
-      alertTime=g.time
-      emit('alert',v,{text:defs[v.type].name+' bajo ataque',voice:defs[v.type].unit?'warning':'base'})
+    e.burst={target:v.id,left:d.burst||1,wait:0}
+    round(e)
+  }
+  // Sin punto de reunión, las tropas quedaban en la salida de la fábrica y
+  // tapaban el paso de los obreros. Cada una conserva su puesto en la formación.
+  function muster(army,post) {
+    const taken=new Set(army.map(u=>u.post))
+    for(const u of army) {
+      if(u.task!=='idle') continue
+      for(let n=0;u.post==null&&n<16;n++) if(!taken.has(n)) {
+        u.post=n
+        taken.add(n)
+      }
+      if(u.post==null) continue
+      const p=nearestOpen(grid,{x:post.x+(u.post%4-1.5)*2.8,z:post.z+(Math.floor(u.post/4)-1)*2.8})
+      if(dist(u,p)>2) assign(u,'move',null,p)
     }
   }
   function manage(i) {
@@ -461,8 +510,9 @@ export function createGame() {
         gatherAgain(w)
       }
     }
-    const need=t.cap-t.pop-t.reserved<=2?'house':!of('factory').length?'factory':
-      t.demand+12>t.power?'wind':!lab?'lab':!of('tower').length?'tower':null
+    // Sin red no hay obras nuevas: el apagón rival no se revierte.
+    const need=t.dark?null:t.cap-t.pop-t.reserved<=2?'house':!of('factory').length?'factory':
+      t.demand+12>t.power&&g.time>=(t.noPower||0)?'wind':!lab?'lab':!of('tower').length?'tower':null
     if(need&&g.time>=t.nextBuild&&workers.length&&!all.some(b=>b.progress<1)) {
       const w=workers[0]
       for(let j=0;j<32;j++){
@@ -488,9 +538,11 @@ export function createGame() {
       train(factory.id,key)
     }
     const threat=nearest(base,b=>b.team>=0&&b.team!==i&&dist(b,base)<22)
-    const ready=army.filter(b=>b.task==='idle')
+    // Los rivales solo usan 'move' para ir a su puesto, así que siguen disponibles.
+    const ready=army.filter(b=>b.task==='idle'||b.task==='move')
     if(threat) ready.forEach(u=>assign(u,'attack',threat))
-    else if(g.time>=t.wave&&ready.length>=3) {
+    // Una ciudad a oscuras no puede reponer bajas: se repliega a defender.
+    else if(!t.dark&&g.time>=t.wave&&ready.length>=3) {
       const target=entities.find(b=>b.team===0&&b.type==='hq')
       // Conservá una escolta de infantería aun en las primeras oleadas pequeñas.
       const infantry=ready.findIndex(u=>u.type==='soldier')
@@ -498,6 +550,7 @@ export function createGame() {
       ready.slice(0,Math.min(8,2+Math.floor((g.time-100)/130))).forEach(u=>assign(u,'attack',target))
       t.wave=g.time+145
     }
+    muster(army,base.post)
   }
   // Separación suave en el mismo plano, sin empujar hacia celdas bloqueadas.
   function separate(dt) {
@@ -549,6 +602,11 @@ export function createGame() {
       casualties=true
       if(e.cargo)for(const u of e.cargo)u.hp=0
       if(!defs[e.type].unit) rebuild=true
+      if(e.team>0&&teams[e.team].alive&&isSource(e.type)) {
+        teams[e.team].noPower=g.time+powerDelay
+        const left=entities.filter(b=>b.team===e.team&&b.hp>0&&isSource(b.type)).length
+        if(left) emit('energy',e,{left})
+      }
       if(e.team>=0) emit('destroy',e,{kind:e.type,yaw:e.yaw,time:g.time})
       entities.splice(i,1)
       byId.delete(e.id)

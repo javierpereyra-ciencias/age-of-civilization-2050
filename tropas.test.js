@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createGame,defs,techs,attackPower} from './sim.js'
+import {createGame,defs,techs,attackPower,isSource,sourceDamage,powerDelay} from './sim.js'
 import {blocked} from './world.js'
 
 const units=(g,type,team=0)=>g.entities.filter(e=>e.team===team&&e.type===type)
@@ -97,7 +97,12 @@ test('Laboratorio exige las etapas en orden y la potencia mejora también en com
   const before=target.hp
   assert.equal(g.order([s.id],target.x,target.z,target.id),undefined)
   g.step(.05)
-  assert.ok(Math.abs(before-target.hp-attackPower('soldier',t))<1e-6)
+  assert.ok(Math.abs(before-target.hp-attackPower('soldier',t)/defs.soldier.burst)<1e-6,'Primera bala')
+  // La ráfaga completa suma el daño nominal y después hay una pausa sin disparos.
+  for(let i=0;i<5;i++)g.step(.05)
+  assert.ok(Math.abs(before-target.hp-attackPower('soldier',t))<1e-6,'Ráfaga completa')
+  for(let i=0;i<8;i++)g.step(.05)
+  assert.ok(Math.abs(before-target.hp-attackPower('soldier',t))<1e-6,'Pausa')
 })
 
 test('Ambas IA combinan infantería y blindados e investigan los dos niveles a paso del juego',()=>{
@@ -113,4 +118,81 @@ test('Ambas IA combinan infantería y blindados e investigan los dos niveles a p
     assert.ok(tech.includes('weapons'))
     assert.ok(tech.indexOf('weapons')<tech.indexOf('advanced'))
   }
+})
+test('Los rivales forman lejos de la fábrica entre oleadas',()=>{
+  const g=createGame()
+  while(g.time<240)g.step(.05)
+  for(const team of [1,2]){
+    const factory=g.entities.find(e=>e.team===team&&e.type==='factory')
+    const army=g.entities.filter(e=>e.team===team&&defs[e.type].unit&&defs[e.type].hit&&e.task==='idle')
+    assert.ok(army.length>=3)
+    for(const u of army)assert.ok(Math.hypot(u.x-factory.x,u.z-factory.z)>8,u.type+' '+u.x+','+u.z)
+    for(const a of army)for(const b of army)if(a!==b&&!defs[a.type].air&&!defs[b.type].air)
+      assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>1.5)
+  }
+})
+
+test('Sin fuentes el rival queda a oscuras y no se recupera; Austral puede reconstruir',()=>{
+  const g=createGame(),t=g.teams[1]
+  while(g.time<200)g.step(.05)
+  const sources=()=>g.entities.filter(e=>e.team===1&&isSource(e.type))
+  assert.equal(t.sources,sources().length)
+  // Una sola fuente en pie permite que el rival siga activo.
+  sources().slice(1).forEach(e=>{e.hp=0})
+  g.step(.05)
+  assert.equal(t.dark,false)
+  assert.ok(t.rate>0)
+  assert.ok(g.events.some(e=>e.type==='energy'&&e.team===1&&e.left===1))
+  sources().forEach(e=>{e.hp=0})
+  g.step(.05);g.step(.05)
+  assert.equal(t.dark,true)
+  assert.equal(t.rate,0)
+  assert.equal(g.events.filter(e=>e.type==='blackout'&&e.team===1).length,1)
+  const tech=t.tech.length,queue=first(g,'factory',1).queue[0]?.progress
+  const buildings=g.entities.filter(e=>e.team===1&&!defs[e.type].unit).length
+  Object.assign(t,{metal:5000,crystal:5000})
+  for(let i=0;i<1200&&g.winner===null;i++)g.step(.05)
+  assert.equal(t.dark,true)
+  assert.equal(sources().length,0)
+  assert.equal(t.tech.length,tech)
+  assert.equal(first(g,'factory',1).queue[0]?.progress??0,queue??0)
+  assert.ok(g.entities.filter(e=>e.team===1&&!defs[e.type].unit).length<=buildings)
+
+  const h=createGame(),own=h.teams[0]
+  h.entities.filter(e=>!e.team&&isSource(e.type)).forEach(e=>{e.hp=0})
+  h.step(.05);h.step(.05)
+  assert.equal(own.dark,true)
+  assert.equal(h.build(first(h,'worker').id,'solar',28,48),undefined)
+  h.step(20)
+  assert.equal(own.dark,false)
+  assert.ok(own.rate>0)
+})
+
+test('Una torre sin energía no dispara',()=>{
+  const g=createGame()
+  until(g,()=>first(g,'tower',1)?.progress===1,150)
+  const tower=first(g,'tower',1),u=first(g,'tank')
+  g.entities.filter(e=>e.team===1&&(isSource(e.type)||defs[e.type].unit)).forEach(e=>{e.hp=0})
+  g.step(.05);g.step(.05);g.events.length=0
+  Object.assign(u,{x:tower.x+6,z:tower.z+6})
+  tower.cool=0
+  g.step(1)
+  assert.ok(!g.events.some(e=>e.type==='shot'&&e.fromId===tower.id))
+})
+
+test('Las fuentes son frágiles y el rival tarda en reponerlas',()=>{
+  const g=createGame(),u=first(g,'tank'),v=first(g,'wind',1),t=g.teams[1]
+  g.entities.filter(e=>e.team===1&&defs[e.type].hit&&e.type!=='hq').forEach(e=>{e.hp=0})
+  Object.assign(u,{x:v.x-6,z:v.z,cool:0})
+  const before=v.hp
+  g.order([u.id],v.x,v.z,v.id)
+  g.step(.05)
+  assert.ok(Math.abs(before-v.hp-defs.tank.hit*1.4*sourceDamage)<1e-6)
+  v.hp=0;g.step(.05)
+  const lost=g.time
+  u.hp=0
+  // Con recursos y demanda de sobra, no levanta otra fuente hasta que vence el bloqueo.
+  Object.assign(t,{metal:5000,crystal:5000})
+  while(g.time<lost+powerDelay-.1){g.step(.05);assert.equal(t.sources,1)}
+  until(g,()=>t.sources>1,90)
 })

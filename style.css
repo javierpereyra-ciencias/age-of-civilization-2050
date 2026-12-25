@@ -73,3 +73,5 @@ article button{margin:4px}
  .tree .actions>svg{width:14px}
  .tree .actions button{width:100%;padding:4px;gap:3px}
 }
+#goal .grid{margin-left:12px;font-weight:700}
+#goal .grid svg{color:inherit;margin-right:4px;width:15px;vertical-align:-3px}

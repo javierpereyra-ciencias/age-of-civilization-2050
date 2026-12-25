@@ -38,7 +38,7 @@ Para repetir las pruebas de navegador con Chrome y Playwright, ejecutar con Node
 | Área | Archivos |
 |---|---|
 | Partida, reinicio y victoria | `check.mjs`, `victory.mjs` |
-| Selección, cámara, embarque y mejoras | `seleccion-check.mjs`, `camara-check.mjs`, `tropas-check.mjs` |
+| Selección, cámara, embarque y mejoras | `seleccion-check.mjs`, `ataque-check.mjs`, `energia-check.mjs`, `camara-check.mjs`, `tropas-check.mjs` |
 | Audio y radio | `audio-check.mjs`, `radio-check.mjs` |
 | Dificultad con cinco estrategias reproducibles | `balance.mjs` |
 
@@ -81,3 +81,7 @@ Infantería y balance en realistic-graphics. Se regeneró Jugar.html. Pasaron 11
 Controles de selección. El clic izquierdo en suelo libre mueve la selección y la mantiene. El marco ofrece recuento y anillos durante el arrastre. Esc cancela el gesto. Se mantienen órdenes contextuales con clic derecho. Jugar.html regenerado. Pasaron 11 pruebas, check.mjs, tropas-check.mjs y seleccion-check.mjs con traslado individual, marco inverso, llegada de dos blindados y segunda orden.
 
 Cámara con arrastre derecho. Umbral de 6 px para distinguirlo del clic de orden. Conserva rueda, giro central, selección y obra pendiente. HTML autónomo regenerado. Pasaron camara-check.mjs, seleccion-check.mjs, tropas-check.mjs, check.mjs y el cliente con captura en output/camara.
+
+Ataque con clic izquierdo y formación rival. Con tropas armadas seleccionadas, el clic izquierdo sobre un rival ordena atacarlo y conserva la selección. Las tropas rivales forman en campo abierto entre oleadas en lugar de acumularse en la salida de la fábrica. Índigo reúne en (108, 76) porque los puestos centrales volvían su capital casi inexpugnable en la prueba de victoria. fuego-check.mjs espera la caída real de cada unidad en lugar de un segundo fijo. Jugar.html regenerado. Pasaron 12 pruebas de simulación y los controles de navegador.
+
+Ráfagas y corte de energía. Cada arma dispara una ráfaga de balas separadas (burst y gap en sim.js) y descansa. hit es el daño de la ráfaga completa. Sin fuentes, una ciudad queda a oscuras; los rivales no se recuperan. Fuentes y capital a oscuras reciben el triple de daño y el rival espera 90 s para reponer una fuente. En simulación, apagar a Carmín pide de 6 a 8 blindados y tomar su capital de 8 a 9. La vía de la energía gana más lento (615 s contra 345 s con golpes de 10 blindados) y pierde con golpes de 7 a 9.

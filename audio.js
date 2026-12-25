@@ -256,8 +256,9 @@ export function createAudio(ctx,createRadio){
   if(e.type==='build')play('work',e,.16)
   if(e.type==='shot'){
    const heavy=e.weapon==='tank'||e.weapon==='tower'
-   play(heavy?'cannon':e.weapon==='soldier'?'rifle':'shot',e,heavy ? .31 : .21)
-   if(Number.isFinite(e.tx)&&Number.isFinite(e.tz)&&hits.size<18)
+   // La energía sonora de la ráfaga se reparte entre sus disparos, con un solo impacto.
+   play(heavy?'cannon':e.weapon==='soldier'?'rifle':'shot',e,(heavy ? .31 : .21)/Math.sqrt(e.rounds||1))
+   if(!e.round&&Number.isFinite(e.tx)&&Number.isFinite(e.tz)&&hits.size<18)
     play('impact',{x:e.tx,z:e.tz},.15,false,.08)
   }
  }

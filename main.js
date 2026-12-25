@@ -6,8 +6,8 @@ import './style.css'
 import {createAudio} from './audio.js'
 import {createRadio} from './radio.js'
 import {river,mountain} from './world.js'
-import {createGame,defs,techs,attackPower} from './sim.js'
-import {ShieldUser,Crosshair,ChevronsUp,LogOut} from 'lucide'
+import {createGame,defs,techs,attackPower,isSource} from './sim.js'
+import {ZapOff,ShieldUser,Crosshair,ChevronsUp,LogOut} from 'lucide'
 import {createView,colors,clamp} from './view.js'
 const g=createGame(),v=createView(g),f=v.focus
 
@@ -80,9 +80,10 @@ function popup(kind){
  const title=help?'Cómo jugar':pause?'Partida en pausa':g.winner===0?'Victoria de Austral':'Cayó tu capital'
  $('article').innerHTML='<small>Age of Civilization · 2050</small><h2>'+title+'</h2>'+
  (help?`<p><b>Protegé tu centro cívico y destruí los dos rivales.</b> Los tres puentes conectan el valle. Tu ciudad es la turquesa.</p>
- <p><b>Clic izquierdo</b> sobre una unidad y otro en el suelo para moverla. Para mover varias, mantené el izquierdo, rodealas con el marco, soltá y marcá el destino. Mayús suma unidades. <b>Clic derecho</b> para mover, atacar, extraer o reparar. Esc cancela.</p>
+ <p><b>Clic izquierdo</b> sobre una unidad y otro en el suelo para moverla. Para mover varias, mantené el izquierdo, rodealas con el marco, soltá y marcá el destino. Con tropas seleccionadas, hacé clic en un rival para atacarlo. Mayús suma unidades. <b>Clic derecho</b> para mover, atacar, extraer o reparar. Esc cancela.</p>
  <p><b>Obrero (B)</b> abre construcción. Elegí un edificio y hacé clic en suelo libre. Probá con un laboratorio. Mandá al obrero de vuelta al metal o al cristal cuando termine.</p>
  <p><b>Infantería.</b> Reclutá soldados en el centro cívico y fabricá un transporte. Seleccioná soldados (I para todos), hacé clic derecho en el camión y esperá que suban. Elegí el camión (T) y usá <b>Desembarcar (U)</b>. Con L alternás entre todas las barras de vida y solo selección o daños.</p>
+ <p><b>Cortar la energía.</b> Los puntos con centro amarillo del minimapa son fuentes rivales. Si destruís todas las de una ciudad, se apagan su fábrica, su laboratorio y sus torres, y no puede reconstruirlas. Si queda una en pie, vuelve a levantar otras.</p>
  <p><b>Laboratorio.</b> Investigá las dos mejoras de armas en orden. Si falta energía, la producción se demora. La noche apaga las centrales solares.</p>
  <p><b>Cámara.</b> Arrastrá con el botón derecho para recorrer el mapa o con la rueda presionada para girar. Girá la rueda para acercar o alejar.</p>
  <p><b>WASD</b> desplaza · <b>Q/E</b> gira · <b>Espacio</b> capital · <b>M</b> ejército · <b>Ctrl + 1–9</b> guarda grupos · <b>1–9</b> selecciona · <b>P</b> pausa · <b>F</b> pantalla completa · <b>V</b> ocultar mandos.</p>`:
@@ -202,7 +203,12 @@ function hud(){
    const d=defs[e.type]
    bar=health(e.hp,e.maxHp)
    sub=d.unit?tasks[e.task]:d.power?(e.mw>0?'+':'')+Math.round(e.mw??d.power)+' MW':''
-   if(d.hit)sub+=(sub?' · ':'')+'Daño '+attackPower(e.type,g.teams[e.team]).toLocaleString('es-AR',{maximumFractionDigits:1})
+   if(d.hit)sub+=(sub?' · ':'')+'Daño '+attackPower(e.type,g.teams[e.team]).toLocaleString('es-AR',{maximumFractionDigits:1})+(d.burst?' en ráfaga de '+d.burst:'')
+   if(e.team>0&&!d.unit){
+    const rival=g.teams[e.team]
+    if(rival.dark)sub='Sin energía'
+    else if(isSource(e.type))sub+=' · '+(rival.sources>1?'Quedan '+rival.sources+' fuentes':'Última fuente')
+   }
    if(e.type==='soldier'&&e.task==='idle'&&!e.team)sub+=' · Clic derecho en transporte para subir'
    if(e.type==='truck'){
     sub=e.cargo.length+' / '+d.capacity+' a bordo · '+tasks[e.task]
@@ -220,7 +226,7 @@ function hud(){
  $('#stats').innerHTML=[[Pickaxe,Math.floor(team.metal),'Metal','#ffbb78'],[Gem,Math.floor(team.crystal),'Cristal','#70dfff'],[Zap,team.demand+' / '+team.power,'Consumo / generación en MW · Producción al '+pct(team.rate),team.rate<1?'#ff6051':'#ffdc62'],[Users,team.pop+' / '+team.cap,'Población / plazas','#79fbd6']].map(([i,n,t,c])=>'<span title="'+t+'"><i style="color:'+c+'">'+icon(i)+'</i>'+n+'</span>').join('')
  const pad=n=>String(Math.floor(n)).padStart(2,'0')
  $('#time').innerHTML=icon(g.day>.1?Sun:Moon)+pad(g.hour)+':'+pad(g.hour%1*60)
- $('#goal').innerHTML=icon(Target)+' Destruí las capitales rivales &nbsp; '+g.teams.slice(1).filter(t=>!t.alive).length+' / 2'+(team.rate<1?' · Déficit eléctrico · Producción al '+pct(team.rate):'')
+ $('#goal').innerHTML=icon(Target)+' Destruí las capitales rivales &nbsp; '+g.teams.slice(1).filter(t=>!t.alive).length+' / 2'+g.teams.map((t,i)=>!i||!t.alive?'':'<span class="grid" data-dark="'+t.dark+'" style="color:'+colors[i]+'" title="'+factions[i]+(t.dark?' · Sin energía, no puede recuperarse':' · Fuentes de energía por destruir')+'">'+icon(t.dark?ZapOff:Zap)+(t.dark?'Apagón':t.sources)+'</span>').join('')+(team.dark?' · Sin energía · Construí una fuente':team.rate<1?' · Déficit eléctrico · Producción al '+pct(team.rate):'')
 }
 function command(p,target){
  const err=g.order(selected,p.x,p.z,target?.id)
@@ -300,6 +306,8 @@ canvas.onpointerup=e=>{
  if(start.preview||Math.hypot(start.x-X,start.y-Y)>=6)
   return select(framedUnits(start,X,Y,e.shiftKey))
  const hit=v.pick(X,Y)
+ // Con tropas armadas seleccionadas, el clic sobre un rival ordena atacarlo.
+ if(hit?.team>0&&!e.shiftKey&&selected.some(id=>{const u=byId(id);return u?.team===0&&defs[u.type].unit&&defs[u.type].hit}))return command(hit,hit)
  if(!hit&&!e.shiftKey&&speaker())return command(v.ground(X,Y))
  let ids=hit?[hit.id]:[]
  if(e.shiftKey)ids=[...new Set([...selected,...ids])].filter(id=>{const u=byId(id);return u?.team===0&&defs[u.type].unit})
@@ -357,6 +365,13 @@ function tick(dt){
   lowPower=team.demand>team.power
   for(const e of g.events.splice(0)){
    if(e.type==='shot'||e.type==='destroy')mixer?.effect(e)
+   if(e.type==='energy'||e.type==='blackout'){
+    const city=factions[e.team]
+    notify(e.type==='energy'?city+' perdió una fuente · '+(e.left>1?'Quedan '+e.left:'Queda 1'):
+     e.team?'Apagón en '+city+' · Ya no puede recuperarse':'Austral sin energía · Construí una fuente')
+    tone(e.type==='energy'?660:180,.5)
+    continue
+   }
    const near=Math.hypot(f.x-e.x,f.z-e.z)<f.d*.72
    if(e.type==='alert'||(e.type==='complete'&&!e.team)){
     notify(e.text);tone(e.type==='alert'?210:920,.4)

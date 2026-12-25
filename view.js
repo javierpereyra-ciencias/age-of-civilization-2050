@@ -7,7 +7,7 @@ import {district} from './district.js'
 import {terrain} from './terrain.js'
 import {model,modelLight} from './models.js'
 import {environment,optics,profiles} from './optics.js'
-import {defs} from './sim.js'
+import {defs,isSource} from './sim.js'
 import {river,mountain,bridge} from './world.js'
 
 export const colors=['#56ffd1','#ff554d','#cc83ff']
@@ -95,6 +95,7 @@ export function createView(g){
    if(bar.hidden)bar.hidden=false
   }
  }
+ const flight=new T.Vector3(),flashGeo=new T.IcosahedronGeometry(.13)
  const ringGeo=new T.RingGeometry(.986,1.014,80).rotateX(-Math.PI/2)
  const effects=[],holo=new T.MeshBasicMaterial({color:0x55ffbc,transparent:true,opacity:.55})
  let ghost,shadowTime=-1,clock=0
@@ -114,10 +115,19 @@ export function createView(g){
   const c=colors[e.team]||colors[0]
   if(e.type==='shot'){
    const pos=(id,x,z)=>new T.Vector3(x,(items.get(id)?.mesh.position.y||0)+.9,z)
-   const geo=new T.BufferGeometry().setFromPoints([pos(e.fromId,e.x,e.z),pos(e.toId,e.tx,e.tz)])
-   o=new T.Line(geo,new T.LineBasicMaterial({color:c,transparent:true}))
-   duration=.18
-   scene.add(o)
+   const from=pos(e.fromId,e.x,e.z),to=pos(e.toId,e.tx,e.tz),spread=e.rounds>1?.5:.15
+   for(const k of ['x','y','z'])to[k]+=(Math.random()-.5)*spread
+   // Cada bala es un trazo corto que viaja. Los cañones usan uno más largo y otro fogonazo.
+   const heavy=e.weapon==='tank'||e.weapon==='tower'
+   o=new T.Line(new T.BufferGeometry().setFromPoints([from,from]),new T.LineBasicMaterial({color:c,transparent:true}))
+   o.frustumCulled=false
+   o.userData.flight={from,to,tail:heavy?.5:.28}
+   duration=heavy?.18:.12
+   const flash=new T.Mesh(flashGeo,new T.MeshBasicMaterial({color:0xffe2a0,transparent:true}))
+   flash.position.copy(from).lerp(to,Math.min(.5,.7/Math.max(.01,from.distanceTo(to))))
+   flash.userData.size=heavy?1.5:.8
+   scene.add(o,flash)
+   effects.push({o:flash,duration:.08,start})
   }else if(e.type==='destroy'){
    if(debris.add(e,start))return
    o=new T.Mesh(new T.IcosahedronGeometry(1),new T.MeshBasicMaterial({color:0xff962d,transparent:true}))
@@ -173,6 +183,8 @@ export function createView(g){
    m.fillStyle=colors[e.team]||(e.type==='metal'?'#ffb87b':'#65dfff')
    m.beginPath();m.arc(2*e.x,2*e.z,r,0,7);m.fill()
    if(r===7){m.strokeStyle='white';m.stroke()}
+   // Las fuentes rivales llevan un núcleo amarillo para planear el corte de energía.
+   if(e.team>0&&isSource(e.type)){m.fillStyle='#ffe45c';m.beginPath();m.arc(2*e.x,2*e.z,2,0,7);m.fill()}
   }
   m.beginPath()
   for(const [x,y] of [[0,0],[innerWidth,0],[innerWidth,innerHeight],[0,innerHeight]]){
@@ -218,7 +230,7 @@ export function createView(g){
    sun.position.copy(sun.target.position).addScaledVector(dir,88)
    renderer.shadowMap.needsUpdate=true;shadowTime=t
   }
-  update(t,g.entities,l);urban(g.entities,l,t);steam(t,l,g.entities,canvas.height)
+  update(t,g.entities,l);urban(g.entities,l,t,g.teams);steam(t,l,g.entities,canvas.height)
   for(const [id,i] of items)if(!g.entities.includes(i.e)){
    i.bar?.remove()
    scene.remove(i.mesh,i.ring);i.ring.material.dispose();items.delete(id)
@@ -271,8 +283,14 @@ export function createView(g){
   }
   for(let j=effects.length-1;j>=0;j--){
    const {o,duration,start}=effects[j],v=(t-start)/duration
-   if(v>=1){scene.remove(o);o.material.dispose();if(o.geometry!==ringGeo)o.geometry.dispose();effects.splice(j,1)}
-   else{o.material.opacity=1-v;if(!o.isLine)o.scale.setScalar(.4+v*2.6)}
+   if(v>=1){scene.remove(o);o.material.dispose();if(o.geometry!==ringGeo&&o.geometry!==flashGeo)o.geometry.dispose();effects.splice(j,1)}
+   else if(o.userData.flight){
+    const {from,to,tail}=o.userData.flight,p=o.geometry.attributes.position,head=(1+tail)*Math.max(0,v)
+    flight.lerpVectors(from,to,Math.max(0,head-tail));p.setXYZ(0,flight.x,flight.y,flight.z)
+    flight.lerpVectors(from,to,Math.min(1,head));p.setXYZ(1,flight.x,flight.y,flight.z)
+    p.needsUpdate=true
+   }
+   else{o.material.opacity=1-v;o.scale.setScalar((o.userData.size||1)*(.4+v*2.6))}
   }
   field.refresh(t,g.entities,dir,sun,l,profile.id==='rendimiento')
   debris.update(t,canvas.height)
