@@ -5,7 +5,11 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 **Abrir [Jugar.html](Jugar.html) en Chrome o Edge de escritorio.** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
-### Último cambio · Música de presentación
+### Versión jugable de referencia · 5428d79
+
+El escenario disponible es Valle Patagónico. Jugar.html y music/intro_menu.mp3 coinciden con el commit de la música. Los resultados de etapas anteriores describen sus propias versiones.
+
+### Música de presentación
 
 Se integró music/intro_menu.mp3 sin modificar, de 30,77 s, en la portada de Jugar.html. Se repite al 32 % de volumen y se desvanece en 650 ms al iniciar la partida. Si se bloquea el inicio automático, usar el control de música superior derecho. Al ocultar la pestaña se pausa y al volver respeta la pausa manual.
 
@@ -32,9 +36,9 @@ Pasaron node fuego-check.mjs en Chrome offline (helicóptero, blindado y camión
 ### Qué está listo
 
 - El valle tiene tres facciones, economía, generación eléctrica, ciclo día y noche, investigación, combate y tres perfiles gráficos. La IA administra recursos, defiende su base, investiga armas y envía grupos mixtos. Los ataques siguen reglas y horarios previsibles.
-- El centro cívico recluta soldados. La fábrica produce camiones de cuatro plazas. Los pasajeros conservan su vida y ocupan población. Se pierden si cae el camión. Los obreros pueden repararlo. Solo el jugador usa transportes.
-- Armamento I y II dan un 20 % y un 40 % de daño adicional total respectivamente. Afectan a soldados, vehículos armados, aeronaves y torres. Son mejoras de daño. Las armas conservan el mismo modelo visual.
-- Barras de vida para ambos bandos, progreso separado de la salud y panel de pasajeros. Audio posicional, motores, viento, fauna, actividad industrial, reverberación y radio argentina con tres voces ficticias y 34 frases. Los soldados y camiones reutilizan respuestas terrestres.
+- El centro cívico forma mineros, arquitectos, ingenieros, soldados y artilleros. La fábrica necesita un ingeniero para producir vehículos, incluidos los camiones de cuatro plazas. Los pasajeros conservan su vida y ocupan población. Se pierden si cae el camión. Los ingenieros pueden repararlo. Solo el jugador usa transportes.
+- Armamento I y II dan un 20 % y un 40 % de daño adicional total respectivamente. Afectan a soldados, vehículos armados, aeronaves, torres y torretas. Son mejoras de daño. Las armas conservan el mismo modelo visual.
+- Barras de vida para ambos bandos, progreso separado de la salud y panel de pasajeros. Audio posicional, motores, viento, fauna, actividad industrial, reverberación y radio con 34 frases argentinas y una alerta provisoria con voz mexicana. Los soldados y camiones reutilizan respuestas terrestres.
 - Mantener el botón derecho y arrastrar desplaza la cámara sin ordenar movimientos ni cancelar una obra. El umbral es de 6 píxeles.
 
 | Control | Resultado |
@@ -43,13 +47,14 @@ Pasaron node fuego-check.mjs en Chrome offline (helicóptero, blindado y camión
 | Arrastre izquierdo / Mayús / Esc | Marco con recuento y resaltado / sumar / cancelar |
 | Derecho corto | Orden contextual o cancelar colocación |
 | Arrastre derecho / rueda presionada / girar rueda | Desplazar cámara / rotar / acercar o alejar |
+| N / B / G / R | Minero / arquitecto / ingeniero / reclutamiento |
 | I / T / U | Seleccionar infantería a pie / recorrer camiones / desembarcar |
 | Clic derecho en un camión propio con soldados seleccionados | Embarcar hasta completar las plazas |
 | L / V | Cambiar modo de barras / ocultar interfaz |
 
 ### Verificación y archivos
 
-En el cierre se repitieron `npm.cmd run build` y `npm.cmd test`. Pasaron 11 de 11 pruebas. El HTML con fuego tiene el SHA-256 `F28C5C68919D238B0B38260F30EE2D69CBF12EB73076F09A00C803E987352453`. Vite advierte sobre el tamaño del paquete por las voces incluidas.
+Al cerrar la versión 5428d79 se repitió `npm.cmd test`. Pasaron 31 de 31 pruebas de simulación. SHA-256 de Jugar.html con música: `96DE271D0F6021CCB7E680D0558EF89034527E31A33E430C28D6024960E0FBE9`. Las verificaciones de navegador se realizaron durante sus respectivas etapas.
 
 Para repetir las pruebas de navegador con Chrome y Playwright, ejecutar con Node los archivos de la segunda columna. Los resultados de cada etapa se detallan más abajo.
 
@@ -57,10 +62,19 @@ Para repetir las pruebas de navegador con Chrome y Playwright, ejecutar con Node
 |---|---|
 | Partida, reinicio y victoria | `check.mjs`, `victory.mjs` |
 | Selección, cámara, embarque y mejoras | `seleccion-check.mjs`, `ataque-check.mjs`, `energia-check.mjs`, `oficios-check.mjs`, `reclutar-check.mjs`, `movil-check.mjs`, `vista-check.mjs`, `camara-check.mjs`, `tropas-check.mjs` |
-| Audio y radio | `audio-check.mjs`, `radio-check.mjs` |
+| Audio y radio | `audio-check.mjs`, `radio-check.mjs`, `dialogo-check.mjs`, `musica-check.mjs` |
+| Defensas y destrucción | `defensa-check.mjs`, `fuego-check.mjs` |
 | Dificultad con cinco estrategias reproducibles | `balance.mjs` |
 
 La prueba de victoria con 15 blindados y refuerzos ganó. El plan anterior de 13 sin refuerzos no logró conquistar la segunda capital en el tiempo de prueba. El modo `node victory.mjs --historico` conserva ese caso con su aserción de victoria. Ver [pruebas y balance](PRUEBAS.md), [controles](README.md) y [arquitectura](TECNICA.md).
+
+### Próxima etapa propuesta · Paso Cordillerano
+
+Propuesta pendiente de aprobación. Conservar Valle Patagónico como mapa inicial y permitir elegir un segundo escenario en la portada.
+
+1. Separar los datos de cada escenario. Hoy world.js fija el río, los tres puentes y las montañas, y sim.js fija las bases. Hacer que terreno, minimapa, rutas e IA lean la misma configuración. Comprobar que el valle conserva sus recorridos.
+2. Probar un mapa de montaña de 120 × 120 con un paso central corto, un camino lateral más largo y cristal disputado en el centro. Mantener agua accesible para la hidroeléctrica y recursos iniciales suficientes en las tres bases.
+3. Comparar rutas, tiempos de ataque y resultados por mapa. Verificar que los vehículos alcancen ambas capitales, que el rival use los dos caminos y que los dos escenarios funcionen sin conexión. Medir el rendimiento antes de añadir detalle gráfico.
 
 ### Qué falta y por dónde seguir
 
