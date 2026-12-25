@@ -1,5 +1,53 @@
 Original prompt: Desarrollá un videojuego de estrategia en tiempo real (RTS) tridimensional llamado «Age of Civilization: 2050», inspirado en las mecánicas de Age of Empires, pero ambientado en una civilización moderna con evolución tecnológica hacia el futuro.
 Alcance solicitado: terreno, edificios y vehículos originales, economía y cuatro energías, investigación e IA, selección y navegación, combate, minimapa, cámara, día/noche, sonido, cinemática e interfaz en castellano. Probar e iterar, entregar código, instrucciones, documentación e informe para Ryzen 5 5600G.
+
+## Punto de continuidad · 25 de diciembre de 2026
+
+**Abrir [Jugar.html](Jugar.html) en Chrome o Edge de escritorio.** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
+
+### Qué está listo
+
+- El valle tiene tres facciones, economía, generación eléctrica, ciclo día y noche, investigación, combate y tres perfiles gráficos. La IA administra recursos, defiende su base, investiga armas y envía grupos mixtos. Los ataques siguen reglas y horarios previsibles.
+- El centro cívico recluta soldados. La fábrica produce camiones de cuatro plazas. Los pasajeros conservan su vida y ocupan población. Se pierden si cae el camión. Los obreros pueden repararlo. Solo el jugador usa transportes.
+- Armamento I y II dan un 20 % y un 40 % de daño adicional total respectivamente. Afectan a soldados, vehículos armados, aeronaves y torres. Son mejoras de daño. Las armas conservan el mismo modelo visual.
+- Barras de vida para ambos bandos, progreso separado de la salud y panel de pasajeros. Audio posicional, motores, viento, fauna, actividad industrial, reverberación y radio argentina con tres voces ficticias y 34 frases. Los soldados y camiones reutilizan respuestas terrestres.
+- Último cambio verificado en el navegador: mantener el botón derecho y arrastrar desplaza la cámara sin ordenar movimientos ni cancelar una obra. El umbral es de 6 píxeles.
+
+| Control | Resultado |
+|---|---|
+| Izquierdo sobre unidad y después en suelo libre | Mover y conservar la selección |
+| Arrastre izquierdo / Mayús / Esc | Marco con recuento y resaltado / sumar / cancelar |
+| Derecho corto | Orden contextual o cancelar colocación |
+| Arrastre derecho / rueda presionada / girar rueda | Desplazar cámara / rotar / acercar o alejar |
+| I / T / U | Seleccionar infantería a pie / recorrer camiones / desembarcar |
+| Clic derecho en un camión propio con soldados seleccionados | Embarcar hasta completar las plazas |
+| L / V | Cambiar modo de barras / ocultar interfaz |
+
+### Verificación y archivos
+
+En el cierre se repitieron `npm.cmd run build` y `npm.cmd test`. Pasaron 11 de 11 pruebas. El HTML recompilado conservó el SHA-256 `9E2A520DA5B7EECB459F78E6B9C7B5E19B849D83DE4D1F5D6A08BBC3342E6E4C`. Vite advierte sobre el tamaño del paquete por las voces incluidas.
+
+Para repetir las pruebas de navegador con Chrome y Playwright, ejecutar con Node los archivos de la segunda columna. Los resultados de cada etapa se detallan más abajo.
+
+| Área | Archivos |
+|---|---|
+| Partida, reinicio y victoria | `check.mjs`, `victory.mjs` |
+| Selección, cámara, embarque y mejoras | `seleccion-check.mjs`, `camara-check.mjs`, `tropas-check.mjs` |
+| Audio y radio | `audio-check.mjs`, `radio-check.mjs` |
+| Dificultad con cinco estrategias reproducibles | `balance.mjs` |
+
+La prueba de victoria con 15 blindados y refuerzos ganó. El plan anterior de 13 sin refuerzos no logró conquistar la segunda capital en el tiempo de prueba. El modo `node victory.mjs --historico` conserva ese caso con su aserción de victoria. Ver [pruebas y balance](PRUEBAS.md), [controles](README.md) y [arquitectura](TECNICA.md).
+
+### Qué falta y por dónde seguir
+
+1. **Medir rendimiento de esta edición** en Ryzen 5 5600G con grupos grandes, barras y audio activos. Comparar puente, río y segunda capital. La optimización experimental anterior tuvo regresiones y sigue separada del juego.
+2. **Probar dificultad con jugadores** y contrastarla con `balance.mjs`. Sin órdenes, la base resistió unos 5 minutos frente a los 4 min 12 s anteriores. Propuestas aún sin implementar: dificultades configurables, rutas alternativas, repliegue y transporte rival.
+3. **Escuchar la mezcla con auriculares y parlantes** durante batallas largas. Revisar claridad de avisos, repetición de respuestas y volumen de motores. Las mediciones digitales no cubren percepción en el equipo físico.
+4. **Posibles ampliaciones** pendientes de elegir: guardado de partidas, mapas adicionales y voces específicas de infantería y transporte.
+
+**Material local fuera de estos commits.** Las comparaciones en `comparativa/anterior/` y `comparativa/ensayo/`, los prototipos y mediciones de `laboratorio/` salvo `combate.mjs`, los ensayos de `rendimiento/` y las capturas en `output/` permanecen en el equipo. Si se quiere reproducir esa investigación en otra máquina, habrá que preservar esos archivos por separado.
+
+## Historial de etapas anteriores
  
 - Proyecto nuevo. Three.js y Vite, simulación separada, geometría procedural. Turing trabaja en reglas, Tesla en modelos y Humboldt en terreno.
 - Integración terminada. Jugar.html funciona offline. Se revisaron el acercamiento inicial, la maqueta, el laboratorio, el cruce de puentes, la noche y los dos finales.
@@ -10,3 +58,20 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 ## Rama realistic-graphics · 20 de diciembre de 2026
 
 Se preservó v0.1-low-poly en main. Primera pasada en la capital, comparación de luz neutra y solar, renovación de los quince prototipos, valle, cruces y perfiles. Segunda pasada guiada por los conceptos de capital y puente tras estudiar Afterlight. Se integraron sondas locales, materiales, reflejos, vegetación, desgaste y alumbrado. El visor permite aislar las sondas. El informe PRUEBAS.md y los registros de comparativa documentan el cierre. Quedan por evaluar batallas largas bajo carga y equipos sin render targets de punto flotante.
+
+## Optimización Realista
+Se preservaron las fuentes, el HTML previo y la referencia recompilada en output/perf. El HTML previo difiere de las fuentes en el reflejo del río. Se comparan las fuentes antes y después con el mismo build. Meta de 59 FPS o más, hasta 1 % de intervalos de 33 ms o más y ninguno de 100 ms.
+Se verificaron los siete tests de simulación, check.mjs y dos recorridos con el cliente de Playwright. La GPU predominó en el diagnóstico. Se dividieron rocas y vegetación en sectores conservando los atributos compartidos y se reutilizaron trazadores con un máximo de 32 libres. Los 22 estados exportados coincidieron. La comparación exacta de imágenes detecta diferencias de 1 a 24 píxeles por par. El control de referencia contra sí misma dio 16 en puente. La primera medición de mapa con solapamiento se descartó y se repitió en aislamiento.
+Cierre. 18 corridas válidas en rendimiento/datos, seis defensas de 900 s y tres ciclos de memoria. Referencia y candidata aprobaron 4/9 cada una. No se integró la candidata por regresiones en combate y diferencias de píxeles. Jugar.html, terrain.js y view.js restaurados a su estado previo. Experimental.html y módulos aislados en rendimiento. Ver rendimiento/INFORME.md. Pendiente aislar las caídas en la segunda base y el costo del río.
+
+Sonido 3D en realistic-graphics. Se integró audio.js con la cámara y los eventos, incluido el tipo de arma en shot. Se regeneró Jugar.html. Pasaron npm test (7), node audio-check.mjs, node check.mjs y el recorrido de client.js en output/audio. La medición se hizo sobre señal digital. Queda la evaluación perceptiva en auriculares.
+
+Ambiente dinámico. Viento, aves, grillos, fábricas, centrales y reverberación compartida por entorno. HTML autónomo regenerado. Pasaron las siete pruebas de simulación, audio-check.mjs y check.mjs con transiciones de fábrica, montaña y río. Captura y estado en output/ambiente. Señal digital verificada en Chrome, sin evaluación auditiva física ni medición de FPS de esta etapa.
+
+Radio argentina. Tres voces ficticias autorizadas en Sound, 34 frases editadas offline en voces.wav y voces.json, mezcla y prioridades en radio.js. Se reemplazó la toma inicial de central por su acento. Pasaron 7 pruebas de simulación, radio-check.mjs (incluye alternancia terrestre/aérea y derrota), audio-check.mjs, check.mjs y client.js con captura en output/radio/prueba. Banco integrado en Jugar.html, advertencia de tamaño esperada. Sin benchmark de FPS en esta etapa.
+
+Infantería y balance en realistic-graphics. Se regeneró Jugar.html. Pasaron 11 pruebas de simulación, tropas-check.mjs, check.mjs, radio-check.mjs, audio-check.mjs, client.js y victoria con 15 blindados y refuerzos. El recorrido histórico de 13 no logra la segunda capital. Resultados y límites en PRUEBAS.md, arnés reproducible en balance.mjs. Pendiente medir FPS con grandes grupos y evaluar dificultad con jugadores.
+
+Controles de selección. El clic izquierdo en suelo libre mueve la selección y la mantiene. El marco ofrece recuento y anillos durante el arrastre. Esc cancela el gesto. Se mantienen órdenes contextuales con clic derecho. Jugar.html regenerado. Pasaron 11 pruebas, check.mjs, tropas-check.mjs y seleccion-check.mjs con traslado individual, marco inverso, llegada de dos blindados y segunda orden.
+
+Cámara con arrastre derecho. Umbral de 6 px para distinguirlo del clic de orden. Conserva rueda, giro central, selección y obra pendiente. HTML autónomo regenerado. Pasaron camara-check.mjs, seleccion-check.mjs, tropas-check.mjs, check.mjs y el cliente con captura en output/camara.

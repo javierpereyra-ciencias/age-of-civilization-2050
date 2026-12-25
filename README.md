@@ -15,21 +15,35 @@ Dirigís Austral, la ciudad turquesa. Carmín e Índigo se expanden al otro lado
 1. Tus tres obreros ya extraen metal y cristal. Encargá dos más en el centro cívico. Seleccionalos al salir y hacé clic derecho en un yacimiento.
 2. Con **B**, elegí un obrero. Seleccioná un edificio y buscá un terreno donde su silueta se vea verde. Hacé clic para iniciar la obra. Si el obrero recibe otra orden, la construcción se interrumpe. Podés reanudarla con cualquier obrero mediante clic derecho, o sumar varios a la misma obra.
 3. Expandí la población con residencias y protegé el acceso a la ciudad. Revisá el rayo de la barra superior. El primer número es el consumo y el segundo, la generación. Cada día dura cuatro minutos. Reservá energía para la noche.
-4. Construí un laboratorio y elegí entre mejorar el suministro o automatizar la extracción. Pasá el puntero por los botones para conocer costos, duración y requisitos.
-5. Producí vehículos en la fábrica. Formá grupos y hacé clic derecho sobre una unidad o edificio rival para atacarlo. Las unidades terrestres buscan los puentes, las aéreas cruzan directamente. Un clic derecho sobre el suelo ordena traslado. En reposo las unidades militares responden automáticamente a amenazas cercanas.
+4. Construí un laboratorio para mejorar el suministro, automatizar la extracción o investigar armamento. Pasá el puntero por los botones para conocer costos, duración y requisitos.
+5. Hacé clic izquierdo sobre una unidad y otro en el suelo para moverla. Para formar un grupo, mantené apretado el izquierdo y arrastrá un marco sobre tus unidades. El número indica cuántas seleccionás. Soltá y hacé clic en el destino. El grupo sigue seleccionado para la próxima orden. Con Esc lo deseleccionás.
+6. Hacé clic derecho sobre una unidad o edificio rival para atacar. Las unidades terrestres buscan los puentes, las aéreas cruzan directamente. En reposo las unidades militares responden automáticamente a amenazas cercanas.
+
+## Infantería y transporte
+
+Reclutá soldados en el centro cívico (45 de metal cada uno) y encargá un camión en la fábrica (90 de metal y 5 de cristal). Seleccioná hasta cuatro soldados y hacé clic derecho sobre el camión propio. Esperá a que aparezcan sus cuatro plazas ocupadas antes de moverlo si querés llevar el grupo completo. Los pasajeros conservan sus puntos de vida y ocupan población. No disparan desde el camión y se pierden si lo destruyen. Un obrero puede reparar el vehículo.
+
+Con el camión seleccionado, hacé clic derecho en el destino y, al llegar, pulsá **U**. Los soldados bajan en terreno libre y quedan seleccionados. Si no hay espacio, mové el vehículo y volvé a intentar.
+
+En el laboratorio, **Armamento I** mejora el daño un 20 % y **Armamento II** eleva el beneficio total al 40 %. Se aplican a soldados, vehículos armados, aeronaves y torres, incluidos los existentes. Un soldado pasa de 8 a 9,6 y luego a 11,2 de daño por disparo.
+
+Las barras sobre las unidades y edificios muestran vida en el color de cada equipo. El contorno blanco indica selección. El dorado advierte que queda un 25 % de vida o menos en un objetivo sin seleccionar. El panel inferior muestra los puntos de vida (PV) y, por separado, el progreso de la obra o la producción en azul.
 
 ## Controles
 
 | Entrada | Acción |
 |---|---|
-| Clic izquierdo / arrastre | Selección individual / marco de selección |
+| Clic izquierdo / arrastre | Seleccionar una unidad o un grupo. Otro clic izquierdo en suelo libre ordena el traslado |
 | Mayús + selección | Sumar unidades propias |
-| Clic derecho | Mover, atacar, recolectar, construir o reparar según el destino |
+| Clic derecho corto | Mover, atacar, recolectar, construir o reparar según el destino |
+| Mantener el derecho y arrastrar | Desplazar la cámara sin cambiar la selección ni dar órdenes |
 | Clic izquierdo o derecho en el minimapa | Centrar la vista o dar una orden |
 | WASD o flechas | Desplazar la cámara |
 | Q y E o arrastre con el botón central | Girar |
 | Rueda sobre el terreno | Acercar o alejar |
 | Espacio / B / M | Centro cívico / alternar obreros / ejército |
+| I / T / U | Seleccionar soldados a pie / recorrer camiones / desembarcar |
+| L | Alternar todas las barras de vida o solo selección y daños |
 | Ctrl + 1 a 9 / 1 a 9 | Guardar o recuperar un grupo |
 | Esc | Cancelar colocación, deseleccionar o cerrar panel |
 | H / P / F | Ayuda / pausa / pantalla completa |
@@ -51,3 +65,13 @@ npm.cmd run victory
 El servidor de desarrollo muestra la dirección en la terminal. Usá otra terminal para las pruebas o detenelo con Ctrl+C. La compilación genera Jugar.html y una versión web en dist. Las dos pruebas de navegador requieren Chrome instalado y usan la última compilación. Los archivos de salida de esas pruebas quedan en output.
 
 Consultá [la documentación técnica](TECNICA.md) y [el informe de pruebas](PRUEBAS.md).
+
+### Sonido 3D
+Con auriculares estéreo, iniciá la partida y dejá el helicóptero a un costado de la pantalla. Girá con Q o E hasta que pase al otro lado y escuchá cómo se desplaza el rotor. Acercá y alejá con la rueda para comparar volumen y claridad. Hacé clic en el río en el minimapa para escuchar la corriente. El parlante silencia toda la mezcla. La pausa detiene los sonidos del mapa.
+
+Para escuchar la actividad industrial, acercate a la fábrica y encargá un blindado. La prensa se oye mientras haya unidades en producción. En campo abierto se distinguen las ráfagas, las aves de día y los grillos de noche. Las fachadas producen reflejos breves y en la montaña los sonidos tardan más en apagarse.
+
+### Radio de Austral
+Las voces en castellano rioplatense vienen incluidas en Jugar.html. Elegí un obrero con B o un blindado con el mouse. Probá tres selecciones rápidas del mismo tipo para escuchar una respuesta informal. Incluye «Che, boludo, ¿qué pasa?». Hay una espera de 20 segundos entre bromas.
+
+Con M seleccionás el ejército. Si hay unidades terrestres y aéreas en el grupo, ambas tripulaciones se turnan al responder a tus órdenes. Dejá terminar cada respuesta para escuchar la siguiente. La central anuncia ataques, obras, unidades, investigaciones, problemas de energía y el resultado de la partida. El parlante controla también las voces.

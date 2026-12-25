@@ -43,3 +43,24 @@ El terreno, los modelos, los materiales procedurales y el sonido se generan en c
 ## Diagnóstico
 
 La consola del navegador expone window.render_game_to_text() para obtener estado JSON y window.advanceTime(ms) para avanzar la simulación en pruebas. La segunda función no detiene el reloj normal. Las pruebas de navegador aceleran esperas y utilizan acciones de usuario para construir, producir y seleccionar.
+
+### Audio espacial
+En audio.js se sintetizan muestras mono reutilizables. Cada fuente pasa por un filtro pasabajos, un PannerNode HRTF y una ganancia dependiente de la distancia. El oído virtual gira con la cámara y se acerca al punto de mira para mejorar la separación estéreo. Las alertas de interfaz se mantienen centradas. La mezcla final usa compresión dinámica.
+
+Se actualizan posiciones a un máximo de 20 Hz. Se eligen los ocho ambientes o motores más cercanos y se admiten hasta 18 efectos breves simultáneos. El río se aproxima por un punto sobre su eje a la altura del foco. El motor del blindado responde a la orden de marcha o ataque. La síntesis es ilustrativa.
+
+Ejecutá node audio-check.mjs para medir en Chrome los dos canales, el giro, el zoom, el silencio, la pausa, el viento, la producción y la reverberación. npm run check comprueba además los controles en Jugar.html después de npm run build.
+
+El viento estéreo se filtra según la oscilación de la generación eólica y ráfagas adicionales. Se atenúa entre edificios y aumenta en altura. El valor de luz diurna selecciona aves o grillos en posiciones aleatorias. La fábrica alterna entre reposo y prensa según su cola de producción. Los edificios en obra quedan fuera de la mezcla industrial.
+
+Las fuentes posicionales comparten dos convoluciones con impulsos sintéticos de 0,34 y 1,25 s. La cantidad de edificios próximos refuerza la respuesta corta. La altura en cinco puntos alrededor del foco refuerza la larga. El río agrega una fracción de ambas. Es una aproximación artística sin trazado de rayos acústicos. El viento difuso y la interfaz quedan fuera de la reverberación.
+
+### Locuciones
+Las 34 frases originales se generaron con tres voces ficticias de Sound. voces.wav contiene las tomas recortadas en PCM mono de 16 kHz y voces.json sus posiciones y duraciones en segundos. Vite integra el banco en el HTML mediante ?inline. Esto agrega unos 1,81 MB al script y supera el umbral de advertencia de tamaño del empaquetador. El juego no necesita un servicio de síntesis ni voces instaladas en Windows.
+
+radio.js usa un canal con filtros de 290 a 3650 Hz, compresión y ráfagas breves de estática. audio.js atenúa el mapa durante cada intervención. La radio prioriza el resultado de partida y las alertas de ataque sobre las órdenes y confirmaciones. Descarta mensajes de menor prioridad mientras el canal está ocupado. Las notificaciones escritas se mantienen. Ejecutar node radio-check.mjs tras npm run build.
+
+## Transporte y combate
+La IA recluta infantería, investiga armamento y reserva soldados para las oleadas. Solo el jugador utiliza transportes. El camión reserva plazas con la orden de embarque. Los pasajeros pasan a cargo y salen del mapa hasta que una búsqueda de casillas adyacentes transitables encuentra lugar para todo el grupo. Los obreros pueden reparar camiones. Materiales avanzados mejora vehículos, incluido el transporte, y excluye infantería. attackPower calcula el daño base con el nivel de armas de la facción. La bonificación de los blindados contra edificios se aplica después.
+
+El panel distingue salud y progreso. Las barras en pantalla reutilizan elementos por entidad y se apilan cuando coinciden. Las voces de soldados y transporte reutilizan respuestas argentinas de tierra. El motor del camión y los disparos de infantería usan muestras procedurales propias.

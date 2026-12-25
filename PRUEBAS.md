@@ -54,3 +54,22 @@ git diff --exit-code v0.1-low-poly -- sim.js world.js sim.test.js
 ## Recursos y licencias
 
 Se cotejaron los textos LICENSE instalados con [LICENCIAS.txt](LICENCIAS.txt). Three.js usa MIT, Lucide ISC con avisos MIT de Feather y Barlow y Barlow Condensed SIL OFL 1.1. Los avisos se distribuyen también dentro de Jugar.html. Las mallas, panorámicas, texturas y efectos nuevos se construyen por código. Los dos conceptos generados para este proyecto sólo se distribuyen como referencias en el visor. No se incorporaron recursos de Afterlight ni de otros videojuegos. No se instalaron herramientas adicionales en esta etapa.
+
+## Actualización de combate e infantería
+
+Los resultados anteriores corresponden a la etapa gráfica. En esta versión cambió sim.js. Para reproducir los cinco escenarios actuales ejecutá node balance.mjs. El reloj avanza a 20 pasos por segundo y el programa da órdenes mediante la API del juego. Se usan los mismos planes antes y después. La duración se expresa en segundos simulados, redondeados a una décima.
+
+| Plan de Austral | Antes | Con infantería | Resultado en ambas |
+|---|---:|---:|---|
+| Sin órdenes | 252,3 | 300,2 | Derrota |
+| Solo una torre | 290,7 | 316,1 | Derrota |
+| Ataque inicial sin producir | 211,8 | 229,6 | Derrota |
+| Expansión y ataque desde 44 s | 288,5 | 371,6 | Derrota |
+| Expansión y ataque desde 172 s | 236,6 | 232,3 | Victoria |
+
+Sin intervención, las dos primeras salidas rivales ocurren a los 115,2 y 185,5 s. Cada grupo lleva un blindado y un soldado. La primera alerta llega a los 131 s. Con el nuevo reparto hay más margen inicial. La IA sigue reglas y los tiempos de salida son previsibles. Estas pruebas deterministas no estiman una tasa de victoria humana.
+
+- npm test pasó 11 pruebas. Incluye capacidad, salud, población, pérdida de pasajeros, daño efectivo e investigación rival.
+- node tropas-check.mjs pasó en Chrome offline. Verifica barras, selección, embarque, viaje, desembarque y dos etapas de armamento. Capturas en output/tropas.
+- node check.mjs, node radio-check.mjs y node audio-check.mjs pasaron. No se midió el rendimiento gráfico de esta etapa.
+- node victory.mjs usa ahora 15 blindados y refuerzos, con victoria comprobada. El plan histórico de 13 blindados sin refuerzos destruyó la primera capital pero no la segunda en el plazo de la prueba. Se conserva con --historico y la aserción de victoria falla para ese plan. Con 13 tampoco alcanzó reponer bajas solo después de tomar la primera capital. Las pruebas de comparación --base, --anterior y --combate conservan el plan histórico salvo que se indique --refuerzos.
