@@ -84,7 +84,7 @@ test('Laboratorio exige las etapas en orden y la potencia mejora también en com
     assert.equal(g.research(lab.id,key),undefined)
     assert.ok(g.research(lab.id,key))
     until(g,()=>t.tech.includes(key),90)
-    for(const type of ['soldier','tank','heli','drone','tower']){
+    for(const type of ['soldier','tank','heli','drone','tower','turret']){
       assert.ok(Math.abs(attackPower(type,t)-defs[type].hit*factor)<1e-6,type)
       assert.equal(attackPower(type,{tech:[]}),defs[type].hit)
     }
@@ -382,4 +382,41 @@ test('Los rivales empiezan y construyen con las mismas reglas',()=>{
       assert.ok(g.entities.some(u=>u.team===b.team&&['architect','engineer'].includes(u.type)&&Math.hypot(u.x-b.x,u.z-b.z)<defs[b.type].radius+2.3),'Sin especialista no avanza')
   }
   assert.ok(works.length>=6)
+})
+
+test('Torreta del ingeniero dispara tres veces, apunta y se apaga sin energía',()=>{
+ const g=createGame(),eng=first(g,'engineer'),enemy=first(g,'tank',1)
+ assert.ok(g.build(first(g,'architect').id,'turret',35,62))
+ assert.equal(g.build(eng.id,'turret',35,62),undefined)
+ until(g,()=>first(g,'turret')?.progress===1)
+ const t=first(g,'turret')
+ Object.assign(enemy,{x:t.x+7,z:t.z,task:'idle',cool:3})
+ g.events.length=0
+ g.step(.35)
+ const rounds=g.events.filter(e=>e.type==='shot'&&e.fromId===t.id)
+ assert.equal(rounds.length,3)
+ assert.ok(rounds.every(e=>e.toId===enemy.id))
+ assert.ok(Math.abs(t.yaw-Math.PI/2)<.1)
+ for(const e of g.entities)if(e.team===0&&isSource(e.type))e.hp=0
+ g.step(.15)
+ g.events.length=0
+ t.cool=0
+ g.step(.5)
+ assert.ok(g.teams[0].dark)
+ assert.ok(!g.events.some(e=>e.type==='shot'&&e.fromId===t.id))
+})
+
+test('Un impacto sobre una estructura dispara la alerta aunque haya avisado de una unidad',()=>{
+ const g=createGame(),enemy=first(g,'tank',1),building=first(g,'house'),unit=first(g,'tank')
+ function hit(v){
+  Object.assign(enemy,{x:v.x+4,z:v.z,cool:3,burst:{target:v.id,left:1,wait:0}})
+  g.step(.05)
+ }
+ hit(unit)
+ hit(building)
+ hit(building)
+ const alerts=g.events.filter(e=>e.type==='alert')
+ assert.deepEqual(alerts.map(e=>e.voice),['warning','defiendan'])
+ assert.equal(alerts[1].fromId,building.id)
+ assert.ok(building.hp>0&&building.hp<building.maxHp)
 })

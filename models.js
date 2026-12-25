@@ -118,7 +118,7 @@ function batch(parent){
   return {b,cyl,lamp,beam,ring,dome,finish,put,loft}
 }
 
-const radii = {hq:4, factory:3, lab:2.5, house:2, solar:2, wind:2, hydro:2, nuclear:2, tower:2,
+const radii = {hq:4, factory:3, lab:2.5, house:2, solar:2, wind:2, hydro:2, nuclear:2, tower:2, turret:1.45,
   worker:.8,tank:.85,drone:.8,heli:1.6,metal:1.6,crystal:1.6,soldier:.85,gunner:.85,truck:.95,architect:.85,engineer:.85}
 function build(type,team){
   const root = new T.Group()
@@ -581,6 +581,41 @@ function build(type,team){
       for(let i=0;i<3;i++)beam(steel,[-.31,.273+i*.074,.697],[.313,.273+i*.074,.697],.023)
       break
     }
+    case 'turret': {
+      // Plataforma fija, cuatro estabilizadores y corona giratoria independiente.
+      cyl(concrete,0,.064,0,.966,.148,12,.914)
+      cyl(dark,0,.164,0,.78,.089,12,.73)
+      cyl(teamColor,0,.236,0,.703,.058,16,.687)
+      cyl(steel,0,.305,0,.607,.095,20,.57)
+      cyl(ink,0,.374,0,.545,.086,20)
+      for(const s of [-1,1])for(const k of [-1,1]){
+        const x=.528*s,z=.528*k
+        b(dark,x,.205,z,.294,.134,.342,[0,k*s*P/4,0])
+        beam(steel,[x,.239,z],[x*.56,.355,z*.56],.063)
+        lamp(light,x,.282,z,.116,.026,.054,[0,k*s*P/4,0])
+      }
+      const head=new T.Group(),part=batch(head)
+      head.name='turretHead'
+      part.loft(0x425451,[[.396,1.062,.795,.135,0,-.058],[.603,1.149,.91,.148,0,-.085],[.811,.839,.755,.151,0,-.121]])
+      part.loft(teamColor,[[.81,.824,.737,.148,0,-.12],[.862,.775,.661,.131,0,-.127]])
+      part.b(ink,0,.92,-.037,.314,.146,.336)
+      part.b(glass,0,.925,.143,.286,.118,.047)
+      part.lamp(light,0,.929,.171,.202,.042,.014)
+      for(let j=-2;j<=2;j++)part.b(steel,j*.072,.867,-.346,.042,.021,.163)
+      for(const s of [-1,1]){
+        const x=s*.276
+        part.b(teamColor,s*.512,.648,-.109,.127,.237,.504,[0,0,s*.277])
+        part.cyl(ink,x,.621,.411,.145,.325,12,.145,[P/2,0,0])
+        part.cyl(steel,x,.621,.737,.075,.422,12,.075,[P/2,0,0])
+        part.cyl(dark,x,.621,.973,.106,.189,12,.106,[P/2,0,0])
+        part.cyl(ink,x,.621,1.073,.069,.023,12,.069,[P/2,0,0])
+        for(let j=0;j<3;j++)part.cyl(dark,x,.621,.58+.057*j,.092,.029,10,.092,[P/2,0,0])
+        part.lamp(light,s*.42,.55,-.51,.099,.043,.034)
+      }
+      part.finish()
+      root.add(head)
+      break
+    }
     case 'tower': {
       cyl(concrete,0,.206,0,.571,.199,12,.513)
       cyl(teamColor,0,.339,0,.517,.071,12,.472)
@@ -995,6 +1030,10 @@ export function model(type,team=0){
   const key = type+'_'+team
   if(!cache.has(key))cache.set(key,build(type,team))
   const root = cache.get(key).clone()
+  if(type==='turret'){
+    const head=root.getObjectByName('turretHead')
+    root.userData.aim=yaw=>{head.rotation.y=yaw}
+  }
   if(type==='soldier'||type==='gunner'||type==='architect'||type==='engineer'){
     const arm=root.children.find(o=>o.userData.hammer)
     const legs=root.children.filter(o=>o.userData.leg)

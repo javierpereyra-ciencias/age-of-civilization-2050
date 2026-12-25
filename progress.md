@@ -5,7 +5,13 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 **Abrir [Jugar.html](Jugar.html) en Chrome o Edge de escritorio.** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
-### Último cambio · Destrucción de vehículos
+### Último cambio · Torretas y aviso de defensa
+
+Sobre la versión d374018 con oficios, clima, artilleros, controles táctiles y vista despejada. El ingeniero (G) puede colocar la nueva torreta doble de alcance 8 o la torre existente de alcance 13. Ambas muestran su radio de cobertura. La alerta «¡Defiendan, boludos!» se activa al recibir daño una estructura propia, con un intervalo global de 15 segundos independiente de las alertas de unidades. Sustituye el disparador anterior de pérdidas en la base. Se reutiliza la toma 35 de voces.wav, sintética mexicana. Queda pendiente el acento argentino de esta línea.
+
+Pasaron las 28 pruebas de simulación, defensa-check.mjs, oficios-check.mjs, radio-check.mjs y el recorrido del cliente. Capturas en output/defensa. SHA-256 de Jugar.html en esta entrega: 87DFDA21FFCCAEF329D6013AE29DF0E92575346D40BE7F55E501A57A74E26409.
+
+### Etapa anterior · Destrucción de vehículos
 
 Los blindados, camiones, vehículos obreros, helicópteros y drones dejan restos durante unos 7 s. Hay explosión, chispas, llamas, humo y sonido espacial de fuego. Las aeronaves caen antes de consumirse. La baja es inmediata para la simulación. Los restos no disparan, no se seleccionan ni obstaculizan el camino. Se reutilizan hasta 12 restos y se oyen hasta 3 fuegos próximos.
 

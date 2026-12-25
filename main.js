@@ -26,7 +26,8 @@ function icon(i){
 const icons={worker:Pickaxe,architect:DraftingCompass,engineer:Wrench,house:House,lab:FlaskConical,wind:Wind,solar:PanelsTopLeft,hydro:Waves,nuclear:Atom,tower:RadioTower,factory:Factory,tank:Truck,heli:Helicopter,drone:Bot,grid:Network,auto:Cpu,shield:Shield,flight:Plane,hq:Building2}
 const names={worker:'Minero',architect:'Arquitecto',engineer:'Ingeniero',solar:'Solar',wind:'Eólica',hydro:'Hídrica',nuclear:'Nuclear',house:'Vivienda',lab:'Laboratorio',tower:'Torre',grid:'Red',auto:'Automatizar',shield:'Materiales',flight:'Aeronáutica'}
 const factions=['Austral','Carmín','Índigo']
-Object.assign(icons,{gunner:Rocket,soldier:ShieldUser,truck:Truck,tank:Target,weapons:Crosshair,advanced:ChevronsUp})
+Object.assign(icons,{turret:Crosshair,gunner:Rocket,soldier:ShieldUser,truck:Truck,tank:Target,weapons:Crosshair,advanced:ChevronsUp})
+names.turret='Torreta'
 Object.assign(names,{gunner:'Artillero',tank:'Blindado',heli:'Helicóptero',drone:'Dron',truck:'Transporte',soldier:'Soldado'})
 const canvas=$('#world'),mini=$('#mini'),team=g.teams[0],keys=new Set(),groups={},mouse={x:0,y:0}
 let mode='intro',modal='',selected=[1],build=null,drag=null,sound=true,mixer,elapsed=0,acc=0,lastUI='',timer
@@ -106,7 +107,7 @@ function popup(kind){
  <p><b>Elegir qué atacar (X).</b> Todo se hace con el <b>clic izquierdo</b>: uno sobre tus tropas y otro sobre lo que querés destruir, sea una unidad o un edificio como la eólica. El puntero dice qué vas a atacar y un círculo rojo marca el blanco. Con <b>X</b> aparece la lista de objetivos.</p>
  <p><b>Celular y tablet.</b> Tocá para elegir y para mandar. Arrastrá con un dedo para recorrer, con dos para acercar o girar. «Varias» permite rodear un grupo. Mantené apretado para mover o reparar sin cambiar la selección.</p>
  <p><b>Arquitecto (B)</b> levanta edificios y repara estructuras a martillazos. Elegí un edificio y hacé clic en suelo libre. Nadie repara bajo fuego: hay que esperar 15 segundos sin impactos.</p>
- <p><b>Ingeniero (G)</b> arma torres y vehículos. Sin un ingeniero en la fábrica, los pedidos esperan. <b>Minero (N)</b> extrae el metal y el cristal que pagan todo: clic derecho en un yacimiento.</p>
+ <p><b>Ingeniero (G)</b> construye torretas rápidas de alcance 8 y torres de alcance 13. Sin un ingeniero en la fábrica, los vehículos esperan. <b>Minero (N)</b> extrae metal y cristal con clic derecho en un yacimiento.</p>
  <p><b>Clima.</b> Las nubes reducen la energía solar, el viento aumenta la eólica y la lluvia frena a las unidades terrestres.</p>
  <p><b>Reclutar (R).</b> Pedí soldados, artilleros, blindados y aeronaves desde cualquier lugar. «Pedir de a» cambia la cantidad por clic: 1, 3 o 5. Debajo de cada unidad, en rojo, está lo que te falta.</p>
  <p><b>Infantería.</b> Seleccioná soldados y artilleros (I para todos), hacé clic derecho en el camión y esperá que suban. Elegí el camión (T) y usá <b>Desembarcar (U)</b>. Con L alternás entre todas las barras de vida y solo selección o daños.</p>
@@ -563,13 +564,12 @@ function tick(dt){
     tone(e.type==='energy'?660:180,.5)
     continue
    }
-   // Explotó algo propio en la base: la central llama a defender, sin repetirse a cada rato.
-   const home=own('hq')[0]
-   if(e.type==='destroy'&&!e.team&&g.winner===null&&elapsed-shouted>15&&home
-    &&(!defs[e.kind].unit||Math.hypot(e.x-home.x,e.z-home.z)<20)){
-    notify('¡Defiendan, boludos! · Perdimos: '+defs[e.kind].name)
+   // La alerta de estructuras tiene prioridad incluso si recién avisaron de una unidad.
+   if(e.type==='alert'&&e.voice==='defiendan'){
+    notify(e.text)
     tone(170,.6);mixer?.say('defiendan',5)
     shouted=elapsed
+    continue
    }
    const near=Math.hypot(f.x-e.x,f.z-e.z)<f.d*.72
    if(e.type==='alert'||(e.type==='complete'&&!e.team)){
@@ -625,6 +625,7 @@ window.advanceTime=ms=>{
  hud();draw();last=performance.now()
 }
 window.render_game_to_text=()=>JSON.stringify({
+ defenseRange:v.rangeRadius,
  wrecks:v.fires.map(({id,x,z,kind,start})=>({id,x,z,kind,age:elapsed-start})),
  mode:modal||mode,audio:mixer?.state(),profile:v.profile,seconds:g.time,hour:g.hour,weather:g.weather,winner:g.winner,selected,build,war,batch,aim,marked,touchMode:document.body.classList.contains('touch'),camera:f,teams:g.teams,
  coordinates:'x este, z sur, 0..120. Río por x≈60, puentes en z 25,60,95. screen en píxeles.',

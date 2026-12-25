@@ -27,7 +27,7 @@ try{
  await shot('centro')
 
  await key('n');assert.match(await info(),/Minero/);assert.deepEqual(await options(),[])
- await key('g');assert.match(await info(),/Ingeniero/);assert.deepEqual(await options(),['tower'])
+ await key('g');assert.match(await info(),/Ingeniero/);assert.deepEqual(await options(),['tower','turret'])
  await key('b');assert.match(await info(),/Arquitecto/)
  assert.ok((await options()).includes('house')&&!(await options()).includes('tower'))
 

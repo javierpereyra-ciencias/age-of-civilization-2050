@@ -188,7 +188,7 @@ export function createAudio(ctx,createRadio){
   v.src.stop(now()+.15)
  }
  const levels={heli:.052,tank:.055,truck:.047,drone:.032,river:.068,wind:.043,hydro:.052,nuclear:.035,factory:.026,press:.078}
- const structures=new Set(['hq','factory','house','lab','tower','hydro','nuclear'])
+ const structures=new Set(['hq','factory','house','lab','tower','turret','hydro','nuclear'])
  function update(f,entities,riverX,env={},mountain,fires=[],elapsed=0){
   focus=f
   if(muted||paused)return

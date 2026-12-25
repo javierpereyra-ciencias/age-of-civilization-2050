@@ -42,13 +42,14 @@ export const defs = {
   factory:design('Fábrica',180,30,14,3,660,-18,'Taller de vehículos terrestres y aéreos. Necesita un ingeniero para armarlos.',{options:['tank','truck','drone','heli']}),
   lab:design('Laboratorio',145,55,12,2.5,460,-16,'Investiga mejoras permanentes para toda tu ciudad.'),
   tower:design('Torre de defensa',125,25,9,2,550,-9,'Protege un radio de 13. Su cadencia depende de la red.',{range:13,hit:27,delay:1.25,burst:2,gap:.2}),
+  turret:design('Torreta automática',75,10,6,1.45,310,-5,'Defensa cercana. Alcanza 8 y dispara ráfagas de tres tiros. Necesita electricidad.',{range:8,hit:12,delay:.7,burst:3,gap:.09}),
   solar:design('Parque solar',65,0,6,2,240,34,'Genera hasta 34 MW durante el día. Las nubes reducen su aporte.'),
   wind:design('Parque eólico',90,10,8,2,285,24,'Entrega entre 14 y 24 MW, y hasta 35 con temporal.'),
   hydro:design('Hidroeléctrica',180,40,14,2,520,65,'Genera 65 MW constantes. Ubicala junto al río, a 6–10 del eje.'),
   nuclear:design('Central nuclear',290,125,21,2,700,155,'Aporta 155 MW en forma continua.',{requires:'grid'}),
   worker:design('Minero',55,0,6,.8,75,0,'Extrae metal y cristal de los yacimientos.',{unit:true,speed:4.2}),
   architect:design('Arquitecto',70,0,8,.55,80,0,'Levanta edificios y repara estructuras a martillazos. Libre, busca solo qué arreglar.',{unit:true,speed:3.4,options:buildings}),
-  engineer:design('Ingeniero',80,0,9,.55,80,0,'Arma torres y vehículos en la fábrica, y repara vehículos. Libre, atiende solo los pedidos.',{unit:true,speed:3.4,options:['tower']}),
+  engineer:design('Ingeniero',80,0,9,.55,80,0,'Construye torres y torretas. Arma y repara vehículos. Libre, atiende los pedidos.',{unit:true,speed:3.4,options:['tower','turret']}),
   soldier:design('Soldado',45,0,5,.55,90,0,'Infantería ligera. Clic derecho sobre un camión propio para subir.',{unit:true,speed:3,range:5.5,hit:8,delay:.9,burst:3,gap:.1}),
   gunner:design('Artillero',75,10,8,.55,80,0,'Infantería con lanzador. Largo alcance y disparo lento, un 40 % más de daño contra edificios. Viaja en camión.',{unit:true,speed:2.7,range:9.5,hit:26,delay:2.4}),
   truck:design('Camión blindado',90,5,8,.95,220,-2,'Transporta 4 soldados. Si lo destruyen, se pierde la tropa a bordo.',{unit:true,speed:5.6,capacity:4}),
@@ -75,6 +76,7 @@ export function attackPower(type,team) {
   return hit*(team.tech.includes('advanced')?1.4:team.tech.includes('weapons')?1.2:1)
 }
 const vehicle=type=>defs[type].unit&&!crew.includes(type)&&!infantry.includes(type)
+const defense=type=>type==='tower'||type==='turret'
 // Clima. El cielo despejado conserva los valores de referencia de la red eléctrica.
 export const skies={
   despejado:{cloud:0,rain:0,wind:.35,next:['nublado','viento']},
@@ -147,7 +149,7 @@ function nearestOpen(grid, point) {
 export function createGame(seed=0) {
   let sky='despejado',before='despejado',skyAt=0,boltAt=0,noise=(seed*7919+12345)>>>0
   const random=()=>(noise=(Math.imul(noise,1664525)+1013904223)>>>0)/4294967296
-  let counter=1, revision=0, nextAI=3, alertTime=-15
+  let counter=1, revision=0, nextAI=3, alertTime=-15, defenseAlert=-15
   const terrain = new Uint8Array(count)
   for(let z=0;z<N;z++) for(let x=0;x<N;x++) terrain[code(x,z)]=!within(x,z)||blocked(x,z)
   const grid = terrain.slice()
@@ -254,7 +256,7 @@ export function createGame(seed=0) {
   function pay(t,d){t.metal-=d.metal;t.crystal-=d.crystal}
   function canBuild(id,type,x,z) {
     const e=byId.get(id),d=defs[type]
-    if(!defs[e?.type]?.unit||!defs[e.type].options?.includes(type)) return type==='tower'?'Las torres las arma un ingeniero':'Seleccioná un arquitecto'
+    if(!defs[e?.type]?.unit||!defs[e.type].options?.includes(type)) return defense(type)?'Las defensas las arma un ingeniero':'Seleccioná un arquitecto'
     const err=check(e,d)
     if(err) return err
     const r=d.radius
@@ -459,7 +461,7 @@ export function createGame(seed=0) {
   // Tarea que un especialista puede hacer sobre un objetivo propio, o nada.
   function craft(u,v) {
     if(!v||v.hp<=0||v.team!==u.team||v===u) return
-    const unit=defs[v.type].unit,tower=v.type==='tower',broken=v.hp<v.maxHp
+    const unit=defs[v.type].unit,tower=defense(v.type),broken=v.hp<v.maxHp
     if(u.type==='architect'&&!unit) {
       if(v.progress<1) return tower?undefined:'build'
       return broken?'repair':undefined
@@ -531,9 +533,12 @@ export function createGame(seed=0) {
     emit('shot',e,{weapon:e.type,toId:v.id,tx:v.x,tz:v.z,round:n-b.left,rounds:n})
     v.hitAt=g.time
     v.hp-=attackPower(e.type,teams[e.team])/n*((e.type==='tank'||e.type==='gunner')&&!defs[v.type].unit?1.4:1)*exposed(v)
-    if(!v.team&&g.time-alertTime>14) {
+    if(v.team===0&&!defs[v.type].unit&&g.time-defenseAlert>=15){
+      defenseAlert=g.time
+      emit('alert',v,{text:'¡Defiendan, boludos! · '+defs[v.type].name+' bajo ataque',voice:'defiendan'})
+    }else if(v.team===0&&defs[v.type].unit&&g.time-alertTime>14) {
       alertTime=g.time
-      emit('alert',v,{text:defs[v.type].name+' bajo ataque',voice:defs[v.type].unit?'warning':'base'})
+      emit('alert',v,{text:defs[v.type].name+' bajo ataque',voice:'warning'})
     }
     b.wait+=d.gap||0
     if(!--b.left) e.burst=null
@@ -618,7 +623,7 @@ export function createGame(seed=0) {
       v=nearest(e,b=>b.team>=0&&b.team!==e.team&&dist(e,b)<=d.range+radius(b))
       if(!v) return
     }
-    if(d.unit) e.yaw=Math.atan2(v.x-e.x,v.z-e.z)
+    if(d.unit||e.type==='turret') e.yaw=Math.atan2(v.x-e.x,v.z-e.z)
     if(e.cool>0) return
     e.cool=d.delay
     e.burst={target:v.id,left:d.burst||1,wait:0}

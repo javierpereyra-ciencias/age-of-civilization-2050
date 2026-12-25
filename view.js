@@ -41,7 +41,7 @@ export function createView(g){
  const focus={x:29,z:60,a:.55,d:39}
  const items=new Map(),ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0)
  const layer=document.querySelector('#bars'),visibleBars=[],placed=[],anchor=new T.Vector3()
- const heights={hq:10.8,factory:4,lab:4,house:3,solar:1.3,wind:7.7,hydro:2.4,nuclear:3.5,tower:4.5,
+ const heights={hq:10.8,factory:4,lab:4,house:3,solar:1.3,wind:7.7,hydro:2.4,nuclear:3.5,tower:4.5,turret:1.49,
   worker:1.15,tank:1.4,heli:1.2,drone:.55,truck:1.72,soldier:1.32,gunner:1.5,architect:1.36,engineer:1.36}
  let allBars=false
  function toggleBars(on=!allBars){return allBars=on}
@@ -98,6 +98,27 @@ export function createView(g){
  }
  const flight=new T.Vector3(),flashGeo=new T.IcosahedronGeometry(.13)
  const ringGeo=new T.RingGeometry(.986,1.014,80).rotateX(-Math.PI/2)
+ // Un solo borde graduado. El centro queda libre y el indicador no participa en pick().
+ const arcSteps=144,coverageGeo=new T.RingGeometry(.8,1,arcSteps,3)
+ const vertices=coverageGeo.attributes.position
+ const tint=new T.BufferAttribute(new Float32Array(vertices.count*4),4)
+ for(let j=0;j<vertices.count;j++){
+  const row=Math.floor(j/(arcSteps+1)),angle=2*Math.PI*(j%(arcSteps+1))/arcSteps
+  const radius=[.83,.983,.987,1][row]
+  vertices.setXYZ(j,radius*Math.cos(angle),0,-radius*Math.sin(angle))
+  tint.setXYZW(j,1,1,1,[0,.13,.87,.87][row])
+ }
+ coverageGeo.setAttribute('color',tint)
+ const coverage=new T.Mesh(coverageGeo,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,toneMapped:false}))
+ coverage.visible=false
+ scene.add(coverage)
+ function showRange(type,x,z,color){
+  if(type!=='turret'&&type!=='tower')return
+  coverage.visible=true
+  coverage.position.set(x,.145,z)
+  coverage.scale.setScalar(defs[type].range)
+  coverage.material.color.set(color)
+ }
  const effects=[],holo=new T.MeshBasicMaterial({color:0x55ffbc,transparent:true,opacity:.55})
  let ghost,shadowTime=-1,clock=0
  const sparks=new T.BufferGeometry()
@@ -125,6 +146,12 @@ export function createView(g){
   }else if(e.type==='shot'){
    const pos=(id,x,z)=>new T.Vector3(x,(items.get(id)?.mesh.position.y||0)+.9,z)
    const from=pos(e.fromId,e.x,e.z),to=pos(e.toId,e.tx,e.tz),spread=e.rounds>1?.5:.15
+   if(e.weapon==='turret'){
+    const a=Math.atan2(e.tx-e.x,e.tz-e.z),side=(e.round%2?1:-1)*.276
+    from.x+=defs.turret.radius*(1.085*Math.sin(a)+side*Math.cos(a))
+    from.z+=defs.turret.radius*(1.085*Math.cos(a)-side*Math.sin(a))
+    from.y=defs.turret.radius*.621
+   }else if(e.weapon==='tower')from.y=3.65
    for(const k of ['x','y','z'])to[k]+=(Math.random()-.5)*spread
    // Cada bala es un trazo corto que viaja. Los cañones usan uno más largo y otro fogonazo.
    const heavy=['tank','tower','gunner'].includes(e.weapon)
@@ -133,7 +160,8 @@ export function createView(g){
    o.userData.flight={from,to,tail:heavy?.5:.28}
    duration=heavy?.18:.12
    const flash=new T.Mesh(flashGeo,new T.MeshBasicMaterial({color:0xffe2a0,transparent:true}))
-   flash.position.copy(from).lerp(to,Math.min(.5,.7/Math.max(.01,from.distanceTo(to))))
+   flash.position.copy(from)
+   if(e.weapon!=='turret')flash.position.lerp(to,Math.min(.5,.7/Math.max(.01,from.distanceTo(to))))
    flash.userData.size=heavy?1.5:.8
    scene.add(o,flash)
    effects.push({o:flash,duration:.08,start})
@@ -259,6 +287,7 @@ export function createView(g){
    scene.remove(i.mesh,i.ring);i.ring.material.dispose();items.delete(id)
   }
   visibleBars.length=0
+  coverage.visible=false
   let n=0
   for(const e of g.entities){
    let i=items.get(e.id)
@@ -279,11 +308,13 @@ export function createView(g){
     }
    }
    mesh.position.set(e.x,flying,e.z)
-   mesh.rotation.y=e.type==='hydro'?Math.sign(river(e.z)-e.x)*Math.PI/2:e.team<0?e.id*2.39996:e.yaw
+   if(e.type==='turret')mesh.userData.aim(e.yaw)
+   else mesh.rotation.y=e.type==='hydro'?Math.sign(river(e.z)-e.x)*Math.PI/2:e.team<0?e.id*2.39996:e.yaw
    mesh.scale.y=mesh.scale.x*(.1+.9*e.progress)
    mesh.visible=cam.position.distanceToSquared(mesh.position)<(intro?15500:20000)
    if(mesh.visible)mesh.userData.animate?.(e.type==='wind'?climate.turbine:t,!!e.path.length,working(e))
    const active=!intro&&selected.includes(e.id)
+   if(active&&!photo&&!build&&selected.length===1)showRange(e.type,e.x,e.z,colors[e.team])
    r.visible=active
    r.position.set(e.x,.16,e.z);r.scale.setScalar(def.radius*1.22)
    const show=!intro&&!photo&&mesh.visible&&e.team>=0&&(allBars||active||e.hp<e.maxHp)&&healthBar(i,active,d)
@@ -303,6 +334,7 @@ export function createView(g){
    ghost.position.copy(p)
    if(build==='hydro')ghost.rotation.y=Math.sign(river(p.z)-p.x)*Math.PI/2
    holo.color.set(g.canBuild(selected[0],build,p.x,p.z)?0xff5353:0x55ffbc)
+   if(!photo&&!intro)showRange(build,p.x,p.z,holo.color)
   }
   for(let j=effects.length-1;j>=0;j--){
    const {o,duration,start}=effects[j],v=(t-start)/duration
@@ -323,5 +355,6 @@ export function createView(g){
  }
  function quality(){profile=profiles[(profiles.indexOf(profile)+1)%profiles.length];resize();return profile.name}
  return {draw,pick,project,ground,focus,effect,renderer,quality,toggleBars,fires:debris.fires,
+  get rangeRadius(){return coverage.visible?coverage.scale.x:0},
   get wreckCount(){return debris.fires.length},get allBars(){return allBars},get profile(){return profile.name}}
 }
