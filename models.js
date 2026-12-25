@@ -119,7 +119,7 @@ function batch(parent){
 }
 
 const radii = {hq:4, factory:3, lab:2.5, house:2, solar:2, wind:2, hydro:2, nuclear:2, tower:2,
-  worker:.8,tank:.85,drone:.8,heli:1.6,metal:1.6,crystal:1.6,soldier:.85,truck:.95,architect:.85,engineer:.85}
+  worker:.8,tank:.85,drone:.8,heli:1.6,metal:1.6,crystal:1.6,soldier:.85,gunner:.85,truck:.95,architect:.85,engineer:.85}
 function build(type,team){
   const root = new T.Group()
   const teamColor = teamPaint[team] ?? steel
@@ -653,9 +653,11 @@ function build(type,team){
       b(teamColor,0,1.49,.05,.05,.11,.335)
       break
     }
-    case 'soldier': {
+    case 'soldier':
+    case 'gunner': {
+      const heavy=type==='gunner'
       // Infantería. La mochila y el visor permiten reconocer el frente desde arriba.
-      const cloth=0x475846,armor=0x293d37
+      const cloth=heavy?0x5a5240:0x475846,armor=heavy?0x3a342a:0x293d37
       plinth(ink,0,.70,0,.345,.12,.229,.048)
       loft(cloth,[[.81,.32,.22,.046],[1.17,.414,.265,.066,0,.048],[1.24,.25,.19,.042,0,.06]])
       plinth(armor,0,.91,.059,.405,.27,.293,.078)
@@ -696,11 +698,22 @@ function build(type,team){
       dome(armor,0,1.405,.075,.152,.143,.163)
       cyl(teamColor,0,1.409,.075,.151,.046,12)
       b(teamColor,0,1.538,.074,.066,.022,.118)
-      b(ink,.083,1.121,.279,.092,.103,.447)
-      b(steel,.083,1.129,.392,.097,.068,.157)
-      beam(ink,[.083,1.136,.449],[.083,1.136,.747],.023,8)
-      b(ink,.083,1.193,.291,.06,.067,.126)
-      lamp(light,.083,1.198,.356,.034,.035,.007)
+      if(heavy){
+        // Lanzador al hombro con bocas anchas y banda del equipo: se distingue desde arriba.
+        beam(0x4d5a3c,[.235,1.36,-.52],[.235,1.36,.66],.092,12)
+        beam(ink,[.235,1.36,.6],[.235,1.36,.74],.118,12)
+        beam(ink,[.235,1.36,-.62],[.235,1.36,-.5],.118,12)
+        beam(teamColor,[.235,1.36,.12],[.235,1.36,.3],.101,12)
+        b(ink,.13,1.42,.2,.07,.11,.13)
+        beam(ink,[.235,1.3,.25],[.083,1.08,.25],.03,8)
+        for(const s of [-1,1])beam(0x7c8a55,[s*.08,.92,-.31],[s*.08,1.25,-.31],.05,8)
+      }else{
+        b(ink,.083,1.121,.279,.092,.103,.447)
+        b(steel,.083,1.129,.392,.097,.068,.157)
+        beam(ink,[.083,1.136,.449],[.083,1.136,.747],.023,8)
+        b(ink,.083,1.193,.291,.06,.067,.126)
+        lamp(light,.083,1.198,.356,.034,.035,.007)
+      }
       break
     }
     case 'truck': {
@@ -982,7 +995,7 @@ export function model(type,team=0){
   const key = type+'_'+team
   if(!cache.has(key))cache.set(key,build(type,team))
   const root = cache.get(key).clone()
-  if(type==='soldier'||type==='architect'||type==='engineer'){
+  if(type==='soldier'||type==='gunner'||type==='architect'||type==='engineer'){
     const arm=root.children.find(o=>o.userData.hammer)
     const legs=root.children.filter(o=>o.userData.leg)
     root.userData.animate=(time,moving,swing=-1)=>{

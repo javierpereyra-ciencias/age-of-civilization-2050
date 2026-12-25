@@ -29,6 +29,7 @@ try{
  await page.click('#start');await step(100)
  await shot('base')
  const bars=()=>page.locator('#bars div[data-entity]:not([hidden])').count()
+ await key('l')
  const before=await bars()
  assert.ok(before>=8)
  await key('v');assert.equal(await bars(),0)
@@ -58,6 +59,7 @@ try{
  assert.deepEqual((await state()).selected.sort(),ids.sort())
  assert.equal((await first('truck')).cargo.length,0)
  await page.reload();await page.click('#start');await step(100)
+ await key('l')
  await key('b');await button('lab')
  // Prueba lugares hasta dar con terreno libre.
  for(const [x,y] of [[965,523],[1010,450],[900,560],[1050,400],[420,470],[700,560]]){

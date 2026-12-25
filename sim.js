@@ -29,14 +29,15 @@ function pop(heap) {
 import {blocked, river, bridge} from './world.js'
 const buildings = ['house','solar','wind','hydro','factory','lab','nuclear']
 // Oficios a pie. Cada uno tiene tareas exclusivas.
-const crew = ['worker','architect','engineer']
+export const crew = ['worker','architect','engineer']
+export const infantry = ['soldier','gunner']
 // burst es la cantidad de disparos por ráfaga y gap su separación en segundos.
 // hit es el daño de la ráfaga completa: el daño sostenido no depende de burst.
 const design = (name, metal, crystal, time, radius, hp, power, desc, extra={}) =>
   ({name,metal,crystal,time,radius,hp,power,desc,...extra})
 
 export const defs = {
-  hq:design('Centro cívico',0,0,0,4,1500,20,'Forma mineros, arquitectos, ingenieros y soldados. Sostiene 10 plazas. Su caída elimina la ciudad.',{options:['worker','architect','engineer','soldier'],cap:10,range:12.5,hit:15,delay:1.2,burst:3,gap:.15}),
+  hq:design('Centro cívico',0,0,0,4,1500,20,'Forma mineros, arquitectos, ingenieros, soldados y artilleros. Sostiene 10 plazas. Su caída elimina la ciudad.',{options:['worker','architect','engineer','soldier','gunner'],cap:10,range:12.5,hit:15,delay:1.2,burst:3,gap:.15}),
   house:design('Residencia',85,0,8,2,340,-3,'Suma 8 plazas de población.',{cap:8}),
   factory:design('Fábrica',180,30,14,3,660,-18,'Taller de vehículos terrestres y aéreos. Necesita un ingeniero para armarlos.',{options:['tank','truck','drone','heli']}),
   lab:design('Laboratorio',145,55,12,2.5,460,-16,'Investiga mejoras permanentes para toda tu ciudad.'),
@@ -49,6 +50,7 @@ export const defs = {
   architect:design('Arquitecto',70,0,8,.55,80,0,'Levanta edificios y repara estructuras a martillazos. Libre, busca solo qué arreglar.',{unit:true,speed:3.4,options:buildings}),
   engineer:design('Ingeniero',80,0,9,.55,80,0,'Arma torres y vehículos en la fábrica, y repara vehículos. Libre, atiende solo los pedidos.',{unit:true,speed:3.4,options:['tower']}),
   soldier:design('Soldado',45,0,5,.55,90,0,'Infantería ligera. Clic derecho sobre un camión propio para subir.',{unit:true,speed:3,range:5.5,hit:8,delay:.9,burst:3,gap:.1}),
+  gunner:design('Artillero',75,10,8,.55,80,0,'Infantería con lanzador. Largo alcance y disparo lento, un 40 % más de daño contra edificios. Viaja en camión.',{unit:true,speed:2.7,range:9.5,hit:26,delay:2.4}),
   truck:design('Camión blindado',90,5,8,.95,220,-2,'Transporta 4 soldados. Si lo destruyen, se pierde la tropa a bordo.',{unit:true,speed:5.6,capacity:4}),
   tank:design('Blindado',105,10,10,.8,260,-4,'Resistente. Bonificación contra edificios.',{unit:true,speed:3.45,range:8,hit:24,delay:1.6}),
   heli:design('Helicóptero',145,55,13,.8,175,-7,'Unidad aérea rápida de largo alcance.',{unit:true,air:true,speed:6,range:10,hit:19,delay:1,burst:4,gap:.1,requires:'flight'}),
@@ -72,7 +74,7 @@ export function attackPower(type,team) {
   if(type==='hq'||!team) return hit
   return hit*(team.tech.includes('advanced')?1.4:team.tech.includes('weapons')?1.2:1)
 }
-const vehicle=type=>defs[type].unit&&!crew.includes(type)&&type!=='soldier'
+const vehicle=type=>defs[type].unit&&!crew.includes(type)&&!infantry.includes(type)
 // Clima. El cielo despejado conserva los valores de referencia de la red eléctrica.
 export const skies={
   despejado:{cloud:0,rain:0,wind:.35,next:['nublado','viento']},
@@ -112,7 +114,8 @@ function route(grid, from, to, air) {
     if(d<.75) break
     for(let dz=-1;dz<=1;dz++) for(let dx=-1;dx<=1;dx++) {
       const next = k+dz*N+dx
-      if(done[next] || grid[next] || grid[k+dx] || grid[k+dz]) continue
+      // Solo las diagonales miran sus esquinas: así quien quedó sobre un borde puede salir.
+      if(done[next] || grid[next] || dx && dz && (grid[k+dx] || grid[k+dz*N])) continue
       const c=cost[k]+(dx && dz ? Math.SQRT2 : 1)
       if(c>=cost[next]) continue
       cost[next]=c
@@ -122,6 +125,8 @@ function route(grid, from, to, air) {
   }
   const path=[]
   for(let k=best;k!==start;k=prev[k]) path.push(decode(k))
+  // Ya en la casilla final, pero corrido: ir al centro evita quedar a un paso del trabajo.
+  if(best===start && !grid[start]) path.push(decode(start))
   return path.reverse()
 }
 function nearestOpen(grid, point) {
@@ -156,7 +161,8 @@ export function createGame(seed=0) {
   const local=action=>(id,...args)=>byId.get(id)?.team===0?action(id,...args):'Seleccioná una entidad propia'
   const g={entities,teams,events,time:0,hour:9,day:1,winner:null,step,order,
     weather:{kind:'despejado',cloud:0,rain:0,wind:.35},
-    build:local(build),canBuild:local(canBuild),train:local(train),research:local(research),unload:local(unload)}
+    build:local(build),canBuild:local(canBuild),train:local(train),research:local(research),unload:local(unload),
+    needs:(key,id)=>needs(0,key,id),recruit:(key,n,id)=>recruit(0,key,n,id)}
   function emit(type,e,extra={}) {
     events.push({type,x:e.x,z:e.z,team:e.team,fromId:e.id,...extra})
     if(events.length>256) events.shift()
@@ -294,6 +300,42 @@ export function createGame(seed=0) {
     e.queue.push({key,progress:0,tech})
     if(!tech) t.reserved++
   }
+  const makers=(team,key,id)=>entities.filter(e=>e.team===team&&e.hp>0&&defs[e.type].options?.includes(key)
+    &&!defs[e.type].unit&&(id==null||e.id===id))
+  // Todo lo que falta para pedir una unidad u obra. soft indica que el pedido entra pero queda en espera.
+  function needs(team,key,id) {
+    const d=defs[key],t=teams[team],list=[]
+    const add=(id,short,text,soft=false)=>list.push({id,short,text,soft})
+    const own=type=>entities.filter(e=>e.team===team&&e.type===type)
+    if(d.unit) {
+      const all=makers(team,key,id),ready=all.filter(e=>e.progress===1)
+      const shop=defs.hq.options.includes(key)?'hq':'factory'
+      if(!ready.length) add('maker',all.length?'Fábrica en obra':'Sin '+defs[shop].name.toLowerCase(),
+        all.length?'Esperá a que termine la fábrica':'Construí una fábrica con el arquitecto')
+      else if(ready.every(e=>e.queue.length>=5)) add('queue','Cola llena','La cola está llena: esperá a que salga una unidad')
+      if(shop==='factory'&&!own('engineer').length) add('engineer','Sin ingeniero','Formá un ingeniero en el centro cívico para armar vehículos',true)
+      if(shop==='factory'&&t.dark) add('power','Sin energía','Construí una fuente de energía',true)
+      if(t.pop+t.reserved>=t.cap) add('room','Sin plazas',t.cap>=64?'Llegaste al límite de 64 unidades':'Construí una vivienda para sumar 8 plazas')
+    }
+    if(d.requires&&!t.tech.includes(d.requires)) {
+      const steps=[]
+      for(let k=d.requires;k&&!t.tech.includes(k);k=techs[k].requires) steps.unshift(techs[k].name)
+      add('tech',techs[d.requires].name,(own('lab').some(e=>e.progress===1)?'Investigá ':'Construí un laboratorio e investigá ')+steps.join(' y después '))
+    }
+    if(t.metal<d.metal) add('metal','−'+Math.ceil(d.metal-t.metal)+' metal','Faltan '+Math.ceil(d.metal-t.metal)+' de metal')
+    if(t.crystal<d.crystal) add('crystal','−'+Math.ceil(d.crystal-t.crystal)+' cristal','Faltan '+Math.ceil(d.crystal-t.crystal)+' de cristal')
+    return list
+  }
+  // Pide hasta n unidades y las reparte entre los edificios con la cola más corta.
+  function recruit(team,key,n=1,id) {
+    let made=0
+    while(made<n) {
+      const e=makers(team,key,id).filter(e=>e.progress===1).sort((a,b)=>a.queue.length-b.queue.length)[0]
+      if(!e||train(e.id,key)) break
+      made++
+    }
+    return {made,needs:needs(team,key,id)}
+  }
   function train(id,key){return enqueue(id,key,false)}
   function research(id,key){return enqueue(id,key,true)}
   function produce(e,dt) {
@@ -382,7 +424,7 @@ export function createGame(seed=0) {
     const units=ids.map(id=>byId.get(id)).filter(u=>u&&defs[u.type].unit&&u.team===0)
     if(!units.length) return 'Seleccioná unidades'
     if(x!=null&&z!=null&&target?.type==='truck'&&target.team===0){
-      const soldiers=units.filter(u=>u.type==='soldier')
+      const soldiers=units.filter(u=>infantry.includes(u.type))
       if(soldiers.length){
         const waiting=entities.filter(u=>u.task==='board'&&u.target===target.id&&!soldiers.includes(u))
         const free=defs.truck.capacity-target.cargo.length-waiting.length
@@ -488,7 +530,7 @@ export function createGame(seed=0) {
     const n=d.burst||1
     emit('shot',e,{weapon:e.type,toId:v.id,tx:v.x,tz:v.z,round:n-b.left,rounds:n})
     v.hitAt=g.time
-    v.hp-=attackPower(e.type,teams[e.team])/n*(e.type==='tank'&&!defs[v.type].unit?1.4:1)*exposed(v)
+    v.hp-=attackPower(e.type,teams[e.team])/n*((e.type==='tank'||e.type==='gunner')&&!defs[v.type].unit?1.4:1)*exposed(v)
     if(!v.team&&g.time-alertTime>14) {
       alertTime=g.time
       emit('alert',v,{text:defs[v.type].name+' bajo ataque',voice:defs[v.type].unit?'warning':'base'})
@@ -630,7 +672,7 @@ export function createGame(seed=0) {
       if(key) research(lab.id,key)
     }
     const army=all.filter(b=>defs[b.type].unit&&defs[b.type].hit)
-    const armyCap=Math.min(11,6+Math.floor(g.time/120))
+    const armyCap=Math.min(10,5+Math.floor(g.time/110))
     const room=armyCap-army.length-all.reduce((n,b)=>n+b.queue.filter(q=>defs[q.key]?.hit).length,0)
     const recruit=room>0&&!hq.queue.length&&workers.length>=5&&of('soldier').length<(i===1?2:1)
       &&!train(hq.id,'soldier')
@@ -649,7 +691,7 @@ export function createGame(seed=0) {
       // Conservá una escolta de infantería aun en las primeras oleadas pequeñas.
       const infantry=ready.findIndex(u=>u.type==='soldier')
       if(infantry>1) ready.splice(1,0,ready.splice(infantry,1)[0])
-      ready.slice(0,Math.min(8,2+Math.floor((g.time-100)/130))).forEach(u=>assign(u,'attack',target))
+      ready.slice(0,Math.min(7,2+Math.floor((g.time-100)/140))).forEach(u=>assign(u,'attack',target))
       t.wave=g.time+145
     }
     muster(army,base.post)

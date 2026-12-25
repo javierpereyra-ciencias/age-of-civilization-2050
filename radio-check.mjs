@@ -48,6 +48,17 @@ try{
  await waitRadio({playing:false},10000)
  await page.mouse.click(map.x+map.width*45/120,map.y+map.height/2,{button:'right'})
  await waitRadio({last:'fly',playing:true})
+ // El ejército vuelve a la base, donde caerá en el primer ataque.
+ await key('m')
+ await page.mouse.click(map.x+map.width*30/120,map.y+map.height*66/120,{button:'right'})
+ let shout=false
+ for(let i=0;i<1800&&!shout;i++){
+  const s=await page.evaluate(()=>{window.advanceTime(500);const t=document.querySelector('#toast');return {text:t.hidden?'':t.textContent,winner:JSON.parse(window.render_game_to_text()).winner,last:JSON.parse(window.render_game_to_text()).audio.radio.last}})
+  if(s.winner!==null)break
+  shout=/¡Defiendan, boludos!/.test(s.text)
+  if(shout)assert.equal(s.last,'defiendan','El aviso también se escucha')
+ }
+ assert.ok(shout,'Al explotar algo en la base la central grita')
  await page.evaluate(()=>window.advanceTime(900000))
  await waitRadio({last:'loss'})
  assert.deepEqual(errors,[],'Se detectaron errores o intentos de conexión')

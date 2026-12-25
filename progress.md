@@ -38,7 +38,7 @@ Para repetir las pruebas de navegador con Chrome y Playwright, ejecutar con Node
 | Área | Archivos |
 |---|---|
 | Partida, reinicio y victoria | `check.mjs`, `victory.mjs` |
-| Selección, cámara, embarque y mejoras | `seleccion-check.mjs`, `ataque-check.mjs`, `energia-check.mjs`, `oficios-check.mjs`, `camara-check.mjs`, `tropas-check.mjs` |
+| Selección, cámara, embarque y mejoras | `seleccion-check.mjs`, `ataque-check.mjs`, `energia-check.mjs`, `oficios-check.mjs`, `reclutar-check.mjs`, `movil-check.mjs`, `vista-check.mjs`, `camara-check.mjs`, `tropas-check.mjs` |
 | Audio y radio | `audio-check.mjs`, `radio-check.mjs` |
 | Dificultad con cinco estrategias reproducibles | `balance.mjs` |
 
@@ -87,3 +87,5 @@ Ataque con clic izquierdo y formación rival. Con tropas armadas seleccionadas, 
 Ráfagas y corte de energía. Cada arma dispara una ráfaga de balas separadas (burst y gap en sim.js) y descansa. hit es el daño de la ráfaga completa. Sin fuentes, una ciudad queda a oscuras; los rivales no se recuperan. Fuentes y capital a oscuras reciben el triple de daño y el rival espera 90 s para reponer una fuente. En simulación, apagar a Carmín pide de 6 a 8 blindados y tomar su capital de 8 a 9. La vía de la energía gana más lento (615 s contra 345 s con golpes de 10 blindados) y pierde con golpes de 7 a 9.
 
 Oficios y clima. El obrero pasa a minero (solo extrae). El arquitecto construye y repara a martillazos; el ingeniero arma torres y vehículos, y la fábrica no produce sin él. Nadie repara a menos de 15 s del último impacto: sin esa regla, las reparaciones rivales bajaban las victorias del asalto con blindados de 8/8 a 2/8. Con ella quedan en 8/8, y el ejército mixto en 3/8 (antes 5/8). weather.js dibuja la lluvia en un lote y sim.js decide el clima con una semilla que cambia en cada partida (localStorage austral-clima). Pendiente medir FPS con lluvia y escuchar la mezcla en equipo físico.
+
+Claridad y táctil. Artillero, panel de reclutamiento con faltantes (needs/recruit en sim.js), lista de objetivos (targets.js), control táctil en main.js y pantallas chicas en style.css. route() comparaba mal las esquinas y una unidad sobre el borde de un edificio quedaba inmóvil para siempre. También quedaba parado un minero a centímetros del yacimiento. Con ambos arreglos y el ejército rival en tope 10 y oleadas de hasta 7, el asalto simulado gana 20/24 (tanques 8, mixto 7, energía 5); antes 17/24. El usuario probó las dos vistas y eligió la despejada (clase clean en index.html): evitar carteles nuevos. Pendiente probar en teléfonos físicos.

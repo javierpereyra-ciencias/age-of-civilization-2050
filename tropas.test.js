@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createGame,defs,techs,attackPower,isSource,sourceDamage,powerDelay,skies,calmTime,hammerHeal} from './sim.js'
+import {createGame,defs,techs,attackPower,isSource,sourceDamage,powerDelay,skies,calmTime,hammerHeal,infantry} from './sim.js'
+import {targets} from './targets.js'
 import {blocked} from './world.js'
 
 const units=(g,type,team=0)=>g.entities.filter(e=>e.team===team&&e.type===type)
@@ -277,4 +278,108 @@ test('El clima cambia, depende de la semilla y afecta la energía',()=>{
   while(!(g.weather.cloud>.5&&g.day>.9)&&g.time<900)g.step(.5)
   assert.ok(solar.mw<34*.75)
   assert.ok(wind.mw>0)
+})
+
+test('El artillero pega lejos, más a los edificios, y viaja en camión',()=>{
+  const g=createGame(),hq=first(g,'hq'),f=first(g,'factory')
+  assert.equal(g.train(hq.id,'gunner'),undefined)
+  g.train(f.id,'truck')
+  until(g,()=>first(g,'gunner')&&first(g,'truck'),40)
+  const u=first(g,'gunner'),truck=first(g,'truck'),v=first(g,'house',1)
+  assert.ok(infantry.includes('gunner')&&defs.gunner.range>defs.tank.range)
+  g.order([u.id],truck.x,truck.z,truck.id)
+  until(g,()=>truck.cargo.length===1,20)
+  assert.equal(g.unload(truck.id),undefined)
+  g.entities.filter(e=>e.team===1&&(defs[e.type].unit||e.type==='hq')).forEach(e=>{e.x=5;e.z=115})
+  Object.assign(u,{x:v.x+9,z:v.z,cool:0})
+  const before=v.hp
+  g.order([u.id],v.x,v.z,v.id)
+  g.step(.05)
+  assert.ok(Math.abs(before-v.hp-defs.gunner.hit*1.4)<1e-6)
+})
+
+test('Reclutar varios y saber qué falta',()=>{
+  const g=createGame(),t=g.teams[0],ids=key=>g.needs(key).map(n=>n.id)
+  Object.assign(t,{metal:250,crystal:125})
+  assert.deepEqual(ids('tank'),[])
+  let r=g.recruit('tank',5)
+  assert.equal(r.made,2)
+  assert.deepEqual(r.needs.map(n=>n.id),['metal'])
+  assert.equal(r.needs[0].short,'−65 metal')
+  assert.deepEqual(ids('heli'),['tech','metal'])
+  assert.match(g.needs('heli')[0].text,/laboratorio.*Automatización.*Aeronáutica/)
+  Object.assign(t,{metal:5000,crystal:5000})
+  r=g.recruit('tank',5)
+  assert.equal(r.made,3)
+  assert.ok(r.needs.some(n=>n.id==='queue'))
+  // Los pedidos reservan plazas: 8 unidades y 5 blindados dejan 5 lugares.
+  assert.equal(g.recruit('gunner',5).made,5)
+  assert.ok(ids('soldier').includes('room'))
+  first(g,'engineer').hp=0;g.step(.05)
+  assert.ok(g.needs('tank').some(n=>n.id==='engineer'&&n.soft))
+  first(g,'factory').hp=0;g.step(.05)
+  assert.ok(ids('tank').includes('maker'))
+})
+
+test('Una unidad sobre el borde de un edificio puede salir',()=>{
+  const g=createGame(),u=first(g,'tank')
+  Object.assign(u,{x:24.57,z:63.42})
+  assert.equal(g.order([u.id],20,61),undefined)
+  until(g,()=>Math.hypot(u.x-20,u.z-61)<1,15)
+})
+
+test('La lista de objetivos incluye la eólica y la orden no se desvía',()=>{
+  const g=createGame(),squad=g.entities.filter(e=>!e.team&&e.type==='tank')
+  first(g,'hq').maxHp=first(g,'hq').hp=1e9
+  const list=targets(g,squad[0]),wind=list.find(o=>o.type==='wind'&&o.team===1)
+  assert.ok(wind.source&&list[0].source)
+  assert.deepEqual([...new Set(list.map(o=>o.team))],[1,2])
+  const v=g.entities.find(e=>e.id===wind.id)
+  squad.forEach((u,i)=>{u.hp=u.maxHp=1e9;Object.assign(u,{x:v.x-8,z:v.z+i*2})})
+  assert.equal(g.order(squad.map(u=>u.id),v.x,v.z,v.id),undefined)
+  // Hay defensores cerca, pero nadie cambia de blanco hasta destruirla.
+  until(g,()=>{
+    if(v.hp>0)for(const u of squad)assert.equal(u.target,v.id)
+    return v.hp<=0
+  },40)
+})
+
+test('Un minero corrido de lugar vuelve a extraer',()=>{
+  const g=createGame(),node=g.entities.find(e=>e.type==='crystal'),u=g.entities.find(e=>!e.team&&e.type==='worker'&&e.target===node.id)
+  g.step(5)
+  for(const [dx,dz] of [[-3.4,-1.4],[-3.45,1.3],[1.4,3.45],[3.4,-1.45]]){
+    Object.assign(u,{x:node.x+dx,z:node.z+dz})
+    const before=node.amount
+    g.step(18)
+    assert.ok(node.amount<before,'Sigue extrayendo desde '+dx+','+dz)
+  }
+})
+
+test('Los rivales empiezan y construyen con las mismas reglas',()=>{
+  const g=createGame(),mine=n=>g.entities.filter(e=>e.team===n)
+  const kit=n=>mine(n).map(e=>e.type).filter(t=>!(n===0&&t==='heli')).sort()
+  for(const n of [1,2]){
+    assert.deepEqual(kit(n),kit(0))
+    for(const k of ['metal','crystal','cap','tech'])assert.deepEqual(g.teams[n][k],g.teams[0][k])
+  }
+  // Con los mismos mineros se junta lo mismo.
+  g.step(2.9)
+  for(const n of [1,2])assert.ok(Math.abs(g.teams[n].metal-g.teams[0].metal)<3)
+  // Cada obra rival se paga, empieza de cero y la levanta un especialista en el lugar.
+  const known=new Set(g.entities.map(e=>e.id)),works=[]
+  first(g,'hq').maxHp=first(g,'hq').hp=1e9
+  for(let i=0;i<2400;i++){
+    const metal=g.teams.map(t=>t.metal),progress=new Map(works.map(b=>[b.id,b.progress]))
+    g.step(.05)
+    for(const e of g.entities)if(!known.has(e.id)){
+      known.add(e.id)
+      if(!(e.team>0)||defs[e.type].unit)continue
+      works.push(e)
+      assert.ok(e.progress<.02)
+      assert.ok(metal[e.team]-g.teams[e.team].metal>defs[e.type].metal-5)
+    }
+    for(const b of works)if(b.progress>(progress.get(b.id)??b.progress))
+      assert.ok(g.entities.some(u=>u.team===b.team&&['architect','engineer'].includes(u.type)&&Math.hypot(u.x-b.x,u.z-b.z)<defs[b.type].radius+2.3),'Sin especialista no avanza')
+  }
+  assert.ok(works.length>=6)
 })

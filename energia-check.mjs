@@ -31,7 +31,7 @@ try{
  await look(solar.x,solar.z)
  const at=(await state()).entities.find(e=>e.id===solar.id).screen
  await page.mouse.click(at.x,at.y);await step(50)
- assert.match(await page.locator('#commands .info').innerText(),/Quedan 2 fuentes/)
+ assert.match(await page.locator('#commands .info').textContent(),/Quedan 2 fuentes/)
 
  // Tres fuerzas iniciales alcanzan para romper una fuente al comienzo de la partida.
  await page.keyboard.press('m')

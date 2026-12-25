@@ -260,7 +260,7 @@ export function createAudio(ctx,createRadio){
   // Reservar margen para las explosiones aun durante una descarga de disparos.
   if(e.type==='destroy'){
    if(hits.size>=22)return
-   if(['soldier','architect','engineer'].includes(e.kind)){play('impact',e,.1);return}
+   if(['soldier','gunner','architect','engineer'].includes(e.kind)){play('impact',e,.1);return}
    play('boom',e,e.kind==='drone' ? .35 : .59)
    if((e.kind==='heli'||e.kind==='drone')&&hits.size<22)
     play('cannon',e,.38,false,e.kind==='heli' ? .85 : .58)
@@ -270,7 +270,7 @@ export function createAudio(ctx,createRadio){
   if(e.type==='build')play('work',e,.16)
   if(e.type==='hammer'&&hits.size<12)play('work',e,.11)
   if(e.type==='shot'){
-   const heavy=e.weapon==='tank'||e.weapon==='tower'
+   const heavy=['tank','tower','gunner'].includes(e.weapon)
    // La energía sonora de la ráfaga se reparte entre sus disparos, con un solo impacto.
    play(heavy?'cannon':e.weapon==='soldier'?'rifle':'shot',e,(heavy ? .31 : .21)/Math.sqrt(e.rounds||1))
    if(!e.round&&Number.isFinite(e.tx)&&Number.isFinite(e.tz)&&hits.size<18)

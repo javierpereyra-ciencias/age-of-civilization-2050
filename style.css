@@ -75,3 +75,82 @@ article button{margin:4px}
 }
 #goal .grid{margin-left:12px;font-weight:700}
 #goal .grid svg{color:inherit;margin-right:4px;width:15px;vertical-align:-3px}
+.need{font-size:10.5px;line-height:1.25;white-space:pre-line;color:#ff9a8c}
+.need[data-state=yes]{color:var(--mint)}
+.need[data-state=wait]{color:#ffd36b}
+#tip .lack{color:#ff9a8c}#tip .lack b{color:#ff9a8c}#tip .ok{color:var(--mint)}
+/* Objetivos y etiquetas */
+html{overscroll-behavior:none}#world,#mini{touch-action:none}
+button,article{touch-action:manipulation}
+#quick button{flex-direction:column;gap:3px;padding:7px 4px;font-size:10.5px;font-weight:600}
+#quick button.on{background:var(--mint);color:#042328}
+body:not(.touch) #quick [data-act=area]{display:none}
+.foe{font-size:10.5px}
+#aim{left:0;top:0;width:0;height:0}
+#aim:before{content:'';position:absolute;left:-24px;top:-24px;width:48px;height:48px;border:2px solid #ff5a4c;border-radius:50%;box-shadow:0 0 0 2px #0008,inset 0 0 0 2px #0006}
+#aim:after{content:'◎ ' attr(data-text);position:absolute;left:50%;top:28px;transform:translateX(-50%);white-space:nowrap;background:#3a1216e6;color:#ffd2cc;font-size:12px;padding:3px 8px;border-radius:4px}
+#hover{left:0;top:0;background:#3a1216f0;color:#ffd2cc;border:1px solid #ff6d5f;font-size:13px;padding:4px 9px;border-radius:5px;white-space:nowrap}
+#commands{max-width:calc(100vw - var(--map) - 165px)}
+#tip{right:100px}
+/* Celular apaisado y tablet chica */
+@media(max-height:560px){
+ body{--gap:max(6px,env(safe-area-inset-left));--map:104px}
+ header,#tools{top:6px;height:42px;padding:0 10px}header .logo,header b{display:none}
+ #stats{margin-left:0}#stats span:first-child{border-left:0;padding-left:0}#stats span{font-size:14px;padding:0 8px;gap:5px}
+ #tools{padding:3px}#tools button{padding:9px}#time{font-size:13px}#time small{font-size:8.5px;letter-spacing:.4px}
+ #goal{top:53px;padding:5px 10px;font-size:12px}
+ #map,#commands,#quick{bottom:6px}
+ #map{padding:4px}
+ #quick{padding:3px;gap:1px}#quick button{padding:4px 3px;min-height:41px;font-size:9.5px;gap:1px}#quick svg{width:18px;height:18px}
+ #commands{left:calc(var(--map) + 14px + var(--gap));min-height:0;padding:6px;gap:8px;max-width:calc(100vw - var(--map) - 98px - 2*var(--gap))}
+ .info{width:122px}.info strong{font-size:18px;margin:1px 0}.sub{font-size:11px;line-height:1.25;max-height:42px;overflow:hidden}.vitals{margin:3px 0}
+ .actions{flex-wrap:nowrap;overflow-x:auto;touch-action:pan-x;scrollbar-width:none}
+ .actions button{flex:none;width:76px;min-height:66px;padding:5px 2px;gap:3px}.actions svg{width:20px;height:20px}
+ .tree .actions{display:flex}.tree .actions button{width:128px}
+ #tip{right:80px;padding:10px;font-size:13px;width:min(270px,50vw)}#tip p{margin:5px 0}
+ #toast{top:52px;font-size:13px;padding:7px 12px}
+ h1{font-size:min(8.2vw,17vh)}article.panel{padding:16px 20px}article h2{font-size:28px;margin:4px 0 10px}
+}
+/* Celular vertical */
+@media(max-width:600px) and (orientation:portrait){
+ body{--gap:8px;--map:118px;--dock:176px}
+ header,#tools{height:44px;padding:0 10px;top:max(8px,env(safe-area-inset-top))}
+ header{right:8px;justify-content:center}header .logo,header b{display:none}
+ #stats{margin:0;flex:1;justify-content:space-between}#stats span{padding:0 4px;font-size:14px;gap:5px;border:0}
+ #tools{top:calc(max(8px,env(safe-area-inset-top)) + 50px)}#time{font-size:13px;padding:0 6px}#time small{font-size:9px;letter-spacing:.5px}
+ #tools button{padding:11px 9px}
+ #goal{top:calc(max(8px,env(safe-area-inset-top)) + 100px);padding:8px 10px;font-size:12px}#goal .grid{margin-left:6px}
+ #commands{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));max-width:none;height:var(--dock);flex-direction:column;align-items:stretch;justify-content:space-between;gap:4px;padding:8px}
+ .info{width:auto}.info strong{font-size:20px;margin:1px 0}.sub{font-size:12px;line-height:1.25;max-height:30px;overflow:hidden}.vitals{margin:2px 0}
+ .actions,.tree .actions{display:flex;flex-wrap:nowrap;overflow-x:auto;touch-action:pan-x;scrollbar-width:none}
+ .actions button{flex:none;width:84px;min-height:76px}.tree .actions button{width:138px;min-height:60px}
+ #map,#quick{bottom:calc(var(--dock) + max(8px,env(safe-area-inset-bottom)) + 8px)}
+ #quick button{min-height:44px}
+ #tip{right:8px;left:8px;width:auto}
+ #toast{top:calc(max(8px,env(safe-area-inset-top)) + 194px);width:max-content;max-width:92vw;text-align:center}
+ h1{font-size:17vw}#intro .row{flex-wrap:wrap}#intro .row button{min-height:52px}
+ article.panel{padding:18px}
+}
+/* Vista despejada: la única del juego, tapa lo menos posible */
+.clean #goal{font-size:0;padding:6px 10px;gap:0;background:#071823b8;box-shadow:none}
+.clean #goal .grid{font-size:13px;margin-left:8px}
+.clean #aim:after{display:none}
+.clean #quick button{padding:8px}.clean #quick button span{display:none}
+.clean #commands{min-height:0;padding:8px 10px}
+.clean #commands:not(:has(.actions button)){padding:6px 10px}
+.clean .info .sub{display:none}
+.clean #commands.idle{display:none}
+.clean header,.clean #tools,.clean #commands,.clean #quick,.clean #map{background:#071823cc;box-shadow:none}
+.clean header .logo,.clean header b{display:none}.clean #stats{margin-left:0}.clean #stats span:first-child{border-left:0;padding-left:0}
+.clean .actions button{min-height:58px}
+.clean #tip{width:230px;padding:11px;font-size:13px}.clean #tip p{margin:5px 0}
+.clean #toast{top:calc(var(--gap) + 64px);padding:6px 13px;font-size:13px;background:#071823cc}
+@media(max-height:560px){.clean #quick button{padding:7px;min-height:41px;min-width:42px}.clean #toast{top:52px}}
+@media(max-width:600px) and (orientation:portrait){
+ body.clean{--dock:136px}
+ .clean #quick button{padding:10px}
+ .clean .actions button{min-height:72px}
+ .clean #commands.idle~#quick{bottom:max(8px,env(safe-area-inset-bottom))}
+ .clean #map:has(+#commands.idle){bottom:max(8px,env(safe-area-inset-bottom))}
+ .clean #toast{top:calc(max(8px,env(safe-area-inset-top)) + 144px)}
+}

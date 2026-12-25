@@ -2,11 +2,28 @@
 
 ## Empezar a jugar
 
-Abrí **Jugar.html** con doble clic en Chrome o Edge de escritorio, con WebGL 2 y aceleración gráfica. Incluye el juego, las fuentes y las licencias. Funciona sin instalar Node, iniciar un servidor o conectarse a internet. Usá teclado y mouse. La cámara inicial recorre el valle mientras elegís si iniciar o consultar la ayuda.
+Abrí **Jugar.html** con doble clic en Chrome o Edge de escritorio, con WebGL 2 y aceleración gráfica. Incluye el juego, las fuentes y las licencias. Funciona sin instalar Node, iniciar un servidor o conectarse a internet. Se juega con teclado y mouse o con los dedos. La cámara inicial recorre el valle mientras elegís si iniciar o consultar la ayuda.
 
 Esta edición experimental inicia en **Realista**. Pulsá **P** y hacé clic en **Gráficos** para alternar entre Realista, Cinematográfico y Rendimiento. Volvé a pulsar P para jugar. Para una GPU integrada empezá con 1280 × 720. El sonido se activa al iniciar y podés silenciarlo con el parlante.
 
 Abrí [el comparador local](comparativa/index.html) para contrastar las imágenes conceptuales con el juego o elegir Original y Realista en los desplegables. Consultá [Computación gráfica](COMPUTACION_GRAFICA.md) para estudiar el motor. El ZIP histórico Age-of-Civilization-2050.zip del repositorio pertenece a la primera etapa.
+
+## Celular y tablet
+
+La pantalla se adapta a tablet y a celular, vertical u horizontal. En horizontal se ve más mapa. Hay dos maneras de abrirlo:
+
+- **Por wifi.** En la computadora ejecutá `npm run compartir` y abrí en el celular la dirección que muestra. Ambos tienen que estar en la misma red. Si Windows pregunta, permití el acceso en redes privadas.
+- **En internet.** Subí `Jugar.html` a cualquier alojamiento de páginas y abrí el enlace.
+
+| Gesto | Acción |
+|---|---|
+| Tocar | Elegir. Con unidades elegidas, mover, atacar, extraer o reparar |
+| Arrastrar un dedo | Recorrer el mapa |
+| Dos dedos | Acercar, alejar y girar |
+| Mantener apretado | Dar la orden sin cambiar la selección |
+| Botón Varias y arrastrar | Rodear un grupo |
+
+En pantallas táctiles el juego empieza en Rendimiento. Podés cambiarlo desde la pausa.
 
 ## Valle Patagónico
 
@@ -49,6 +66,25 @@ No hace falta superar en fuerza a un rival para anularlo. La barra superior mues
 - El centro cívico conserva un generador mínimo: todavía forma mineros, especialistas y soldados, aunque muy despacio. Para ganar seguís teniendo que destruirlo.
 - Austral sigue las mismas reglas con una diferencia: vos sí podés salir del apagón construyendo una fuente.
 
+## Elegir qué atacar
+
+Todo se hace con el **clic izquierdo**:
+
+1. Clic en una unidad tuya, o un marco para varias. **M** elige todo el ejército.
+2. Clic en lo que querés destruir: una unidad o un edificio, como la eólica. El puntero avisa antes: «Atacar: Parque eólico · Carmín».
+
+Las tropas van a ese blanco y no cambian por los defensores. Un círculo rojo lo marca. Con **X** aparece la lista de objetivos por ciudad; el rayo ⚡ señala las fuentes de energía.
+
+## Reclutar para el ataque
+
+Pulsá **R** o el cohete de la derecha para abrir **Personal de guerra** desde cualquier lugar del mapa.
+
+1. Elegí con **Pedir de a** si cada clic encarga 1, 3 o 5 unidades.
+2. Hacé clic en la unidad. Soldados y artilleros salen del centro cívico. Blindados, transportes, drones y helicópteros salen de la fábrica y necesitan un ingeniero.
+3. Mirá el texto debajo de cada botón. En verde dice para cuántas alcanza. En rojo marca lo que falta: metal, cristal, plazas, fábrica o investigación. En amarillo, el pedido entra pero espera, por ejemplo por falta de ingeniero. Pasá el puntero para ver cómo resolver cada faltante.
+
+El **artillero** (75 de metal y 10 de cristal) dispara lento y desde lejos: 26 de daño a 9,5 de alcance, y un 40 % más contra edificios. Tiene poca vida, así que conviene llevar soldados o blindados adelante. Cada edificio admite hasta cinco pedidos en cola.
+
 ## Infantería y transporte
 
 Reclutá soldados en el centro cívico (45 de metal cada uno) y encargá un camión en la fábrica (90 de metal y 5 de cristal). Seleccioná hasta cuatro soldados y hacé clic derecho sobre el camión propio. Esperá a que aparezcan sus cuatro plazas ocupadas antes de moverlo si querés llevar el grupo completo. Los pasajeros conservan sus puntos de vida y ocupan población. No disparan desde el camión y se pierden si lo destruyen. Un ingeniero puede reparar el vehículo.
@@ -73,7 +109,8 @@ Las barras sobre las unidades y edificios muestran vida en el color de cada equi
 | Rueda sobre el terreno | Acercar o alejar |
 | Espacio / M | Centro cívico / ejército |
 | B / G / N | Recorrer arquitectos / ingenieros / mineros |
-| I / T / U | Seleccionar soldados a pie / recorrer camiones / desembarcar |
+| R / X | Reclutar / lista de objetivos |
+| I / T / U | Seleccionar infantería a pie / recorrer camiones / desembarcar |
 | L | Alternar todas las barras de vida o solo selección y daños |
 | Ctrl + 1 a 9 / 1 a 9 | Guardar o recuperar un grupo |
 | Esc | Cancelar colocación, deseleccionar o cerrar panel |
@@ -103,6 +140,6 @@ Con auriculares estéreo, iniciá la partida y dejá el helicóptero a un costad
 Para escuchar la actividad industrial, acercate a la fábrica y encargá un blindado. La prensa se oye mientras haya unidades en producción. En campo abierto se distinguen las ráfagas, las aves de día y los grillos de noche. Las fachadas producen reflejos breves y en la montaña los sonidos tardan más en apagarse.
 
 ### Radio de Austral
-Las voces en castellano rioplatense vienen incluidas en Jugar.html. Elegí un arquitecto con B o un blindado con el mouse. Probá tres selecciones rápidas del mismo tipo para escuchar una respuesta informal. Incluye «Che, boludo, ¿qué pasa?». Hay una espera de 20 segundos entre bromas.
+Las voces en castellano rioplatense vienen incluidas en Jugar.html. Si explota algo tuyo en la base, la central grita «¡Defiendan, boludos!». Esa frase es una toma provisoria con voz sintética mexicana de Windows. Elegí un arquitecto con B o un blindado con el mouse. Probá tres selecciones rápidas del mismo tipo para escuchar una respuesta informal. Incluye «Che, boludo, ¿qué pasa?». Hay una espera de 20 segundos entre bromas.
 
 Con M seleccionás el ejército. Si hay unidades terrestres y aéreas en el grupo, ambas tripulaciones se turnan al responder a tus órdenes. Dejá terminar cada respuesta para escuchar la siguiente. La central anuncia ataques, obras, unidades, investigaciones, problemas de energía y el resultado de la partida. El parlante controla también las voces.

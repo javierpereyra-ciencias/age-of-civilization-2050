@@ -17,7 +17,7 @@ export function createView(g){
  const canvas=document.querySelector('#world'),mini=document.querySelector('#mini')
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
  const study=new URLSearchParams(location.search).get('perfil')
- let profile=profiles.find(p=>p.id===study)||profiles[1]
+ let profile=profiles.find(p=>p.id===study)||profiles[matchMedia('(pointer:coarse)').matches?0:1]
  const neutral=study==='neutro'
  const post=optics(renderer)
  renderer.toneMapping=neutral?T.NeutralToneMapping:T.ACESFilmicToneMapping
@@ -42,9 +42,9 @@ export function createView(g){
  const items=new Map(),ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0)
  const layer=document.querySelector('#bars'),visibleBars=[],placed=[],anchor=new T.Vector3()
  const heights={hq:10.8,factory:4,lab:4,house:3,solar:1.3,wind:7.7,hydro:2.4,nuclear:3.5,tower:4.5,
-  worker:1.15,tank:1.4,heli:1.2,drone:.55,truck:1.72,soldier:1.32,architect:1.36,engineer:1.36}
- let allBars=true
- function toggleBars(){return allBars=!allBars}
+  worker:1.15,tank:1.4,heli:1.2,drone:.55,truck:1.72,soldier:1.32,gunner:1.5,architect:1.36,engineer:1.36}
+ let allBars=false
+ function toggleBars(on=!allBars){return allBars=on}
  function healthBar(item,active,d){
   const e=item.e
   anchor.copy(item.mesh.position)
@@ -127,7 +127,7 @@ export function createView(g){
    const from=pos(e.fromId,e.x,e.z),to=pos(e.toId,e.tx,e.tz),spread=e.rounds>1?.5:.15
    for(const k of ['x','y','z'])to[k]+=(Math.random()-.5)*spread
    // Cada bala es un trazo corto que viaja. Los cañones usan uno más largo y otro fogonazo.
-   const heavy=e.weapon==='tank'||e.weapon==='tower'
+   const heavy=['tank','tower','gunner'].includes(e.weapon)
    o=new T.Line(new T.BufferGeometry().setFromPoints([from,from]),new T.LineBasicMaterial({color:c,transparent:true}))
    o.frustumCulled=false
    o.userData.flight={from,to,tail:heavy?.5:.28}
