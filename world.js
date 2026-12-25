@@ -1,10 +1,23 @@
-export const river=z=>60+3*Math.sin(z*.105)+1.3*Math.sin(z*.22)
-export const bridge=z=>[25,60,95].some(p=>Math.abs(p-z)<=3)
-const peaks=[[7,6,14],[22,1,12],[41,7,10],[5,37,9],[6,85,9],[30,117,13],[9,111,15],[48,110,7],[77,4,11],[105,2,13],[118,14,9],[115,56,14],[105,62,8],[81,58,7],[113,109,13],[89,119,10],[41,36,5],[39,85,6]]
+// El fragmento de la URL también funciona en el HTML autónomo abierto desde disco.
+export const cordillera=globalThis.location?.hash==='#cordillera'
+export const size=cordillera?160:120
+export const crossings=cordillera?[24,80,136]:[25,60,95]
+export const bases=cordillera?
+ [{x:29,z:80},{x:128,z:33,post:{x:127,z:51}},{x:128,z:127,post:{x:127,z:109}}]:
+ [{x:28,z:60},{x:94,z:28,post:{x:94,z:46.5}},{x:94,z:92,post:{x:108,z:76}}]
+export const river=z=>size/2+3*Math.sin(z*.105)+1.3*Math.sin(z*.22)
+export const bridge=z=>crossings.some(p=>Math.abs(p-z)<=3)
+const peaks=cordillera?[
+ [54,50,14],[45,49,9],[60,55,8],[108,55,12],[103,49,8],
+ [54,110,14],[45,111,9],[60,105,8],[108,105,12],[103,111,8],
+ [7,8,16],[38,2,13],[62,3,11],[110,2,14],[154,5,19],[158,53,14],
+ [6,151,17],[38,158,13],[62,157,11],[110,158,14],[154,155,19],[158,107,14],
+ [3,43,13],[3,117,13],[152,80,15]
+]:[[7,6,14],[22,1,12],[41,7,10],[5,37,9],[6,85,9],[30,117,13],[9,111,15],[48,110,7],[77,4,11],[105,2,13],[118,14,9],[115,56,14],[105,62,8],[81,58,7],[113,109,13],[89,119,10],[41,36,5],[39,85,6]]
 export function mountain(x,z){
  let h=0
  for(const [a,b,r] of peaks) h=Math.max(h,r-Math.hypot(x-a,z-b))
  return h*(.93+.12*Math.sin(x*1.3+z)+.13*Math.sin(.9*z-x*.55))
 }
 export const height=(x,z)=>Math.abs(x-river(z))<5 ? Math.max(-1.5,Math.abs(x-river(z))-5) : mountain(x,z)
-export const blocked=(x,z)=>x<0||z<0||x>120||z>120||(!bridge(z)&&Math.abs(x-river(z))<4.6)||mountain(x,z)>.4
+export const blocked=(x,z)=>x<0||z<0||x>size||z>size||(!bridge(z)&&Math.abs(x-river(z))<4.6)||mountain(x,z)>.4

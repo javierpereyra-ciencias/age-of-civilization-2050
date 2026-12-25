@@ -73,5 +73,11 @@ try{
  await page.screenshot({path:'output/victory.jpg'})
  assert.equal((await state()).winner,0)
  assert.deepEqual(errors,[])
+ if(!historic){
+  await page.click('[data-act=next]')
+  await page.waitForFunction(()=>JSON.parse(window.render_game_to_text?.()||'{}').map?.id==='cordillera')
+  assert.equal((await state()).mode,'intro')
+  assert.deepEqual(errors,[])
+ }
  console.log('Victoria desde la interfaz')
 }finally{await browser.close()}

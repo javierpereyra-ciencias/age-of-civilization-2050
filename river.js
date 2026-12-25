@@ -1,7 +1,8 @@
 import * as T from 'three'
-import {river} from './world.js'
+import {river,size as worldSize,crossings,cordillera} from './world.js'
 
-const crossings = [25,60,95]
+const [north,middle,south]=crossings
+const reach=worldSize+102
 const mirrors=new WeakMap()
 const waterLevel=-.45
 
@@ -9,7 +10,7 @@ const waterLevel=-.45
 // cuando se ve tierra firme. La cota incluye el desplazamiento de las olas.
 function createMirror(surface){
   const reaches=[]
-  for(let z=-51;z<171;z+=5){
+  for(let z=-51;z<worldSize+51;z+=5){
     const area=new T.Box3()
     for(let j=0;j<=5;j++)area.expandByPoint(new T.Vector3(river(z+j),waterLevel,z+j))
     reaches.push(area.expandByVector(new T.Vector3(5,.04,.03)))
@@ -81,7 +82,7 @@ export function reflectRiver(renderer,scene,cam,profile,t){
     for(const obj of scene.children){
       if(!obj.visible)continue
       if(obj===m.surface||obj.material?.transparent||obj.isPoints||obj.isLine||
-        (obj.userData.entity&&Math.abs(obj.position.x-60)>(budget?10:22))){
+        (obj.userData.entity&&Math.abs(obj.position.x-worldSize/2)>(budget?10:22))){
         obj.visible=false
         m.hidden.push(obj)
       }
@@ -170,10 +171,10 @@ function gravel(){
 }
 
 function water(scene,field,clock,day){
-  const g=new T.PlaneGeometry(9.8,222,12,444)
+  const g=new T.PlaneGeometry(9.8,reach,12,2*reach)
   const p=g.attributes.position
   for(let i=0;i<p.count;i++){
-    const z=60-p.getY(i)
+    const z=worldSize/2-p.getY(i)
     p.setXYZ(i,river(z)+p.getX(i),-.45,z)
   }
   g.computeVertexNormals()
@@ -218,7 +219,7 @@ function water(scene,field,clock,day){
       vec3 transmittance=exp(-depth*vec3(1.5,.91,.98));
       float stone=texture2D(stones,(q+.16*ripple)*.146).r;
       vec3 bed=vec3(.48,.55,.39)*stone*(.68+.82*grain.b);
-      vec3 deep=vec3(.003,.058,.074)*(.29+.66*swell.b+.45*crossFlow.b+.22*flecks.b);
+      vec3 deep=${cordillera?'vec3(.008,.129,.169)':'vec3(.003,.058,.074)'}*(.29+.66*swell.b+.45*crossFlow.b+.22*flecks.b);
       vec3 body=mix(deep,bed,transmittance);
       float crest=abs(.38*flecks.b+.32*crossFlow.b+.3*swell.b-.651);
       float foam=(1.-smoothstep(.003,.046,crest))*smoothstep(.41,.86,grain.b+.36*(flecks.a-.5));
@@ -246,7 +247,7 @@ function water(scene,field,clock,day){
       float glitter=smoothstep(.31,.51,ripple.x-ripple.y)*smoothstep(.54,.79,grain.a);
       outgoingLight+=riverDay*glitter*vec3(2.9,2.65,2.2);
       float zHit=q.y+.31*reflected.z/max(reflected.y,.14);
-      float bridgeDist=min(abs(zHit-25.),min(abs(zHit-60.),abs(zHit-95.)));
+      float bridgeDist=min(abs(zHit-${north}.),min(abs(zHit-${middle}.),abs(zHit-${south}.)));
       outgoingLight*=.32+.68*smoothstep(3.12,3.62,bridgeDist);
       float spill=exp(-2.6*abs(bridgeDist-3.45))*smoothstep(.4,.95,flecks.b);
       outgoingLight+=vec3(.22,.112,.04)*spill*(1.-riverDay)*smoothstep(1.1,4.55,bank);
@@ -348,14 +349,14 @@ function bridges(scene,field,day){
     s.fragmentShader='uniform sampler2D grit; uniform float riverDay; varying vec3 deck;\n'+s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec4 patina=texture2D(grit,deck.xz*.36);
-      float distLane=abs(mod(deck.z-7.5,35.)-17.5);
+      float distLane=min(abs(deck.z-${north}.),min(abs(deck.z-${middle}.),abs(deck.z-${south}.)));
       float tracks=1.-smoothstep(.10,.45,abs(abs(distLane-1.27)-.475));
       float asphalt=step(.039,deck.y)*step(deck.y,.042);
       vec4 dust=texture2D(grit,deck.xz*vec2(.068,.94));
       vec4 chips=texture2D(grit,deck.xz*.227+deck.y*.235);
       diffuseColor.rgb*=(.56+.38*patina.b+.54*chips.a)*(1.-asphalt*tracks*.29);
       // Cuatro manchas de luz por tablero sin doce PointLight adicionales.
-      float cx=deck.z<42.5?${river(25)}:(deck.z<77.5?${river(60)}:${river(95)});
+      float cx=deck.z<${((north+middle)/2).toFixed(1)}?${river(north)}:(deck.z<${((middle+south)/2).toFixed(1)}?${river(middle)}:${river(south)});
       float shoulder=smoothstep(4.3,7.08,abs(deck.x-cx)+.6*(dust.b-.5));
       float seam=abs(fract((deck.x-cx)*.5+.017*patina.b)-.5);
       float joint=1.-smoothstep(.003,.016,seam);

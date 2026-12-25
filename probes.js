@@ -1,11 +1,11 @@
 import * as T from 'three'
-import {mountain,river} from './world.js'
+import {mountain,river,size} from './world.js'
 import {defs} from './sim.js'
 
 // Sondas sobre el plano XZ. Cada celda contiene una aproximación de cielo
 // visible y transferencia difusa local, en unidades de irradiancia lineal.
 export function probeField(scene,lamps,enabled=true){
- const N=128,S=N*N,dirs=16
+ const N=size+8,S=N*N,dirs=16
  const alpha=new Float32Array(S),source=new Float32Array(S)
  const terrain=new Float32Array(S),rgb=new Uint8Array(S*3),height=new Float32Array(S)
  const data=new Uint8Array(S*4),occluders=new Uint8Array(S)
@@ -32,7 +32,7 @@ export function probeField(scene,lamps,enabled=true){
    spill[idx(i,j)]+=Math.exp(-.55*((i-x)**2+(j-z)**2))
   }
  }
- for(let z=-4;z<124;z++)for(let x=-4;x<124;x++)terrain[idx(x,z)]=mountain(x,z)
+ for(let z=-4;z<size+4;z++)for(let x=-4;x<size+4;x++)terrain[idx(x,z)]=mountain(x,z)
  // Se toma una muestra de la copa por grupo de vértices. La geometría
  // despejada durante la construcción queda bajo el suelo.
  function bake(entities){
@@ -40,7 +40,7 @@ export function probeField(scene,lamps,enabled=true){
   const trees=scene.getObjectByName('Bosque andino y pastizal')?.geometry.attributes.position
   if(trees)for(let i=0;i<trees.count;i+=9){
    const x=Math.round(trees.getX(i)),z=Math.round(trees.getZ(i)),y=trees.getY(i)
-   if(x<0||x>120||z<0||z>120)continue
+   if(x<0||x>size||z<0||z>size)continue
    const k=idx(x,z)
    if(y>height[k]+.12){height[k]=y;occluders[k]=1}
   }
@@ -52,7 +52,7 @@ export function probeField(scene,lamps,enabled=true){
     const k=idx(x,z);height[k]=h;occluders[k]=2
    }
   }
-  for(let z=-4;z<124;z++)for(let x=-4;x<124;x++){
+  for(let z=-4;z<size+4;z++)for(let x=-4;x<size+4;x++){
    const k=idx(x,z)
    const albedo=occluders[k]===2?[86,103,115]:occluders[k]===1?[22,35,10]:
     terrain[k]>.2?[54,49,44]:Math.abs(x-river(z))<4.5?[7,38,45]:[62,55,28]
@@ -170,7 +170,7 @@ export function probeField(scene,lamps,enabled=true){
        for(int n=0;n<14;n++){
         float u=float(n);
         vec3 q=australWorld+ray*(1.55+u*(.54+.055*u));
-        vec2 uv=(q.xz+4.5)/128.;
+        vec2 uv=(q.xz+4.5)/${N}.;
         vec4 hit=texture2D(cityField,uv);
         if(hit.a*15.9375>=q.y){
          vec4 light=texture2D(localField,uv);
@@ -183,7 +183,7 @@ export function probeField(scene,lamps,enabled=true){
       }
     `).replace('#include <lights_fragment_end>',`
      vec3 oriented=transformDirectionByInverseViewMatrix(normal,viewMatrix);
-     vec2 probeUV=(australWorld.xz+1.05*oriented.xz+4.5)/128.;
+     vec2 probeUV=(australWorld.xz+1.05*oriented.xz+4.5)/${N}.;
      vec4 local=texture2D(localField,probeUV);
      float amount=localGain*(1.-smoothstep(1.5,9.,australWorld.y));
      float skyOpen=mix(1.,local.a,amount);

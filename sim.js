@@ -26,7 +26,7 @@ function pop(heap) {
   }
   return head[1]
 }
-import {blocked, river, bridge} from './world.js'
+import {blocked, river, bridge, size, crossings, bases, cordillera} from './world.js'
 const buildings = ['house','solar','wind','hydro','factory','lab','nuclear']
 // Oficios a pie. Cada uno tiene tareas exclusivas.
 export const crew = ['worker','architect','engineer']
@@ -91,10 +91,8 @@ const skyTime=55,skyBlend=12
 export const hammerTime=.8,hammerHeal=9,calmTime=15
 const dist = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const radius = e => defs[e.type].radius
-const within = (x,z,r=1) => x >= r && z >= r && x <= 120-r && z <= 120-r
-// post es el campo abierto donde forma el ejército rival entre oleadas.
-const bases = [{x:28,z:60},{x:94,z:28,post:{x:94,z:46.5}},{x:94,z:92,post:{x:108,z:76}}]
-const N = 121, count = N*N
+const within = (x,z,r=1) => x >= r && z >= r && x <= size-r && z <= size-r
+const N = size+1, count = N*N
 const code = (x,z) => Math.round(z)*N + Math.round(x)
 const decode = k => ({x:k%N,z:Math.floor(k/N)})
 function route(grid, from, to, air) {
@@ -133,7 +131,7 @@ function route(grid, from, to, air) {
 }
 function nearestOpen(grid, point) {
   const cx=Math.round(point.x),cz=Math.round(point.z)
-  for(let r=0;r<121;r++) {
+  for(let r=0;r<N;r++) {
     let best=null, min=Infinity
     for(let i=-r;i<=r;i++) for(let j=-r;j<=r;j++){
       if(Math.max(Math.abs(i),Math.abs(j))!==r) continue
@@ -156,7 +154,7 @@ export function createGame(seed=0) {
   const entities=[], events=[], byId=new Map()
   const teams=bases.map((b,i)=>({
     metal:365,crystal:125,power:0,demand:0,pop:0,cap:0,tech:[],alive:true,
-    wave:i===1?115:185, nextBuild:15+i*9, reserved:0
+    wave:(i===1?115:185)-(cordillera?10:0), nextBuild:15+i*9, reserved:0
   }))
   // Las órdenes de interfaz solo operan sobre el equipo local. Los rivales
   // llaman las mismas reglas de costo, proximidad y tiempo desde manage().
@@ -201,7 +199,7 @@ export function createGame(seed=0) {
     w.kind=sky
     for(const p of ['cloud','rain','wind']) w[p]=skies[before][p]+(skies[sky][p]-skies[before][p])*k
     if(w.rain>.8&&g.time>=boltAt) {
-      if(boltAt) emit('lightning',{x:20+80*random(),z:20+80*random(),team:-1,id:0})
+      if(boltAt) emit('lightning',{x:20+(size-40)*random(),z:20+(size-40)*random(),team:-1,id:0})
       boltAt=g.time+7+8*random()
     }
   }
@@ -390,6 +388,15 @@ export function createGame(seed=0) {
     u.dest=dest
     u.path=[]
     u.repath=0
+    if(u.via) u.via=null
+  }
+  // El punto intermedio está dentro del puente, hacia la orilla de salida.
+  // La orden conserva su destino o blanco, incluso al recalcular el camino.
+  function crossingOrder(u,z,goal) {
+    if(!cordillera||defs[u.type].air||!crossings.includes(z)||!goal)return
+    const side=Math.sign(goal.x-river(goal.z))
+    if(side*(u.x-river(u.z))>=0)return
+    u.via={x:Math.round(river(z))+side*4,z}
   }
   // Los pasajeros no participan de los disparos, la selección ni la separación.
   // Se conserva el objeto original para mantener su vida e identidad.
@@ -420,7 +427,7 @@ export function createGame(seed=0) {
     }
     truck.cargo.length=0
   }
-  function order(ids,x,z,targetId) {
+  function order(ids,x,z,targetId,viaZ) {
     if(g.winner!==null) return 'Partida terminada'
     const target=byId.get(targetId)
     const units=ids.map(id=>byId.get(id)).filter(u=>u&&defs[u.type].unit&&u.team===0)
@@ -450,12 +457,13 @@ export function createGame(seed=0) {
       else if(job) assign(u,job,target)
       else if(defs[u.type].hit&&target?.team>0) assign(u,'attack',target)
       else {
-        const clamp=v=>Math.min(119,Math.max(1,v))
+        const clamp=v=>Math.min(size-1,Math.max(1,v))
         const p={x:clamp(x+2*(n%cols)-(cols-1)),z:clamp(z+2*Math.floor(n/cols)-(Math.ceil(units.length/cols)-1))}
         assign(u,'move',null,defs[u.type].air?p:nearestOpen(grid,p))
         u.hold=true
         n++
       }
+      if(viaZ!=null&&(u.task==='move'||u.task==='attack')) crossingOrder(u,viaZ,u.dest||target)
     }
   }
   // Tarea que un especialista puede hacer sobre un objetivo propio, o nada.
@@ -497,13 +505,23 @@ export function createGame(seed=0) {
     return true
   }
   function navigate(e,v,reach,dt) {
+    if(e.via&&dist(e,e.via)<1.8){
+      e.via=e.via.flank||null
+      e.repath=0
+    }
     if(e.repath<=0||e.revision!==revision) {
-      e.path=plan(e,v,reach)
-      e.repath=e.task==='attack'||defs[v.type]?.unit?1:15
+      e.path=e.via?plan(e,e.via,0):plan(e,v,reach)
+      e.repath=!e.via&&(e.task==='attack'||defs[v.type]?.unit)?1:15
       e.revision=revision
     }
     e.repath-=dt
     if(!e.path.length) {
+      if(e.via){
+        // Un edificio nuevo puede cerrar el paso a la posición de flanqueo.
+        e.via=null
+        e.repath=0
+        return
+      }
       if(e.task==='move') assign(e)
       return
     }
@@ -697,7 +715,17 @@ export function createGame(seed=0) {
       // Conservá una escolta de infantería aun en las primeras oleadas pequeñas.
       const infantry=ready.findIndex(u=>u.type==='soldier')
       if(infantry>1) ready.splice(1,0,ready.splice(infantry,1)[0])
-      ready.slice(0,Math.min(7,2+Math.floor((g.time-100)/140))).forEach(u=>assign(u,'attack',target))
+      const wave=ready.slice(0,Math.min(7,2+Math.floor((g.time-100)/140)))
+      for(const u of wave){
+        assign(u,'attack',target)
+        if(!cordillera) continue
+        // Alternan los tres accesos. Los flancos rodean la sierra por fuera
+        // para llegar a la capital por el norte o el sur en vez de por el este.
+        const z=crossings[t.front??(i===1?0:2)]
+        crossingOrder(u,z,target)
+        if(u.via&&z!==target.z)u.via.flank=nearestOpen(grid,{x:target.x+3,z:target.z+Math.sign(z-target.z)*27})
+      }
+      if(cordillera)t.front=((t.front??(i===1?0:2))+1)%crossings.length
       t.wave=g.time+145
     }
     muster(army,base.post)
@@ -792,7 +820,15 @@ export function createGame(seed=0) {
     spawn('tank',i,x+4,z+4)
     if(!i) spawn('heli',i,x+3,z-7)
   })
-  for(const [x,z] of [[15,22],[28,28],[45,19],[50,71],[26,96],[45,100],[74,10],[87,44],[101,74],[76,108],[104,98],[68,52]]) {
+  // Dos yacimientos por margen en cada paso, más reservas en los valles laterales.
+  const deposits=cordillera?[
+    ...crossings.flatMap(z=>[-1,1].flatMap(side=>[
+      [Math.round(river(z))+side*13,z-6],[Math.round(river(z))+side*14,z+7]
+    ])),
+    [27,29],[36,40],[27,131],[36,120],[48,69],[48,92],[123,72],[123,89],
+    [143,20],[143,139],[106,19],[106,142]
+  ]:[[15,22],[28,28],[45,19],[50,71],[26,96],[45,100],[74,10],[87,44],[101,74],[76,108],[104,98],[68,52]]
+  for(const [x,z] of deposits) {
     if(!blocked(x,z)&&entities.every(b=>dist({x,z},b)>radius(b)+2))
       spawn(z%2?'crystal':'metal',-1,x,z)
   }

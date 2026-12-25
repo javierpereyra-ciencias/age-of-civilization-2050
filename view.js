@@ -9,7 +9,7 @@ import {terrain} from './terrain.js'
 import {model,modelLight} from './models.js'
 import {environment,optics,profiles} from './optics.js'
 import {defs,isSource,hammerTime} from './sim.js'
-import {river,mountain,bridge} from './world.js'
+import {river,mountain,bridge,size,bases,cordillera} from './world.js'
 
 export const colors=['#56ffd1','#ff554d','#cc83ff']
 export const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
@@ -38,7 +38,7 @@ export function createView(g){
  if(post.canHDR)scene.environment=environment(renderer)
  const temp=new T.Color(),dir=new T.Vector3()
  const update=terrain(scene,g.entities),urban=district(scene,g.entities),steam=industry(scene),field=probeField(scene,urban.sources,study!=='sinSondas')
- const focus={x:29,z:60,a:.55,d:39}
+ const focus={x:29,z:bases[0].z,a:.55,d:39}
  const items=new Map(),ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0)
  const layer=document.querySelector('#bars'),visibleBars=[],placed=[],anchor=new T.Vector3()
  const heights={hq:10.8,factory:4,lab:4,house:3,solar:1.3,wind:7.7,hydro:2.4,nuclear:3.5,tower:4.5,turret:1.49,
@@ -206,15 +206,19 @@ export function createView(g){
   return {x:(p.x+1)*innerWidth/2,y:(1-p.y)*innerHeight/2}
  }
  const base=document.createElement('canvas')
- base.width=base.height=240
+ base.width=base.height=mini.width=mini.height=size*2
  const ctx=base.getContext('2d'),m=mini.getContext('2d')
- for(let x=0;x<240;x++)for(let z=0;z<240;z++){
+ for(let x=0;x<base.width;x++)for(let z=0;z<base.height;z++){
   const h=mountain(x/2,z/2)
   ctx.fillStyle=Math.abs(x/2-river(z/2))<4.5?(bridge(z/2)?'#85a6a2':'#2376a2'):h>0?(h>6?'#96aaa8':'#576d70'):'#234b43'
   ctx.fillRect(x,z,1,1)
  }
  function minimap(){
   m.drawImage(base,0,0)
+  if(focus.viaZ!=null){
+   m.save();m.strokeStyle='#ffdc62';m.lineWidth=4
+   m.beginPath();m.arc(2*river(focus.viaZ),2*focus.viaZ,12,0,7);m.stroke();m.restore()
+  }
   for(const e of g.entities){
    const r=e.type==='hq'?7:e.team<0?2:defs[e.type].unit?2.6:4
    m.fillStyle=colors[e.team]||(e.type==='metal'?'#ffb87b':'#65dfff')
@@ -240,7 +244,8 @@ export function createView(g){
    const k=Math.pow(Math.max(0,1-t/8),3)
    a=.6+Math.sin(t*.115)*.22-1.1*k
    d=31+32*k;b=.45+.18*k
-   x=28-6.3*Math.cos(a);z=60+6.3*Math.sin(a)
+   x=bases[0].x-6.3*Math.cos(a);z=bases[0].z+6.3*Math.sin(a)
+   if(cordillera){x+=44*k;z-=39*k;d+=12*k}
   }
   const y=intro?2.7:1.1+Math.max(0,23-d)*.15
   cam.position.set(x+d*Math.sin(a)*Math.cos(b),y+d*Math.sin(b),z+d*Math.cos(a)*Math.cos(b))

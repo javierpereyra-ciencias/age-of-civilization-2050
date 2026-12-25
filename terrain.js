@@ -3,7 +3,7 @@ import {noise,groundMaterial,boulderMaterial} from './biomeGround.js'
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 import {canopy} from './biomeCanopy.js'
 import * as T from 'three'
-import {river, height, bridge} from './world.js'
+import {river,height,bridge,size,crossings,cordillera,bases} from './world.js'
 import {defs} from './sim.js'
 
 // La semilla fija mantiene las mismas costas y bosques en cada partida.
@@ -19,11 +19,11 @@ const mix = (a,b,t) => a + (b-a)*t
 const color = h => new T.Color(h)
 
 function relief(x,z) {
-  const margin=max(0,-x,-z,x-120,z-120)
+  const margin=max(0,-x,-z,x-size,z-size)
   const base=height(x,z)
   if(!margin && base<=0) return base
   const folds=.4*noise(.04*x,.04*z)+.32*noise(.082*x,.087*z)+.28*noise(.18*x,.18*z)
-  const wall=sat((margin-3)/35)*(5+24*folds)*sat((abs(x-river(z))-5)/14)
+  const wall=sat((margin-3)/35)*(5+24*folds)*sat((abs(x-river(z))-5)/14)*(cordillera?1.36:1)
   // El fondo es más accidentado que la zona jugable. Se conserva la planta
   // de las montañas que usa A*, incluidos los pasos entre dos laderas.
   const h=base+wall
@@ -32,7 +32,20 @@ function relief(x,z) {
   return max(.02,h+sat(h*.52)*((ridge-.56)*1.88+(noise(x*.82,z*.81)-.5)*.93))
 }
 // Caminos de ripio que cruzan el valle entre los centros de población.
-const roads=[
+function mountainRoads(){
+  const [home,north,south]=bases,[upper,center,lower]=crossings
+  // Los dos ramales occidentales rodean los macizos por fuera y vuelven
+  // al río por corredores anchos. Los orientales convergen en la retaguardia.
+  const junction=[126,center]
+  const result=[[[home.x,home.z],[44,center],[60,center],[92,center],[112,center],junction]]
+  for(const [z,base,side] of [[upper,north,-1],[lower,south,1]]){
+    result.push([[home.x,home.z],[31,center+side*16],[31,z-side*9],[33,z-side*3],
+      [39,z],[65,z],[100,z],[113,z-side*2],[base.x,base.z]])
+    result.push([junction,[126,center+side*16],[129,center+side*31],[base.x,base.z]])
+  }
+  return result
+}
+const roads=cordillera?mountainRoads():[
   [[28,60],[35,61],[44,61],[51,60],[70,60],[72,58],[72,40],[76,30],[80,27]],
   [[72,58],[71,64],[74,72],[78,88],[81,93]],
   [[44,61],[46,57],[48,47],[49,33],[51,27],[55,25],[72,25],[80,27],[94,28]],
@@ -43,7 +56,7 @@ const segments=roads.flatMap(path=>path.slice(1).map(([a,b],i)=>{
   return {x,z,dx,dz,inv:1/(dx*dx+dz*dz)}
 }))
 function trail(x,z) {
-  if(x<25||x>97||z<22||z>98) return 100
+  if(cordillera?(x<24||x>134||z<18||z>142):(x<25||x>97||z<22||z>98))return 100
   let d2=100
   for(const seg of segments){
     const a=x-seg.x, b=z-seg.z
@@ -68,10 +81,10 @@ export function terrain(scene,entities=[]) {
   const flow=waterways(scene)
   const roots=[], leaves=canopy(randomGenerator(1835))
   const towns=entities.filter(e=>e.type==='hq')
-  const portals=[25,60,95].map(z=>({z,x:river(z)}))
+  const portals=crossings.map(z=>({z,x:river(z)}))
   // El ensanche pertenece sólo al eje del puente, sin deformar los cruces.
   function roadDistance(x,z){
-    let d=trail(x,z)
+    let d=trail(x,z)/(cordillera?1.55:1)
     for(const p of portals){
       const dx=abs(x-p.x),dz=abs(z-p.z)
       if(dz>5||dx>12)continue
@@ -112,16 +125,17 @@ export function terrain(scene,entities=[]) {
     roots.push([x,z,h*(broad?.52:.37),start,leaves.count(),false,1])
   }
   // Rodales de distinta edad y densidad, con corredores abiertos cerca de los depósitos.
-  const clusters=[[16,52],[37,48],[20,71],[42,70],[11,64],[33,76],[44,55],[27,45],[9,47],[12,56],[26,49],[39,72]]
-  for(let i=0;i<157;i++) {
-    const x=range(-12,132),z=range(-12,132)
-    if(hypot(x-28,z-60)>23)clusters.push([x,z])
+  const clusters=cordillera?[[16,68],[15,86],[39,68],[42,94],[26,96],[16,93],[40,56],[43,110],[63,61],[62,101],[117,69],[118,91]]:
+    [[16,52],[37,48],[20,71],[42,70],[11,64],[33,76],[44,55],[27,45],[9,47],[12,56],[26,49],[39,72]]
+  for(let i=0;i<(cordillera?205:157);i++) {
+    const x=range(-12,size+12),z=range(-12,size+12)
+    if(hypot(x-bases[0].x,z-bases[0].z)>23)clusters.push([x,z])
   }
   for(const [cx,cz] of clusters){
-    const count=range(8,23),broad=rng()<.36
+    const count=range(8,23),broad=rng()<(cordillera?.075:.36)
     for(let j=0;j<count;j++){
       const x=cx+range(-5,5),z=cz+range(-5,5),y=relief(x,z)
-      if(abs(x-river(z))<5.6||trail(x,z)<1.92||y>2.85||y<-.1||!clear(x,z,1.6))continue
+      if(abs(x-river(z))<5.6||trail(x,z)<(cordillera?3.65:1.92)||y>2.85||y<-.1||!clear(x,z,1.6))continue
       if(roots.some(([a,b])=>(x-a)**2+(z-b)**2<1.04))continue
       const near=entities.some(e=>hypot(x-e.x,z-e.z)<10)
       if(rng()<.09)stone(x,y,z,range(.21,.65))
@@ -130,8 +144,8 @@ export function terrain(scene,entities=[]) {
   }
   // Macizos en los claros y en torno a las laderas.
   for(let i=0;i<540;i++){
-    const x=range(0,120),z=range(0,120)
-    if(!clear(x,z,.85)||abs(x-river(z))<6||trail(x,z)<2||height(x,z)>1.2)continue
+    const x=range(0,size),z=range(0,size)
+    if(!clear(x,z,.85)||abs(x-river(z))<6||trail(x,z)<(cordillera?3.25:2)||height(x,z)>1.2)continue
     const n=range(1,4)
     for(let j=0;j<n;j++){
       const a=x+range(-.63,.63),b=z+range(-.63,.63)
@@ -139,10 +153,10 @@ export function terrain(scene,entities=[]) {
     }
   }
   for(let i=0;i<880;i++){
-    const z=range(-4,124),side=choose([-1,1]),x=river(z)+side*range(4.23,5.48)
+    const z=range(-4,size+4),side=choose([-1,1]),x=river(z)+side*range(4.23,5.48)
     if(bridge(z)||crossing(x,z,.54))continue
-    const size=.093+rng()**2*.58
-    stone(x,max(-.58,relief(x,z)),z,size)
+    const radius=.093+rng()**2*.58
+    stone(x,max(-.58,relief(x,z)),z,radius)
     const count=range(0,3)
     for(let j=0;j<count;j++){
       const a=x+range(-.56,.56),b=z+range(-.41,.41)
@@ -151,8 +165,8 @@ export function terrain(scene,entities=[]) {
     if(rng()<.16)tree(x+side*.96,0,z,range(.57,1.24),true)
   }
   for(let i=0;i<460;i++){
-    const x=range(0,120),z=range(0,120)
-    if(abs(x-river(z))<6||!clear(x,z,1.1)||trail(x,z)<1.5)continue
+    const x=range(0,size),z=range(0,size)
+    if(abs(x-river(z))<6||!clear(x,z,1.1)||trail(x,z)<(cordillera?2.65:1.5))continue
     const h=relief(x,z)
     if(h>5||h<.1&&rng()<.8)continue
     stone(x,h,z,h>.2?range(.43,1.18):range(.16,.37))
@@ -192,8 +206,8 @@ export function terrain(scene,entities=[]) {
   // y al eje del río para que el sombreador defina los bordes por píxel.
   const coords=[],xyz=[],tints=[],uvs=[],idx=[]
   for(let i=-51;i<0;i+=3) coords.push(i)
-  for(let i=0;i<=192;i++) coords.push(i*.625)
-  for(let i=123;i<=171;i+=3) coords.push(i)
+  for(let i=0;i<=size;i+=.625) coords.push(i)
+  for(let i=size+3;i<=size+51;i+=3) coords.push(i)
   const width=coords.length
   for(let j=0;j<width;j++)for(let i=0;i<width;i++){
     const x=coords[i]+range(-.12,.12),z=coords[j]+range(-.12,.12)
@@ -201,6 +215,7 @@ export function terrain(scene,entities=[]) {
     const moisture=.51*noise(.068*x,.068*z)+.32*noise(.18*x,.18*z)+.17*noise(.52*x,.52*z)
     const tint=color(0x38462a).lerp(color(0xaf944b),sat(moisture*3.23-.96))
     tint.lerp(color(0x394824),sat((noise(x*.126+5,z*.115)-.44)*1.36))
+    if(cordillera)tint.lerp(color(0x587467),sat(.82-abs(x-river(z))*.023+.32*moisture))
     tint.multiplyScalar(occlusion(x,z)*range(.89,1.12))
     xyz.push(x,y-.022,z)
     tints.push(tint.r,tint.g,tint.b)
@@ -217,12 +232,12 @@ export function terrain(scene,entities=[]) {
   geo.setAttribute('uv',new T.Float32BufferAttribute(uvs,2))
   geo.setIndex(idx)
   geo.computeVertexNormals()
-  add(new T.Mesh(geo,valleyMaterial),'Valle cordillerano',false)
+  add(new T.Mesh(geo,valleyMaterial),cordillera?'Paso Cordillerano':'Valle cordillerano',false)
 
   // Los claros, las zonas bajas y las orillas reciben especies diferentes.
   const herbs=[0x746c29,0xadb048,0xce9844,0x697027,0x666928,0xc3ab65]
   for(let i=0;i<6450;i++){
-    const a=range(0,120),b=range(0,120)
+    const a=range(0,size),b=range(0,size)
     const bank=abs(a-river(b)), reeds=bank<5.82&&bank>4.7
     if((bank<5.4&&!reeds)||trail(a,b)<1.5||height(a,b)>.36||!clear(a,b,.22))continue
     const count=range(2,5)

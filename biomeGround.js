@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {cordillera} from './world.js'
 
 // Ruido de valores periódico. El período explícito evita costuras en el mapa.
 const hash=(i,j)=>{
@@ -114,6 +115,7 @@ export function boulderMaterial(detail){
 }
 export function groundMaterial(){
   const mat=new T.MeshLambertMaterial({vertexColors:true})
+  if(cordillera)mat.defines={...mat.defines,PASO_ANDINO:1}
   const detail=stoneMap()
   mat.userData.stone=detail
   const micro=meadowMap()
@@ -148,11 +150,22 @@ export function groundMaterial(){
         vec3 cliff=mix(vec3(.035,.037,.041),vec3(.315,.271,.231),
           smoothstep(.0,.24,cracks)*.74+wet*.6+dust*.56);
         cliff*=.8+.42*strata.g+grit*.41;
+        #ifdef PASO_ANDINO
+          // Nieve acumulada en cornisas y canaletas, roca desnuda en paredones.
+          float drift=wet*3.6+dust*2.9+strata.r*1.4;
+          float crest=smoothstep(3.3,5.55,elevation+drift-hills*5.9);
+          snow=crest*(1.-.79*smoothstep(.54,.85,hills+.19*dust));
+          cliff*=vec3(.78,.93,1.19);
+        #endif
         vec4 thatch=texture2D(meadowMap,valley*.058+macro.r*.016);
         vec4 sand=texture2D(meadowMap,valley*.116);
         float blades=thatch.r-.5;
         float patchiness=thatch.b*.42+sand.b*.31+wet*.79+dust*.82;
         vec3 meadow=mix(diffuseColor.rgb,vec3(.365,.242,.073),smoothstep(.29,.68,patchiness)*.72);
+        #ifdef PASO_ANDINO
+          vec3 steppe=mix(vec3(.061,.087,.067),vec3(.37,.264,.132),smoothstep(.24,.83,patchiness));
+          meadow=mix(meadow,steppe,.53);
+        #endif
         meadow*=max(.22,.90+wet*.58+dust*.94+grit*.66+blades*1.23+(sand.a-.5)*.57);
         // Rodadas, terraplén y guijarros usan escalas independientes.
         float dist=vLand.x+dust*.35+wet*.14+grit*.21+blades*.27;
@@ -160,6 +173,9 @@ export function groundMaterial(){
         float lane=abs(vLand.x+dust*.16+grit*.058-.52);
         float rut=(1.-smoothstep(.035,.19,lane))*(.69+.24*thatch.b+dust);
         vec3 track=mix(vec3(.241,.195,.142),vec3(.401,.311,.201),rut);
+        #ifdef PASO_ANDINO
+          track=mix(vec3(.259,.213,.177),vec3(.447,.364,.261),rut);
+        #endif
         float gravel=sand.g-.44;
         track*=.94+dust*.47+wet*.32+grit*.35+gravel*(.57+1.32*smoothstep(.6,1.08,dist))+(thatch.g-.46)*.51;
         track*=1.-.26*(1.-smoothstep(.011,.042,abs(lane-.15)))*thatch.b;

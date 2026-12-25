@@ -5,11 +5,17 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 **Abrir [Jugar.html](Jugar.html) en Chrome o Edge de escritorio.** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
-### Versión jugable de referencia · 5428d79
+### Versión jugable · Paso Cordillerano
 
-El escenario disponible es Valle Patagónico. Jugar.html y music/intro_menu.mp3 coinciden con el commit de la música. Los resultados de etapas anteriores describen sus propias versiones.
+Se puede elegir entre Valle Patagónico (120 × 120) y Paso Cordillerano (160 × 160) en la portada. Ganar el Valle habilita el botón Siguiente nivel hacia la presentación del Paso. Cada escenario comienza de cero. La música se conserva. SHA-256 de Jugar.html CF1F492D5A433938F0CB400FEBBC7A551A9098EA176BA55C4857278C26037AD1.
 
-### Música de presentación
+El segundo mapa amplía el frente. Entre los puentes extremos hay 112 unidades en vez de 70. Contando las celdas interiores que permite el terreno antes de colocar edificios y recursos, se pasa de 9.328 a 16.364 (+75,4 %). Hay picos nevados, rutas entre montañas, dos capitales rivales separadas al este y 30 yacimientos, 12 cerca de los puentes.
+
+Seleccionar tropas de tierra o camión y pulsar Ruta o J antes de ordenar el movimiento o ataque. Auto, Norte, Centro y Sur cambian el paso preferido para las órdenes siguientes. El minimapa marca la elección. Las órdenes anteriores conservan su propio cruce. La aviación ignora el desvío. El escenario se carga desde el fragmento #cordillera. world.js define dimensiones, bases, relieve y puentes. Se adaptaron navegación, IA, terreno, río, iluminación, cámara, minimapa y ayuda.
+
+Pasaron las 42 pruebas de npm test y los recorridos check.mjs, musica-check.mjs, victory.mjs, cordillera-check.mjs y client.js. Victoria desde la interfaz del Valle y transición al Paso. En la simulación del Paso con semilla 0, los rivales cruzaron por norte, sur y centro. Sin órdenes se perdió a los 314 s y con desarrollo y ataque se ganó a los 268 s. Falta medir FPS y probar el balance con jugadores. Capturas locales en output/cordillera.
+
+### Etapa anterior · Música de presentación (5428d79)
 
 Se integró music/intro_menu.mp3 sin modificar, de 30,77 s, en la portada de Jugar.html. Se repite al 32 % de volumen y se desvanece en 650 ms al iniciar la partida. Si se bloquea el inicio automático, usar el control de música superior derecho. Al ocultar la pestaña se pausa y al volver respeta la pausa manual.
 
@@ -68,18 +74,10 @@ Para repetir las pruebas de navegador con Chrome y Playwright, ejecutar con Node
 
 La prueba de victoria con 15 blindados y refuerzos ganó. El plan anterior de 13 sin refuerzos no logró conquistar la segunda capital en el tiempo de prueba. El modo `node victory.mjs --historico` conserva ese caso con su aserción de victoria. Ver [pruebas y balance](PRUEBAS.md), [controles](README.md) y [arquitectura](TECNICA.md).
 
-### Próxima etapa propuesta · Paso Cordillerano
-
-Propuesta pendiente de aprobación. Conservar Valle Patagónico como mapa inicial y permitir elegir un segundo escenario en la portada.
-
-1. Separar los datos de cada escenario. Hoy world.js fija el río, los tres puentes y las montañas, y sim.js fija las bases. Hacer que terreno, minimapa, rutas e IA lean la misma configuración. Comprobar que el valle conserva sus recorridos.
-2. Probar un mapa de montaña de 120 × 120 con un paso central corto, un camino lateral más largo y cristal disputado en el centro. Mantener agua accesible para la hidroeléctrica y recursos iniciales suficientes en las tres bases.
-3. Comparar rutas, tiempos de ataque y resultados por mapa. Verificar que los vehículos alcancen ambas capitales, que el rival use los dos caminos y que los dos escenarios funcionen sin conexión. Medir el rendimiento antes de añadir detalle gráfico.
-
 ### Qué falta y por dónde seguir
 
 1. **Medir rendimiento de esta edición** en Ryzen 5 5600G con grupos grandes, barras y audio activos. Comparar puente, río y segunda capital. La optimización experimental anterior tuvo regresiones y sigue separada del juego.
-2. **Probar dificultad con jugadores** y contrastarla con `balance.mjs`. Sin órdenes, la base resistió unos 5 minutos frente a los 4 min 12 s anteriores. Propuestas aún sin implementar: dificultades configurables, rutas alternativas, repliegue y transporte rival.
+2. **Probar dificultad con jugadores** y contrastarla con `balance.mjs`. Sin órdenes, la base resistió unos 5 minutos frente a los 4 min 12 s anteriores. Propuestas aún sin implementar: dificultades configurables, repliegue y transporte rival.
 3. **Escuchar la mezcla con auriculares y parlantes** durante batallas largas. Revisar claridad de avisos, repetición de respuestas y volumen de motores. Las mediciones digitales no cubren percepción en el equipo físico.
 4. **Posibles ampliaciones** pendientes de elegir: guardado de partidas, mapas adicionales y voces específicas de infantería y transporte.
 

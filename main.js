@@ -6,7 +6,7 @@ import './style.css'
 import {createAudio} from './audio.js'
 import {createRadio} from './radio.js'
 import introTrack from './music/intro_menu.mp3?inline'
-import {river,mountain} from './world.js'
+import {river,mountain,size,cordillera,crossings} from './world.js'
 import {createGame,defs,techs,attackPower,isSource,infantry} from './sim.js'
 import {armed,targets} from './targets.js'
 import {BoxSelect,ZapOff,Rocket,Layers,DraftingCompass,Wrench,Cloud,CloudRain,CloudLightning,ShieldUser,Crosshair,ChevronsUp,LogOut} from 'lucide'
@@ -103,7 +103,7 @@ function popup(kind){
  const help=kind==='help',pause=kind==='pause'
  const title=help?'Cómo jugar':pause?'Partida en pausa':g.winner===0?'Victoria de Austral':'Cayó tu capital'
  $('article').innerHTML='<small>Age of Civilization · 2050</small><h2>'+title+'</h2>'+
- (help?`<p><b>Protegé tu centro cívico y destruí los dos rivales.</b> Los tres puentes conectan el valle. Tu ciudad es la turquesa.</p>
+ (help?`<p><b>Protegé tu centro cívico y destruí los dos rivales.</b> ${cordillera?'Seleccioná tropas terrestres y usá Ruta (J) para elegir el puente antes de dar la orden. El círculo amarillo marca el cruce.':'Los tres puentes conectan el valle.'} Tu ciudad es la turquesa.</p>
  <p><b>Clic izquierdo</b> sobre una unidad y otro en el suelo para moverla. Para mover varias, mantené el izquierdo, rodealas con el marco, soltá y marcá el destino. Con tropas seleccionadas, hacé clic en un rival para atacarlo. Mayús suma unidades. <b>Clic derecho</b> para mover, atacar, extraer o reparar. Esc cancela.</p>
  <p><b>Elegir qué atacar (X).</b> Todo se hace con el <b>clic izquierdo</b>: uno sobre tus tropas y otro sobre lo que querés destruir, sea una unidad o un edificio como la eólica. El puntero dice qué vas a atacar y un círculo rojo marca el blanco. Con <b>X</b> aparece la lista de objetivos.</p>
  <p><b>Celular y tablet.</b> Tocá para elegir y para mandar. Arrastrá con un dedo para recorrer, con dos para acercar o girar. «Varias» permite rodear un grupo. Mantené apretado para mover o reparar sin cambiar la selección.</p>
@@ -119,15 +119,36 @@ function popup(kind){
  '<p>'+Math.floor(g.time/60)+' min · '+team.tech.length+(team.tech.length===1?' tecnología':' tecnologías')+' · '+team.pop+(team.pop===1?' unidad':' unidades')+'</p>')+
  (help||pause?'<button class="primary" data-act="close">'+(mode==='intro'?'Volver':'Continuar')+'</button>':'')+
  (pause?'<button data-act="quality">Gráficos · '+v.profile+'</button>':'')+
+ (!help&&!pause&&g.winner===0&&!cordillera?'<button class="primary" data-act="next">Siguiente nivel · Paso Cordillerano</button>':'')+
  (!help?'<button data-act="restart">Nueva partida</button>':'')
 }
+function scenario(id){
+ location.replace('#'+id)
+ location.reload()
+}
+for(const button of document.querySelectorAll('[data-map]')){
+ const current=button.dataset.map===(cordillera?'cordillera':'valle')
+ button.setAttribute('aria-pressed',current)
+ if(!current)button.onclick=()=>scenario(button.dataset.map)
+}
+const canRoute=()=>cordillera&&selected.some(id=>{
+ const u=byId(id)
+ return u?.team===0&&!defs[u.type].air&&(armed(u)||u.type==='truck')
+})
+const routeName=()=>['Auto','Norte','Centro','Sur'][crossings.indexOf(f.viaZ)+1]
 function action(a){
+ if(a==='next'&&g.winner===0&&!cordillera)return scenario('cordillera')
  if(a==='quality'){v.quality();draw();return popup('pause')}
  if(a==='restart')return location.reload()
  if(a==='close')return popup('')
  if(modal)return
  if(a==='help'||a==='pause')return popup(a)
  if(!active())return
+ if(a==='route'&&canRoute()){
+  f.viaZ=crossings[crossings.indexOf(f.viaZ)+1]
+  notify('Próxima orden · Ruta '+routeName())
+  return hud()
+ }
  if(a==='sound'){sound=!sound;mixer?.mute(!sound);updateSoundButton()}
  if(a==='home'){const e=own('hq')[0];center(e);select([e.id])}
  if(a==='army')select(own().filter(e=>defs[e.type].unit&&defs[e.type].hit).map(e=>e.id))
@@ -222,7 +243,7 @@ musicButton.onclick=()=>{
  else music.pause()
 }
 $('#intro').addEventListener('click',e=>{
- if(!e.target.closest('#introMusic,#start'))playIntro()
+ if(!e.target.closest('#introMusic,#start,[data-map]'))playIntro()
 })
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)music.pause()
@@ -290,19 +311,20 @@ function hud(){
  selected=selected.filter(byId)
  const e=byId(selected[0]),q=e?.queue[0]
  if(!e)build=null
- const signature=[selected.join(),build,team.tech.join(),e?.progress===1,q?.key,e?.cargo?.length,war,batch,aim&&squadTargets().map(o=>o.key+o.count).join(),fighters().length>0].join('/')
+ const signature=[f.viaZ,selected.join(),build,team.tech.join(),e?.progress===1,q?.key,e?.cargo?.length,war,batch,aim&&squadTargets().map(o=>o.key+o.count).join(),fighters().length>0].join('/')
  $('#commands').classList.toggle('idle',!e&&!war&&!aim&&!build)
  if(signature!==lastUI){
   lastUI=signature
   const foes=aim?squadTargets():null
   const opts=foes?[]:war?troopKeys:e?.team===0&&e.progress===1?(e.type==='lab'?['grid','shield','auto','flight','weapons','advanced']:defs[e.type].options||[]):[]
+  const route=canRoute()&&!war?'<button data-act="route" title="Cambiar puente para la próxima orden (J)">'+icon(Focus)+'Ruta · '+routeName()+'</button>':''
   const unload=e?.team===0&&e.type==='truck'?'<button data-act="unload" title="Desembarcar (U)" '+(e.cargo.length?'':'disabled')+'>'+icon(LogOut)+'Desembarcar</button>':''
   $('#commands').classList.toggle('tree',e?.type==='lab'&&opts.length>0)
   $('#commands').innerHTML='<div class="info"></div><div class="actions">'+(build?'<button data-act="cancel">'+icon(Square)+'Cancelar</button>':opts.map(k=>{
    const d=content(k),done=team.tech.includes(k),lock=d.requires&&!team.tech.includes(d.requires)
    const name=techs[k]?d.name:names[k]||d.name
    return (techs[k]&&d.requires?icon(ArrowRight):'')+'<button data-key="'+k+'" class="'+(done||lock?'locked':'')+'">'+icon(icons[k])+(done?'✓ ':q?.key===k?'… ':'')+name+(defs[k]?'<span class="need" data-for="'+k+'"></span>':'')+'</button>'
-  }).join('')+(foes?foes.map(o=>'<button data-foe="'+o.key+'" style="border-color:'+colors[o.team]+'">'+icon(icons[o.type]||Building2)+(names[o.type]||defs[o.type].name)+(o.count>1?' ×'+o.count:'')+'<span class="foe" style="color:'+colors[o.team]+'">'+factions[o.team]+(o.source?' ⚡':'')+'</span></button>').join('')+'<button data-act="aim">'+icon(Square)+'Volver</button>':'')+(!build&&opts.some(k=>defs[k]?.unit)?'<button data-act="batch" title="Cantidad por clic">'+icon(Layers)+'Pedir de a '+batch+'</button>':'')+unload+(!foes&&e?.team===0&&defs[e.type].unit?'<button data-act="stop">'+icon(Square)+'Detener</button>':''))+'</div>'
+  }).join('')+(foes?foes.map(o=>'<button data-foe="'+o.key+'" style="border-color:'+colors[o.team]+'">'+icon(icons[o.type]||Building2)+(names[o.type]||defs[o.type].name)+(o.count>1?' ×'+o.count:'')+'<span class="foe" style="color:'+colors[o.team]+'">'+factions[o.team]+(o.source?' ⚡':'')+'</span></button>').join('')+'<button data-act="aim">'+icon(Square)+'Volver</button>':'')+(!build&&opts.some(k=>defs[k]?.unit)?'<button data-act="batch" title="Cantidad por clic">'+icon(Layers)+'Pedir de a '+batch+'</button>':'')+route+unload+(!foes&&e?.team===0&&defs[e.type].unit?'<button data-act="stop">'+icon(Square)+'Detener</button>':''))+'</div>'
  }
  let title=e?defs[e.type].name:'Sin selección',sub=byTouch()?'Tocá una unidad o un edificio':'Clic para seleccionar',bar='',label=e?factions[e.team]||'Yacimiento':'Mando'
  if(e){
@@ -371,7 +393,7 @@ function wanted(hit){
  return !defs[hit.type].unit&&(hit.progress<1||hit.hp<hit.maxHp)&&mine.length>0&&mine.every(u=>u.type==='architect'||u.type==='engineer')
 }
 function command(p,target){
- const err=g.order(selected,p.x,p.z,target?.id)
+ const err=g.order(selected,p.x,p.z,target?.id,canRoute()?f.viaZ:undefined)
  if(!err)marked=target?.team>0?target.id:null
  if(!err&&target?.team>0)notify('Atacando · '+label(target))
  if(err)notify(err)
@@ -405,8 +427,8 @@ function panCamera(x,y){
  canvas.style.cursor='grabbing'
  // Proyectar ambos puntos con la misma cámara mantiene el arrastre al girar o cambiar el zoom.
  const from=v.ground(drag.x,drag.y),to=v.ground(x,y)
- f.x=clamp(f.x+from.x-to.x,5,115)
- f.z=clamp(f.z+from.z-to.z,5,115)
+ f.x=clamp(f.x+from.x-to.x,5,size-5)
+ f.z=clamp(f.z+from.z-to.z,5,size-5)
  drag.x=x;drag.y=y
 }
 // Colocar una obra: comparten este paso el mouse y el dedo.
@@ -442,8 +464,8 @@ const pair=()=>{
 }
 function slide(from,x,y){
  const a=v.ground(from.x,from.y),b=v.ground(x,y)
- f.x=clamp(f.x+a.x-b.x,5,115)
- f.z=clamp(f.z+a.z-b.z,5,115)
+ f.x=clamp(f.x+a.x-b.x,5,size-5)
+ f.z=clamp(f.z+a.z-b.z,5,size-5)
 }
 function touchDown(e){
  document.body.classList.add('touch')
@@ -469,7 +491,7 @@ function touchMove(e){
   if(fingers.size!==2)return
   const now=pair(),turn=Math.atan2(Math.sin(now.turn-touch.pinch.turn),Math.cos(now.turn-touch.pinch.turn))
   slide(touch.last||touch.pinch,now.x,now.y)
-  f.d=clamp(touch.d*touch.pinch.gap/now.gap,15,71)
+  f.d=clamp(touch.d*touch.pinch.gap/now.gap,15,cordillera?88:71)
   // El giro empieza recién con una torsión clara, para no marear al acercar.
   if(Math.abs(turn)>.2)f.a=touch.a+turn-Math.sign(turn)*.2
   touch.last=now
@@ -550,10 +572,10 @@ canvas.onpointerup=e=>{
   return select(framedUnits(start,X,Y,e.shiftKey))
  tap(strikePick(X,Y),X,Y,e.shiftKey)
 }
-canvas.onwheel=e=>{if(active())f.d=clamp(f.d*Math.exp(e.deltaY*.001),15,71)}
+canvas.onwheel=e=>{if(active())f.d=clamp(f.d*Math.exp(e.deltaY*.001),15,cordillera?88:71)}
 function onMap(e){
  if(!active())return
- const b=mini.getBoundingClientRect(),p={x:(e.clientX-b.left)*120/b.width,z:(e.clientY-b.top)*120/b.height}
+ const b=mini.getBoundingClientRect(),p={x:(e.clientX-b.left)*size/b.width,z:(e.clientY-b.top)*size/b.height}
  if(e.button===2)command(p,g.entities.find(u=>u.team!==0&&Math.hypot(u.x-p.x,u.z-p.z)<defs[u.type].radius+1))
  else center(p)
 }
@@ -575,7 +597,7 @@ window.onkeydown=e=>{
   if(e.ctrlKey)groups[k]=selected.slice()
   else if(groups[k])select(groups[k].filter(byId))
  }
- const a={p:'pause',' ':'home',b:'builder',g:'engineer',n:'miner',r:'war',x:'aim',m:'army',u:'unload',t:'truck',i:'infantry'}[k]
+ const a={p:'pause',' ':'home',b:'builder',g:'engineer',n:'miner',r:'war',x:'aim',m:'army',j:'route',u:'unload',t:'truck',i:'infantry'}[k]
  if(a){e.preventDefault();action(a)}
 }
 window.onkeyup=e=>keys.delete(e.key.toLowerCase())
@@ -622,8 +644,8 @@ function tick(dt){
   f.a+=axis('e','q')*dt*1.6
   const dx=axis('d','a')+axis('arrowright','arrowleft'),dz=axis('s','w')+axis('arrowdown','arrowup')
   const c=Math.cos(f.a),s=Math.sin(f.a)
-  f.x=clamp(f.x+(dx*c+dz*s)*dt*f.d*.68,5,115)
-  f.z=clamp(f.z+(-dx*s+dz*c)*dt*f.d*.68,5,115)
+  f.x=clamp(f.x+(dx*c+dz*s)*dt*f.d*.68,5,size-5)
+  f.z=clamp(f.z+(-dx*s+dz*c)*dt*f.d*.68,5,size-5)
   acc+=dt
   while(acc>=.05){g.step(.05);acc-=.05}
   mixer?.update(f,g.entities,river(f.z),g,mountain,v.fires,elapsed)
@@ -704,6 +726,7 @@ window.render_game_to_text=()=>JSON.stringify({
  defenseRange:v.rangeRadius,
  wrecks:v.fires.map(({id,x,z,kind,start})=>({id,x,z,kind,age:elapsed-start})),
  mode:modal||mode,audio:mixer?.state(),profile:v.profile,seconds:g.time,hour:g.hour,weather:g.weather,winner:g.winner,selected,build,war,batch,aim,marked,touchMode:document.body.classList.contains('touch'),camera:f,teams:g.teams,
- coordinates:'x este, z sur, 0..120. Río por x≈60, puentes en z 25,60,95. screen en píxeles.',
- entities:g.entities.map(({id,type,team,x,z,hp,maxHp,task,target,queue,progress,amount,cargo})=>({id,type,team,x,z,hp,maxHp,task,target,queue,progress,amount,cargo:cargo?.map(s=>s.id),damage:defs[type].hit?attackPower(type,g.teams[team]):undefined,screen:v.project({id,x,z},.6)}))
+ map:{id:cordillera?'cordillera':'valle',size,crossings,viaZ:f.viaZ??null},
+ coordinates:`x este, z sur, 0..${size}. Río por x≈${size/2}, puentes en z ${crossings.join()}. screen en píxeles.`,
+ entities:g.entities.map(({id,type,team,x,z,hp,maxHp,task,target,via,queue,progress,amount,cargo})=>({id,type,team,x,z,hp,maxHp,task,target,via,queue,progress,amount,cargo:cargo?.map(s=>s.id),damage:defs[type].hit?attackPower(type,g.teams[team]):undefined,screen:v.project({id,x,z},.6)}))
 },(_,v)=>typeof v==='number'?Math.round(v*100)/100:v)
