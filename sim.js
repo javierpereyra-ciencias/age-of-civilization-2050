@@ -26,7 +26,7 @@ function pop(heap) {
   }
   return head[1]
 }
-import {blocked, river, bridge, size, crossings, bases, cordillera} from './world.js'
+import {blocked, river, bridge, size, crossings, bases, cordillera, delta, water, halfWidth, shore} from './world.js'
 const buildings = ['house','solar','wind','hydro','factory','lab','nuclear']
 // Oficios a pie. Cada uno tiene tareas exclusivas.
 export const crew = ['worker','architect','engineer']
@@ -45,7 +45,7 @@ export const defs = {
   turret:design('Torreta automática',75,10,6,1.45,310,-5,'Defensa cercana. Alcanza 8 y dispara ráfagas de tres tiros. Necesita electricidad.',{range:8,hit:12,delay:.7,burst:3,gap:.09}),
   solar:design('Parque solar',65,0,6,2,240,34,'Genera hasta 34 MW durante el día. Las nubes reducen su aporte.'),
   wind:design('Parque eólico',90,10,8,2,285,24,'Entrega entre 14 y 24 MW, y hasta 35 con temporal.'),
-  hydro:design('Hidroeléctrica',180,40,14,2,520,65,'Genera 65 MW constantes. Ubicala junto al río, a 6–10 del eje.'),
+  hydro:design('Hidroeléctrica',180,40,14,2,520,65,delta?'Genera 65 MW constantes. Ubicala en tierra junto a la costa.':'Genera 65 MW constantes. Ubicala junto al río, a 6–10 del eje.'),
   nuclear:design('Central nuclear',290,125,21,2,700,155,'Aporta 155 MW en forma continua.',{requires:'grid'}),
   worker:design('Minero',55,0,6,.8,75,0,'Extrae metal y cristal de los yacimientos.',{unit:true,speed:4.2}),
   architect:design('Arquitecto',70,0,8,.55,80,0,'Levanta edificios y repara estructuras a martillazos. Libre, busca solo qué arreglar.',{unit:true,speed:3.4,options:buildings}),
@@ -53,6 +53,8 @@ export const defs = {
   soldier:design('Soldado',45,0,5,.55,90,0,'Infantería ligera. Clic derecho sobre un camión propio para subir.',{unit:true,speed:3,range:5.5,hit:8,delay:.9,burst:3,gap:.1}),
   gunner:design('Artillero',75,10,8,.55,80,0,'Infantería con lanzador. Largo alcance y disparo lento, un 40 % más de daño contra edificios. Viaja en camión.',{unit:true,speed:2.7,range:9.5,hit:26,delay:2.4}),
   truck:design('Camión blindado',90,5,8,.95,220,-2,'Transporta 4 soldados. Si lo destruyen, se pierde la tropa a bordo.',{unit:true,speed:5.6,capacity:4}),
+  boat:design('Lancha de desembarco',90,10,0,1.2,240,0,'Transporta 4 soldados o artilleros. Acercala a la costa para embarcar y desembarcar.',{unit:true,naval:true,speed:7.5,capacity:4}),
+  bridge:design('Puente',0,0,0,1.75,240,0,'Atacalo para cortar el paso. Al caer se pierde toda unidad terrestre que esté cruzando.'),
   tank:design('Blindado',105,10,10,.8,260,-4,'Resistente. Bonificación contra edificios.',{unit:true,speed:3.45,range:8,hit:24,delay:1.6}),
   heli:design('Helicóptero',145,55,13,.8,175,-7,'Unidad aérea rápida de largo alcance.',{unit:true,air:true,speed:6,range:10,hit:19,delay:1,burst:4,gap:.1,requires:'flight'}),
   drone:design('Dron',65,25,7,.8,92,-3,'Cruza obstáculos y responde con rapidez.',{unit:true,air:true,speed:7,range:6.5,hit:8,delay:.6,burst:2,gap:.1,requires:'auto'}),
@@ -95,6 +97,13 @@ const within = (x,z,r=1) => x >= r && z >= r && x <= size-r && z <= size-r
 const N = size+1, count = N*N
 const code = (x,z) => Math.round(z)*N + Math.round(x)
 const decode = k => ({x:k%N,z:Math.floor(k/N)})
+// El objetivo es todo el tablero, no sólo el centro del río. Los disparos desde
+// la costa alcanzan el extremo más próximo sin obligar a pisar el puente.
+function aimPoint(e,v){
+  if(v.type!=='bridge')return v
+  const r=halfWidth(v.z)-1
+  return {x:Math.max(v.x-r,Math.min(v.x+r,e.x)),z:v.z}
+}
 function route(grid, from, to, air) {
   if (air) return [to]
   const start = code(from.x,from.z)
@@ -151,6 +160,14 @@ export function createGame(seed=0) {
   const terrain = new Uint8Array(count)
   for(let z=0;z<N;z++) for(let x=0;x<N;x++) terrain[code(x,z)]=!within(x,z)||blocked(x,z)
   const grid = terrain.slice()
+  const channels=delta?new Uint8Array(count):null,shoreline=[]
+  if(delta)for(let z=0;z<N;z++)for(let x=0;x<N;x++){
+    const d=shore(x,z)
+    channels[code(x,z)]=!within(x,z)||d>-.75
+    if(!channels[code(x,z)]&&d>=-1.8&&!bridge(z))shoreline.push({x,z})
+  }
+  const openBridges=new Set(crossings)
+  const mapFor=u=>u.type==='boat'?channels:grid
   const entities=[], events=[], byId=new Map()
   const teams=bases.map((b,i)=>({
     metal:365,crystal:125,power:0,demand:0,pop:0,cap:0,tech:[],alive:true,
@@ -159,7 +176,7 @@ export function createGame(seed=0) {
   // Las órdenes de interfaz solo operan sobre el equipo local. Los rivales
   // llaman las mismas reglas de costo, proximidad y tiempo desde manage().
   const local=action=>(id,...args)=>byId.get(id)?.team===0?action(id,...args):'Seleccioná una entidad propia'
-  const g={entities,teams,events,time:0,hour:9,day:1,winner:null,step,order,
+  const g={entities,teams,events,time:0,hour:9,day:1,winner:null,step,order,buyBoat,
     weather:{kind:'despejado',cloud:0,rain:0,wind:.35},
     build:local(build),canBuild:local(canBuild),train:local(train),research:local(research),unload:local(unload),
     needs:(key,id)=>needs(0,key,id),recruit:(key,n,id)=>recruit(0,key,n,id)}
@@ -171,7 +188,7 @@ export function createGame(seed=0) {
     grid.set(terrain)
     revision++
     for(const e of entities) {
-      if(defs[e.type].unit) continue
+      if(defs[e.type].unit||e.type==='bridge') continue
       const r=radius(e)+.48
       for(let x=Math.ceil(e.x-r);x<=e.x+r;x++) for(let z=Math.ceil(e.z-r);z<=e.z+r;z++)
         if(within(x,z)&&dist(e,{x,z})<r) grid[code(x,z)]=1
@@ -182,8 +199,8 @@ export function createGame(seed=0) {
     const maxHp=Math.round(d.hp*(vehicle(type)&&teams[team].tech.includes('shield')?1.35:1))
     const e={id:counter++,type,team,x,z,yaw:0,hp:maxHp*(progress||.15),maxHp,progress,
       queue:[],task:'idle',target:null,path:[],cool:0,repath:0}
-    if(team===-1) e.amount=type==='metal'?3900:2200
-    if(type==='truck') e.cargo=[]
+    if(team===-1&&type!=='bridge') e.amount=type==='metal'?3900:2200
+    if(d.capacity) e.cargo=[]
     entities.push(e)
     byId.set(e.id,e)
     return e
@@ -259,12 +276,13 @@ export function createGame(seed=0) {
     if(err) return err
     const r=d.radius
     if(!within(x,z,r+1)) return 'Fuera del mapa'
-    if(bridge(z)&&Math.abs(x-river(z))<7+r) return 'Dejá libre el puente'
-    if(type==='hydro'&&(Math.abs(x-river(z))>10||Math.abs(x-river(z))<6)) return 'La hidroeléctrica debe estar en la orilla'
+    if(bridge(z)&&Math.abs(x-river(z))<(delta?halfWidth(z)+2:7)+r) return 'Dejá libre el puente'
+    if(type==='hydro'&&(delta?shore(x,z)>6:Math.abs(x-river(z))>10||Math.abs(x-river(z))<6)) return 'La hidroeléctrica debe estar en la orilla'
     if(blocked(x,z)) return 'Terreno inaccesible'
     for(let i=0;i<12;i++) {
       const a=i*Math.PI/6
-      if(blocked(x+Math.cos(a)*r,z+Math.sin(a)*r)) return 'Terreno inaccesible'
+      const px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r
+      if(blocked(px,pz)||delta&&water(px,pz)) return 'Terreno inaccesible'
     }
     if(entities.some(b=>!defs[b.type].air && dist({x,z},b)<r+radius(b)+.5)) return 'Lugar ocupado'
     if(entities.some(b=>b.type==='hq'&&b.team!==e.team&&dist({x,z},b)<15)) return 'Demasiado cerca de otra capital'
@@ -371,7 +389,35 @@ export function createGame(seed=0) {
     }
     return nearestOpen(free,p)
   }
+  // La rampa oeste admite entregas mientras haya una plaza libre en la ribera.
+  function launch(){
+    for(const z of [70,66,62,58,54,50,46,42]){
+      const x=Math.floor(river(z)-halfWidth(z)+1.75)
+      if(!channels[code(x,z)]&&!entities.some(e=>e.type==='boat'&&dist(e,{x,z})<3))
+        return spawn('boat',0,x,z)
+    }
+  }
+  function buyBoat(){
+    if(!delta)return 'Las lanchas sólo están disponibles en el Delta'
+    const hq=entities.find(e=>e.team===0&&e.type==='hq'),t=teams[0]
+    const err=check(hq,defs.boat)
+    if(err)return err
+    if(t.pop+t.reserved>=t.cap)return 'Sin plazas. Construí una residencia'
+    const boat=launch()
+    if(!boat)return 'Despejá la costa de salida'
+    pay(t,defs.boat)
+    t.pop++
+    emit('complete',boat,{text:'Lancha lista en la costa',voice:'ready'})
+  }
+  // Las islas siempre están separadas. Cuando cae el último puente las
+  // márgenes se separan también. Evitamos buscar una ruta imposible por tick.
+  function region(p){
+    if(Math.abs(p.x-80)<=10&&!bridge(p.z))return p.z<80?'north':'south'
+    return openBridges.size?'banks':p.x<river(p.z)?'west':'east'
+  }
+  const detached=(u,p)=>delta&&!defs[u.type].air&&!defs[u.type].naval&&region(u)!==region(p)
   function plan(u,v,reach) {
+    if(u.type==='boat')return route(channels,u,v,false)
     const air=defs[u.type].air
     const f=Math.min(1,reach/Math.max(.01,dist(u,v)))
     const angle=defs[u.type].hit&&reach>4?((u.id%7)-3)*.12:0
@@ -379,6 +425,7 @@ export function createGame(seed=0) {
     const goal={x:v.x+dx*Math.cos(angle)-dz*Math.sin(angle),z:v.z+dz*Math.cos(angle)+dx*Math.sin(angle)}
     let p=air?goal:nearestOpen(grid,goal)
     if(!air&&reach&&dist(p,v)>reach+.8) p=nearestOpen(grid,v)
+    if(detached(u,p))return []
     return route(grid,u,p,air)
   }
   function assign(u,task='idle',target=null,dest=null) {
@@ -393,26 +440,47 @@ export function createGame(seed=0) {
   // El punto intermedio está dentro del puente, hacia la orilla de salida.
   // La orden conserva su destino o blanco, incluso al recalcular el camino.
   function crossingOrder(u,z,goal) {
-    if(!cordillera||defs[u.type].air||!crossings.includes(z)||!goal)return
+    if(!(cordillera||delta)||defs[u.type].air||defs[u.type].naval||!openBridges.has(z)||!goal)return
     const side=Math.sign(goal.x-river(goal.z))
     if(side*(u.x-river(u.z))>=0)return
-    u.via={x:Math.round(river(z))+side*4,z}
+    u.via={x:Math.round(river(z))+side*(delta?halfWidth(z)+1:4),z}
   }
+  function landing(boat){
+    const p=nearestOpen(grid,boat)
+    return dist(p,boat)<=3&&!water(p.x,p.z)?p:null
+  }
+  // Marcar tierra significa atracar. Buscamos la costa libre más próxima en
+  // línea recta, sin mandar la lancha debajo del tablero de un puente.
+  function sailingGoal(p){
+    if(water(p.x,p.z))return nearestOpen(channels,p)
+    let best=null,min=Infinity
+    for(const point of shoreline){
+      const d=dist(point,p)
+      if(d>=min||!landing(point))continue
+      best=point
+      min=d
+    }
+    return best||nearestOpen(channels,p)
+  }
+  const boardReach=v=>v.type==='boat'?3:2
   // Los pasajeros no participan de los disparos, la selección ni la separación.
   // Se conserva el objeto original para mantener su vida e identidad.
   function unload(id) {
     const truck=byId.get(id)
     if(g.winner!==null) return 'Partida terminada'
-    if(truck.type!=='truck') return 'Seleccioná un camión'
+    if(!truck.cargo) return delta?'Seleccioná un transporte':'Seleccioná un camión'
     if(!truck.cargo.length) return 'No hay soldados a bordo'
     // Buscamos casillas contiguas y transitables, sin saltar orillas ni edificios.
-    const cells=[code(truck.x,truck.z)],seen=new Set(cells),spots=[]
+    const dock=truck.type==='boat'?landing(truck):truck
+    if(!dock)return 'Acercá la lancha a una costa libre, fuera del puente'
+    const cells=[code(dock.x,dock.z)],seen=new Set(cells),spots=[]
     for(let i=0;i<cells.length&&spots.length<truck.cargo.length;i++){
       const cell=cells[i],p=decode(cell)
       if(!entities.some(b=>defs[b.type].unit&&!defs[b.type].air&&dist(b,p)<1.5)
         &&!spots.some(b=>dist(b,p)<1.5)) spots.push(p)
       for(const k of [cell-1,cell+1,cell-N,cell+N]){
         if(seen.has(k)||grid[k]||dist(decode(k),truck)>5)continue
+        if(truck.type==='boat'&&water(k%N,Math.floor(k/N)))continue
         seen.add(k)
         cells.push(k)
       }
@@ -432,14 +500,18 @@ export function createGame(seed=0) {
     const target=byId.get(targetId)
     const units=ids.map(id=>byId.get(id)).filter(u=>u&&defs[u.type].unit&&u.team===0)
     if(!units.length) return 'Seleccioná unidades'
-    if(x!=null&&z!=null&&target?.type==='truck'&&target.team===0){
+    if(x!=null&&z!=null&&target?.cargo&&target.team===0){
       const soldiers=units.filter(u=>infantry.includes(u.type))
       if(soldiers.length){
+        const dock=target.type==='boat'?landing(target):target
+        if(!dock)return 'Acercá la lancha a una costa libre, fuera del puente'
+        const nearby=soldiers.filter(u=>!detached(u,dock))
+        if(!nearby.length)return 'La infantería debe estar en la misma costa'
         const waiting=entities.filter(u=>u.task==='board'&&u.target===target.id&&!soldiers.includes(u))
-        const free=defs.truck.capacity-target.cargo.length-waiting.length
+        const free=defs[target.type].capacity-target.cargo.length-waiting.length
         if(free<=0)return 'Transporte completo'
         assign(target)
-        for(const u of soldiers.slice(0,free))assign(u,'board',target)
+        for(const u of nearby.slice(0,free))assign(u,'board',target)
         return
       }
     }
@@ -453,13 +525,13 @@ export function createGame(seed=0) {
         assign(u)
         u.hold=true
       }
-      else if(u.type==='worker'&&target?.team===-1) assign(u,'gather',target)
+      else if(u.type==='worker'&&target?.amount>0) assign(u,'gather',target)
       else if(job) assign(u,job,target)
-      else if(defs[u.type].hit&&target?.team>0) assign(u,'attack',target)
+      else if(defs[u.type].hit&&(target?.team>0||target?.type==='bridge')) assign(u,'attack',target)
       else {
         const clamp=v=>Math.min(size-1,Math.max(1,v))
         const p={x:clamp(x+2*(n%cols)-(cols-1)),z:clamp(z+2*Math.floor(n/cols)-(Math.ceil(units.length/cols)-1))}
-        assign(u,'move',null,defs[u.type].air?p:nearestOpen(grid,p))
+        assign(u,'move',null,defs[u.type].air?p:u.type==='boat'?sailingGoal(p):nearestOpen(grid,p))
         u.hold=true
         n++
       }
@@ -526,7 +598,7 @@ export function createGame(seed=0) {
       return
     }
     // El barro frena un poco a todo lo que va por tierra.
-    let stride=dt*defs[e.type].speed*(defs[e.type].air?1:1-.15*g.weather.rain)
+    let stride=dt*defs[e.type].speed*(defs[e.type].air||defs[e.type].naval?1:1-.15*g.weather.rain)
     while(e.path.length&&stride>0) {
       const p=e.path[0],d=dist(e,p)
       if(d>0) {
@@ -543,12 +615,12 @@ export function createGame(seed=0) {
   function round(e) {
     const b=e.burst,d=defs[e.type],v=byId.get(b.target)
     // La ráfaga se corta si el blanco cae o se aleja.
-    if(!v||v.hp<=0||dist(e,v)>d.range+radius(v)+1.5) {
+    if(!v||v.hp<=0||dist(e,aimPoint(e,v))>d.range+radius(v)+1.5) {
       e.burst=null
       return
     }
-    const n=d.burst||1
-    emit('shot',e,{weapon:e.type,toId:v.id,tx:v.x,tz:v.z,round:n-b.left,rounds:n})
+    const n=d.burst||1,p=aimPoint(e,v)
+    emit('shot',e,{weapon:e.type,toId:v.id,tx:p.x,tz:p.z,round:n-b.left,rounds:n})
     v.hitAt=g.time
     v.hp-=attackPower(e.type,teams[e.team])/n*((e.type==='tank'||e.type==='gunner')&&!defs[v.type].unit?1.4:1)*exposed(v)
     if(v.team===0&&!defs[v.type].unit&&g.time>=(v.nextDefenseAlert??0)){
@@ -593,7 +665,8 @@ export function createGame(seed=0) {
       return
     }
     if(e.task==='board'){
-      if(dist(e,v)>2)return navigate(e,v,0,dt)
+      if(v.type==='boat'&&v.task==='move')return assign(e)
+      if(dist(e,v)>boardReach(v))return navigate(e,v,0,dt)
       return
     }
     if(crew.includes(e.type)&&v) {
@@ -636,13 +709,16 @@ export function createGame(seed=0) {
       const guard=nearest(e,b=>b.team===0&&defs[b.type].hit&&b.type!=='hq'&&dist(e,b)<=d.range+radius(b))
       if(guard) v=guard
     }
-    if(!v||dist(e,v)>d.range+radius(v)) {
-      if(v) navigate(e,v,d.range*.7+radius(v),dt)
+    if(!v||dist(e,aimPoint(e,v))>d.range+radius(v)) {
+      if(v) navigate(e,aimPoint(e,v),d.range*.7+radius(v),dt)
       if(e.cool>0) return
       v=nearest(e,b=>b.team>=0&&b.team!==e.team&&dist(e,b)<=d.range+radius(b))
       if(!v) return
     }
-    if(d.unit||e.type==='turret') e.yaw=Math.atan2(v.x-e.x,v.z-e.z)
+    if(d.unit||e.type==='turret'){
+      const aim=aimPoint(e,v)
+      e.yaw=Math.atan2(aim.x-e.x,aim.z-e.z)
+    }
     if(e.cool>0) return
     e.cool=d.delay
     e.burst={target:v.id,left:d.burst||1,wait:0}
@@ -696,21 +772,23 @@ export function createGame(seed=0) {
       if(key) research(lab.id,key)
     }
     const army=all.filter(b=>defs[b.type].unit&&defs[b.type].hit)
-    const armyCap=Math.min(10,5+Math.floor(g.time/110))
+    const isolated=delta&&!openBridges.size
+    const armyCap=Math.min(10,5+Math.floor(g.time/110))+(isolated?3:0)
     const room=armyCap-army.length-all.reduce((n,b)=>n+b.queue.filter(q=>defs[q.key]?.hit).length,0)
     const recruit=room>0&&!hq.queue.length&&workers.length>=5&&of('soldier').length<(i===1?2:1)
       &&!train(hq.id,'soldier')
     for(const factory of of('factory')) if(!factory.queue.length&&room>Number(recruit)) {
-      const key=army.length%3===2&&t.tech.includes('flight')?'heli':
+      if(isolated&&!t.tech.includes('auto'))continue
+      const key=isolated?(t.tech.includes('flight')?'heli':'drone'):army.length%3===2&&t.tech.includes('flight')?'heli':
         army.length%3===1&&t.tech.includes('auto')?'drone':'tank'
       train(factory.id,key)
     }
     const threat=nearest(base,b=>b.team>=0&&b.team!==i&&dist(b,base)<22)
     // Los rivales solo usan 'move' para ir a su puesto, así que siguen disponibles.
-    const ready=army.filter(b=>b.task==='idle'||b.task==='move')
+    const ready=army.filter(b=>(b.task==='idle'||b.task==='move')&&(!isolated||threat||defs[b.type].air))
     if(threat) ready.forEach(u=>assign(u,'attack',threat))
     // Una ciudad a oscuras no puede reponer bajas: se repliega a defender.
-    else if(!t.dark&&g.time>=t.wave&&ready.length>=3) {
+    else if(!t.dark&&g.time>=t.wave&&ready.length>=(isolated?1:3)) {
       const target=entities.find(b=>b.team===0&&b.type==='hq')
       // Conservá una escolta de infantería aun en las primeras oleadas pequeñas.
       const infantry=ready.findIndex(u=>u.type==='soldier')
@@ -718,14 +796,14 @@ export function createGame(seed=0) {
       const wave=ready.slice(0,Math.min(7,2+Math.floor((g.time-100)/140)))
       for(const u of wave){
         assign(u,'attack',target)
-        if(!cordillera) continue
+        if(!(cordillera||delta)) continue
         // Alternan los tres accesos. Los flancos rodean la sierra por fuera
         // para llegar a la capital por el norte o el sur en vez de por el este.
         const z=crossings[t.front??(i===1?0:2)]
         crossingOrder(u,z,target)
         if(u.via&&z!==target.z)u.via.flank=nearestOpen(grid,{x:target.x+3,z:target.z+Math.sign(z-target.z)*27})
       }
-      if(cordillera)t.front=((t.front??(i===1?0:2))+1)%crossings.length
+      if(cordillera||delta)t.front=((t.front??(i===1?0:2))+1)%crossings.length
       t.wave=g.time+145
     }
     muster(army,base.post)
@@ -735,16 +813,30 @@ export function createGame(seed=0) {
     const units=entities.filter(e=>defs[e.type].unit&&e.hp>0)
     for(let i=0;i<units.length;i++) for(let j=i+1;j<units.length;j++) {
       const a=units[i],b=units[j], dx=a.x-b.x,dz=a.z-b.z
-      if(Math.abs(dx)>2||Math.abs(dz)>2||defs[a.type].air!==defs[b.type].air) continue
+      if(Math.abs(dx)>2||Math.abs(dz)>2||defs[a.type].air!==defs[b.type].air||defs[a.type].naval!==defs[b.type].naval) continue
       const d=Math.hypot(dx,dz), min=defs[a.type].air?2:1.52
       if(d>=min)continue
       const step=Math.min(dt*1.4,(min-d)/2)
       for(const u of [a,b]){
         const sign=u===a?1:-1
         const x=u.x+sign*step*(d?dx/d:1),z=u.z+sign*step*(d?dz/d:0)
-        if(within(x,z)&&(defs[u.type].air||!grid[code(x,z)])){u.x=x;u.z=z}
+        if(within(x,z)&&(defs[u.type].air||!mapFor(u)[code(x,z)])){u.x=x;u.z=z}
       }
     }
+  }
+  function collapse(span){
+    openBridges.delete(span.z)
+    for(let z=span.z-3;z<=span.z+3;z++)for(let x=1;x<size;x++)
+      if(water(x,z))terrain[code(x,z)]=1
+    for(const u of entities){
+      const d=defs[u.type]
+      if(!d.unit||d.air||d.naval)continue
+      if(Math.abs(u.z-span.z)<=3.5&&water(u.x,u.z))u.hp=0
+      if(u.via?.z===span.z)u.via=null
+      if(!openBridges.size&&u.task==='attack'&&u.team>0)assign(u)
+    }
+    const name=['norte','central','sur'][crossings.indexOf(span.z)]
+    emit('alert',span,{text:'Puente '+name+' destruido'+(openBridges.size?'':' · Sólo quedan las vías fluvial y aérea')})
   }
   function step(dt) {
     if(g.winner!==null||!(dt>0)||!Number.isFinite(dt)) return
@@ -763,6 +855,7 @@ export function createGame(seed=0) {
     }
     for(const e of entities) tick(e,dt)
     separate(dt)
+    if(delta)for(const e of entities)if(e.type==='bridge'&&e.hp<=0)collapse(e)
     let rebuild=false,casualties=false
     for(const e of entities) if(e.type==='hq'&&e.hp<=0) {
       teams[e.team].alive=false
@@ -773,8 +866,8 @@ export function createGame(seed=0) {
       const e=entities[i]
       if(e.task==='board'&&e.hp>0){
         const truck=byId.get(e.target)
-        if(!truck||truck.hp<=0||truck.cargo.length>=defs.truck.capacity)assign(e)
-        else if(dist(e,truck)<=2){
+        if(!truck||truck.hp<=0||truck.cargo.length>=defs[truck.type].capacity)assign(e)
+        else if(dist(e,truck)<=boardReach(truck)){
           assign(e)
           truck.cargo.push(e)
           entities.splice(i,1)
@@ -791,7 +884,7 @@ export function createGame(seed=0) {
         const left=entities.filter(b=>b.team===e.team&&b.hp>0&&isSource(b.type)).length
         if(left) emit('energy',e,{left})
       }
-      if(e.team>=0) emit('destroy',e,{kind:e.type,yaw:e.yaw,time:g.time})
+      if(e.team>=0||e.type==='bridge') emit('destroy',e,{kind:e.type,yaw:e.yaw,time:g.time})
       entities.splice(i,1)
       byId.delete(e.id)
     }
@@ -821,7 +914,21 @@ export function createGame(seed=0) {
     if(!i) spawn('heli',i,x+3,z-7)
   })
   // Dos yacimientos por margen en cada paso, más reservas en los valles laterales.
-  const deposits=cordillera?[
+  if(delta){
+    for(const z of crossings)spawn('bridge',-1,river(z),z)
+    const boat=launch()
+    for(const dz of [-1,1]){
+      spawn('soldier',0,boat.x-3,boat.z+dz)
+      spawn('gunner',0,boat.x-5,boat.z+dz)
+    }
+  }
+  const deposits=delta?[
+    ...crossings.flatMap(z=>[-1,1].flatMap(side=>[
+      [Math.round(river(z))+side*26,z-6],[Math.round(river(z))+side*27,z+7]
+    ])),
+    [27,29],[36,40],[27,131],[36,120],[44,63],[44,92],[123,72],[123,89],
+    [143,20],[143,139],[106,19],[106,142]
+  ]:cordillera?[
     ...crossings.flatMap(z=>[-1,1].flatMap(side=>[
       [Math.round(river(z))+side*13,z-6],[Math.round(river(z))+side*14,z+7]
     ])),

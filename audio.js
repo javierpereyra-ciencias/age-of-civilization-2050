@@ -118,6 +118,7 @@ export function createAudio(ctx,createRadio){
      y=(.45*low+.26*air)*(.78+.17*s(1.1*w)+.13*s(3.4*w)) + pop*(air+.45*n)
      break
     }
+    case 'boat':y=.23*s(84*w+.7*s(7*w))+.11*s(168*w)+.34*low+.26*air;break
     case 'truck':y=.25*s(67*w+.54*s(8*w))+.16*s(134*w)+.35*low+.12*air;break
     case 'rifle':y=(2*air+.6*low+.35*s(178*w))*Math.exp(-36*t);break
     case 'bird':{
@@ -187,7 +188,7 @@ export function createAudio(ctx,createRadio){
   ramp(v.gain.gain,0,.025)
   v.src.stop(now()+.15)
  }
- const levels={heli:.052,tank:.055,truck:.047,drone:.032,river:.068,wind:.043,hydro:.052,nuclear:.035,factory:.026,press:.078}
+ const levels={heli:.052,tank:.055,truck:.047,boat:.05,drone:.032,river:.068,wind:.043,hydro:.052,nuclear:.035,factory:.026,press:.078}
  const structures=new Set(['hq','factory','house','lab','tower','turret','hydro','nuclear'])
  function update(f,entities,riverX,env={},mountain,fires=[],elapsed=0){
   focus=f
@@ -213,7 +214,7 @@ export function createAudio(ctx,createRadio){
    if(e.progress<1)continue
    if(structures.has(e.type))urban+=Math.max(0,1-Math.hypot(e.x-f.x,e.z-f.z)/19)*.32
    if(e.type==='factory'||e.type==='wind'||e.type==='hydro'||e.type==='nuclear')add(e)
-   if(e.type==='heli'||e.type==='drone'||(e.type==='truck'&&e.task==='move')||(e.type==='tank'&&(e.task==='move'||e.task==='attack')))add(e)
+   if(e.type==='heli'||e.type==='drone'||((e.type==='truck'||e.type==='boat')&&e.task==='move')||(e.type==='tank'&&(e.task==='move'||e.task==='attack')))add(e)
   }
   ambience(env,Math.min(1,urban),relief,water)
   nearby.sort((a,b)=>a.dist-b.dist)

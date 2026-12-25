@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {cordillera} from './world.js'
+import {cordillera,delta} from './world.js'
 
 // Ruido de valores periódico. El período explícito evita costuras en el mapa.
 const hash=(i,j)=>{
@@ -116,6 +116,7 @@ export function boulderMaterial(detail){
 export function groundMaterial(){
   const mat=new T.MeshLambertMaterial({vertexColors:true})
   if(cordillera)mat.defines={...mat.defines,PASO_ANDINO:1}
+  if(delta)mat.defines={...mat.defines,PARANA:1}
   const detail=stoneMap()
   mat.userData.stone=detail
   const micro=meadowMap()
@@ -162,6 +163,12 @@ export function groundMaterial(){
         float blades=thatch.r-.5;
         float patchiness=thatch.b*.42+sand.b*.31+wet*.79+dust*.82;
         vec3 meadow=mix(diffuseColor.rgb,vec3(.365,.242,.073),smoothstep(.29,.68,patchiness)*.72);
+        #ifdef PARANA
+          // Bajíos húmedos y albardones cubiertos de pasto.
+          snow=0.;
+          vec3 wetland=mix(vec3(.034,.091,.037),vec3(.25,.34,.071),smoothstep(.07,.75,patchiness));
+          meadow=mix(diffuseColor.rgb,wetland,.6);
+        #endif
         #ifdef PASO_ANDINO
           vec3 steppe=mix(vec3(.061,.087,.067),vec3(.37,.264,.132),smoothstep(.24,.83,patchiness));
           meadow=mix(meadow,steppe,.53);
@@ -182,6 +189,9 @@ export function groundMaterial(){
         meadow=mix(meadow,track,bed);
         float shore=1.-smoothstep(5.24,6.20,vLand.y+dust*.96+wet*.47+grit*.36);
         meadow=mix(meadow,vec3(.258,.217,.187)*(.83+grit*.68+dust+gravel*1.47+thatch.g-.44),shore);
+        #ifdef PARANA
+          meadow=mix(meadow,vec3(.41,.295,.149)*(.83+grit*.68+dust+gravel*1.47+thatch.g-.44),shore*.9);
+        #endif
         meadow*=.49+.51*smoothstep(-.43,.0,elevation);
         vec3 frost=vec3(.78,.884,.96)*(.97+dust*.4+wet*.35);
         diffuseColor.rgb=max(vec3(.007),mix(mix(meadow,cliff,rock),frost,snow));

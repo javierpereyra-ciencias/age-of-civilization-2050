@@ -9,7 +9,7 @@ import {terrain} from './terrain.js'
 import {model,modelLight} from './models.js'
 import {environment,optics,profiles} from './optics.js'
 import {defs,isSource,hammerTime} from './sim.js'
-import {river,mountain,bridge,size,bases,cordillera} from './world.js'
+import {river,mountain,bridge,size,bases,cordillera,delta,water,crossings} from './world.js'
 
 export const colors=['#56ffd1','#ff554d','#cc83ff']
 export const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
@@ -42,7 +42,7 @@ export function createView(g){
  const items=new Map(),ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0)
  const layer=document.querySelector('#bars'),visibleBars=[],placed=[],anchor=new T.Vector3()
  const heights={hq:10.8,factory:4,lab:4,house:3,solar:1.3,wind:7.7,hydro:2.4,nuclear:3.5,tower:4.5,turret:1.49,
-  worker:1.15,tank:1.4,heli:1.2,drone:.55,truck:1.72,soldier:1.32,gunner:1.5,architect:1.36,engineer:1.36}
+  worker:1.15,tank:1.4,heli:1.2,drone:.55,boat:2.36,bridge:1.5,truck:1.72,soldier:1.32,gunner:1.5,architect:1.36,engineer:1.36}
  let allBars=false
  function toggleBars(on=!allBars){return allBars=on}
  function healthBar(item,active,d){
@@ -54,7 +54,7 @@ export function createView(g){
   if(!item.bar){
    const bar=document.createElement('div'),fill=document.createElement('i')
    bar.dataset.entity=e.id
-   fill.style.background=colors[e.team]
+   fill.style.background=colors[e.team]||'#ffc871'
    bar.append(fill);layer.append(bar);item.bar=bar
   }
   const ratio=clamp(e.hp/e.maxHp,0,1),bar=item.bar
@@ -166,6 +166,15 @@ export function createView(g){
    scene.add(o,flash)
    effects.push({o:flash,duration:.08,start})
   }else if(e.type==='destroy'){
+   if(e.kind==='bridge'){
+    for(let i=-3;i<=3;i++){
+     const blast=new T.Mesh(new T.IcosahedronGeometry(1),new T.MeshBasicMaterial({color:i%2?0xffa030:0x594e40,transparent:true}))
+     blast.position.set(e.x+i*5,.45,e.z+Math.sin(i))
+     blast.userData.size=1.5
+     scene.add(blast);effects.push({o:blast,start,duration:.75+.16*Math.abs(i)})
+    }
+    return
+   }
    if(debris.add(e,start))return
    o=new T.Mesh(new T.IcosahedronGeometry(1),new T.MeshBasicMaterial({color:0xff962d,transparent:true}))
    o.position.set(e.x,.65,e.z);scene.add(o)
@@ -199,7 +208,8 @@ export function createView(g){
   while(o&&!o.userData.entity)o=o.parent
   if(o)return o.userData.entity
   const p=ground(x,y)
-  return g.entities.find(e=>Math.hypot(e.x-p.x,e.z-p.z)<=defs[e.type].radius)
+  return g.entities.find(e=>e.type!=='bridge'&&Math.hypot(e.x-p.x,e.z-p.z)<=defs[e.type].radius)||
+    (delta?g.entities.find(e=>e.type==='bridge'&&Math.abs(e.z-p.z)<3&&Math.abs(e.x-p.x)<21):undefined)
  }
  function project(e,offset=0){
   const p=new T.Vector3(e.x,(items.get(e.id)?.mesh.position.y||0)+offset,e.z).project(cam)
@@ -210,16 +220,31 @@ export function createView(g){
  const ctx=base.getContext('2d'),m=mini.getContext('2d')
  for(let x=0;x<base.width;x++)for(let z=0;z<base.height;z++){
   const h=mountain(x/2,z/2)
-  ctx.fillStyle=Math.abs(x/2-river(z/2))<4.5?(bridge(z/2)?'#85a6a2':'#2376a2'):h>0?(h>6?'#96aaa8':'#576d70'):'#234b43'
+  ctx.fillStyle=delta?(water(x/2,z/2)?'#17648a':h>0?'#576d70':'#285840'):Math.abs(x/2-river(z/2))<4.5?(bridge(z/2)?'#85a6a2':'#2376a2'):h>0?(h>6?'#96aaa8':'#576d70'):'#234b43'
   ctx.fillRect(x,z,1,1)
  }
  function minimap(){
   m.drawImage(base,0,0)
+  if(delta)for(const z of crossings){
+   const x=river(z)
+   if(g.entities.some(e=>e.type==='bridge'&&e.z===z)){
+    m.fillStyle='#efd089';m.fillRect(x*2-42,z*2-4,84,8)
+   }else{
+    m.strokeStyle='#ff926a';m.lineWidth=3;m.beginPath()
+    for(const sign of [-1,1]){m.moveTo(x*2-6,z*2-sign*6);m.lineTo(x*2+6,z*2+sign*6)}
+    m.stroke()
+   }
+  }
   if(focus.viaZ!=null){
    m.save();m.strokeStyle='#ffdc62';m.lineWidth=4
    m.beginPath();m.arc(2*river(focus.viaZ),2*focus.viaZ,12,0,7);m.stroke();m.restore()
   }
   for(const e of g.entities){
+   if(e.type==='bridge')continue
+   if(e.type==='boat'){
+    m.beginPath();m.arc(2*e.x,2*e.z,7,0,7)
+    m.lineWidth=2;m.strokeStyle='#fff';m.stroke()
+   }
    const r=e.type==='hq'?7:e.team<0?2:defs[e.type].unit?2.6:4
    m.fillStyle=colors[e.team]||(e.type==='metal'?'#ffb87b':'#65dfff')
    m.beginPath();m.arc(2*e.x,2*e.z,r,0,7);m.fill()
@@ -245,6 +270,7 @@ export function createView(g){
    a=.6+Math.sin(t*.115)*.22-1.1*k
    d=31+32*k;b=.45+.18*k
    x=bases[0].x-6.3*Math.cos(a);z=bases[0].z+6.3*Math.sin(a)
+   if(delta){x=62+19*k;z=72-19*k;d=42+39*k;b=.58+.22*k}
    if(cordillera){x+=44*k;z-=39*k;d+=12*k}
   }
   const y=intro?2.7:1.1+Math.max(0,23-d)*.15
@@ -286,6 +312,7 @@ export function createView(g){
    sun.position.copy(sun.target.position).addScaledVector(dir,88)
    renderer.shadowMap.needsUpdate=true;shadowTime=t
   }
+  if(delta)update.setBridges(g.entities.filter(e=>e.type==='bridge').map(e=>e.z))
   update(t,g.entities,l,air.wind);urban(g.entities,l,t,g.teams,air.wind);steam(t,l,g.entities,canvas.height)
   for(const [id,i] of items)if(!g.entities.includes(i.e)){
    i.bar?.remove()
@@ -297,7 +324,7 @@ export function createView(g){
   for(const e of g.entities){
    let i=items.get(e.id)
    if(!i){
-    const mesh=model(e.type,e.team)
+    const mesh=e.type==='bridge'?new T.Group():model(e.type,e.team)
     mesh.userData.entity=e;field.attach(mesh);scene.add(mesh)
     i={mesh,e,ring:ring(colors[e.team]||'#ffffff')};items.set(e.id,i)
    }
@@ -312,7 +339,9 @@ export function createView(g){
      }
     }
    }
-   mesh.position.set(e.x,flying,e.z)
+   const boat=e.type==='boat'
+   mesh.position.set(e.x,boat?-.47+.021*Math.sin(t*2.8+e.id):flying,e.z)
+   if(boat)mesh.userData.sail(t,e.task==='move',e.cargo.length)
    if(e.type==='turret')mesh.userData.aim(e.yaw)
    else mesh.rotation.y=e.type==='hydro'?Math.sign(river(e.z)-e.x)*Math.PI/2:e.team<0?e.id*2.39996:e.yaw
    mesh.scale.y=mesh.scale.x*(.1+.9*e.progress)
@@ -322,7 +351,7 @@ export function createView(g){
    if(active&&!photo&&!build&&selected.length===1)showRange(e.type,e.x,e.z,colors[e.team])
    r.visible=active
    r.position.set(e.x,.16,e.z);r.scale.setScalar(def.radius*1.22)
-   const show=!intro&&!photo&&mesh.visible&&e.team>=0&&(allBars||active||e.hp<e.maxHp)&&healthBar(i,active,d)
+   const show=!intro&&!photo&&mesh.visible&&(e.team>=0||e.type==='bridge')&&(allBars||active||e.hp<e.maxHp)&&healthBar(i,active,d)
    if(!show&&i.bar&&!i.bar.hidden)i.bar.hidden=true
   }
   sparks.setDrawRange(0,n)

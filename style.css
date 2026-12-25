@@ -166,3 +166,19 @@ body:not(.touch) #quick [data-act=area]{display:none}
 [data-map][aria-pressed=true] b{color:var(--mint)}
 @media(max-width:470px){[data-map]{padding:7px;gap:2px 6px;font-size:13px;flex:1}}
 @media(max-height:450px){#intro{padding-block:4vh}#intro h1{font-size:11vh}#introMusic{top:2vh}[data-map]{padding-block:4px}}
+
+#map [data-act=boat]{width:100%;color:var(--mint);font-size:13px;padding:5px;gap:6px;margin-bottom:5px}
+#map [data-act=boat] svg{width:18px;height:18px}
+@media(max-width:740px){
+ #intro footer{width:100%;gap:4px}
+ [data-map]{flex:1;display:flex;flex-direction:column;padding:6px 2px;gap:2px;text-align:center;font-size:12px}
+ [data-map] b{font-size:17px}
+ [data-map] span{font-size:10px;letter-spacing:0}
+}
+@media(max-height:400px){
+ #intro h1{font-size:10vh}
+ [data-map]{display:grid;padding:4px 6px}
+ #map [data-act=boat]{padding:2px}
+}
+
+.fare{font-size:11px;color:var(--mint)}

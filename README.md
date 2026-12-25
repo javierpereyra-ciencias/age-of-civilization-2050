@@ -29,11 +29,18 @@ En pantallas táctiles el juego empieza en Rendimiento. Podés cambiarlo desde l
 
 ## Escenarios y rutas de ataque
 
-Elegí **01 Valle Patagónico** (120 × 120) o **02 Paso Cordillerano** (160 × 160) en la portada. Al ganar el Valle, **Siguiente nivel** abre la presentación del Paso. Cada partida empieza con tropas y recursos propios del escenario.
+En la portada podés elegir **01 Valle Patagónico** (120 × 120), **02 Paso Cordillerano** o **03 Delta del Paraná** (ambos de 160 × 160). Tras ganar el Valle o el Paso, **Siguiente nivel** abre la presentación del siguiente escenario. Cada partida comienza con su propia base y recursos.
 
-En Cordillera, seleccioná tropas terrestres o un camión. Pulsá **Ruta** o **J** para alternar entre Auto, Norte, Centro y Sur. El círculo amarillo del minimapa marca el puente elegido. Hacé clic en la otra orilla o en un enemigo para dar la orden. La preferencia se mantiene hasta que la cambies. Podés mandar un grupo por el norte y después elegir el sur para otro grupo sin desviar al primero. Los helicópteros vuelan directo. La IA también puede cambiar de puente entre oleadas.
+En Cordillera y el Delta, seleccioná tropas terrestres o un camión. Pulsá **Ruta** o **J** para alternar entre Auto, Norte, Centro y Sur. El círculo amarillo del minimapa marca el puente elegido. Hacé clic en la otra orilla o en un enemigo para dar la orden. La preferencia se mantiene hasta que la cambies. Podés mandar un grupo por el norte y después elegir el sur para otro grupo sin desviar al primero. Los helicópteros vuelan directo. La IA también puede cambiar de puente entre oleadas.
 
-## Objetivo de ambos escenarios
+### Delta del Paraná
+
+1. Pulsá **K** o **Lanchas** sobre el minimapa para ir a la lancha inicial. En la orilla esperan dos soldados y dos artilleros. Elegí **Embarcar** y esperá a ver **4/4**. También podés elegir infantes y hacer clic sobre la lancha junto a la costa.
+2. Marcá con el izquierdo el suelo de una isla o de la otra orilla. Para dar una orden a distancia usá el derecho sobre el minimapa. La lancha busca un punto de atraque, puede pasar bajo los puentes y transporta hasta cuatro infantes. Si se hunde, se pierde la tropa a bordo.
+3. Al llegar, pulsá **U** o **Desembarcar**. Los soldados quedan seleccionados. Para volver a embarcar, acercalos a la costa y elegí la lancha otra vez. **K** alterna entre lanchas. Si no queda ninguna, pide una nueva, al igual que el botón de compra del centro cívico. Cada una cuesta 90 de metal, 10 de cristal y una plaza.
+4. Para destruir uno de los tres puentes, seleccioná tropas armadas y hacé clic en la calzada. **Las unidades terrestres que estén cruzando caen con el puente.** Una cruz naranja indica el corte permanente. Para cruzar sin atacar, marcá terreno al otro lado. Si caen los tres, usá lanchas o aviación. Los rivales aún pueden atacar por aire.
+
+## Objetivo de los tres escenarios
 
 Dirigís Austral, la ciudad turquesa. Carmín e Índigo se expanden al otro lado del río. Para ganar, eliminá los dos centros cívicos rivales antes de que caiga el tuyo. El mapa está visible desde el inicio y la partida se juega en una sesión. Recargar o elegir Nueva partida reinicia el escenario.
 
@@ -130,6 +137,7 @@ Las barras sobre las unidades y edificios muestran vida en el color de cada equi
 | B / G / N | Recorrer arquitectos / ingenieros / mineros |
 | R / X | Reclutar / lista de objetivos |
 | I / T / U | Seleccionar infantería a pie / recorrer camiones / desembarcar |
+| K | Alternar lanchas en el Delta o comprar si no quedan |
 | L | Alternar todas las barras de vida o solo selección y daños |
 | Ctrl + 1 a 9 / 1 a 9 | Guardar o recuperar un grupo |
 | Esc | Cancelar colocación, deseleccionar o cerrar panel |
@@ -144,6 +152,7 @@ Para trabajar con el código usé Node 24 y npm. Desde PowerShell en esta carpet
 npm.cmd ci
 npm.cmd run dev
 npm.cmd test
+node delta-check.mjs
 npm.cmd run build
 npm.cmd run check
 npm.cmd run victory

@@ -119,7 +119,7 @@ function batch(parent){
 }
 
 const radii = {hq:4, factory:3, lab:2.5, house:2, solar:2, wind:2, hydro:2, nuclear:2, tower:2, turret:1.45,
-  worker:.8,tank:.85,drone:.8,heli:1.6,metal:1.6,crystal:1.6,soldier:.85,gunner:.85,truck:.95,architect:.85,engineer:.85}
+  worker:.8,tank:.85,drone:.8,heli:1.6,metal:1.6,crystal:1.6,soldier:.85,gunner:.85,truck:.95,boat:1,architect:.85,engineer:.85}
 function build(type,team){
   const root = new T.Group()
   const teamColor = teamPaint[team] ?? steel
@@ -751,6 +751,47 @@ function build(type,team){
       }
       break
     }
+    case 'boat': {
+      // Lancha de desembarco de fondo plano, rampa de proa y dos fuera de borda.
+      loft(ink,[[-.28,1.23,3.26,.24],[.16,1.72,3.65,.24]],.15,3)
+      loft(teamColor,[[.16,1.72,3.65,.24],[.24,1.74,3.67,.24]],.15,3)
+      loft(steel,[[.24,1.74,3.67,.24],[.28,1.74,3.67,.24]],.15,3)
+      b(dark,0,.29,.14,1.38,.04,2.93)
+      for(let j=0;j<8;j++)b(steel,0,.323,1.5-j*.28,1.33,.023,.035)
+      for(const side of [-1,1]){
+        const x=side*.77
+        b(dark,x,.47,0,.17,.42,3.25)
+        b(teamColor,x,.69,0,.18,.05,3.26)
+        for(const z of [-1.11,-.35,.41,1.17])b(tire,x*1.15,.415,z,.13,.4,.16)
+        lamp(side===1?0x28ff8e:0xff362a,x,.75,1.41,.085,.068,.14)
+        b(ink,side*.42,.22,-1.96,.31,.71,.38,[-.18,0,0])
+        b(steel,side*.42,.58,-1.90,.34,.11,.4)
+        b(teamColor,side*.42,.5,-2.1,.31,.06,.04)
+        beam(steel,[side*.57,.73,-1.29],[side*.57,1.49,-1.29],.036)
+        beam(steel,[side*.57,.73,-.66],[side*.57,1.49,-.72],.036)
+        ring(gold,x*1.14,.59,-.88,.19,.05,[0,P/2,0])
+      }
+      b(steel,0,.53,1.665,1.4,.54,.1,[.21,0,0])
+      b(gold,0,.8,1.72,1.42,.06,.12)
+      b(ice,0,.54,-.97,1.31,.51,.94)
+      b(glass,0,1.09,-.99,1.14,.57,.73,[-.13,0,0])
+      b(white,0,1.47,-1.02,1.4,.085,1.13)
+      b(teamColor,0,1.523,-1.02,.37,.031,1.12)
+      cyl(ink,.44,1.93,-1.27,.019,.88)
+      lamp(light,0,1.61,-.88,.24,.11,.14)
+      for(let i=0;i<4;i++){
+       const passenger=new T.Group(),part=batch(passenger)
+       passenger.name='infante'+i
+       passenger.position.set((i%2?1:-1)*.37,.33,i<2?.87:.04)
+       part.b(0x50583e,0,.26,0,.4,.49,.36)
+       part.b(teamColor,0,.38,.19,.32,.085,.04)
+       part.cyl(ink,0,.61,0,.14,.21)
+       part.dome(0x5e674e,0,.68,0,.18,.18,.2)
+       part.beam(ink,[.19,.22,.14],[.19,.56,.48],.042)
+       part.finish();root.add(passenger)
+      }
+      break
+    }
     case 'truck': {
       // Transporte de tropa de tres ejes, caja cerrada y doble puerta trasera.
       const hull=0x53605a
@@ -1026,10 +1067,28 @@ function build(type,team){
   return root
 }
 
+const foam=new T.MeshBasicMaterial({color:0xdeffff,transparent:true,opacity:.48,depthWrite:false})
+const streak=new T.PlaneGeometry(.15,3.6)
 export function model(type,team=0){
   const key = type+'_'+team
   if(!cache.has(key))cache.set(key,build(type,team))
   const root = cache.get(key).clone()
+  if(type==='boat'){
+    const passengers=Array.from({length:4},(_,i)=>root.getObjectByName('infante'+i))
+    const wake=new T.Group()
+    for(const side of [-1,1]){
+      const strip=new T.Mesh(streak,foam)
+      strip.rotation.order='YXZ';strip.rotation.set(-P/2,-side*.31,0)
+      strip.position.set(side*1.42,.115,-1.61);wake.add(strip)
+    }
+    root.add(wake)
+    root.userData.sail=(t,moving,count)=>{
+      passengers.forEach((o,i)=>o.visible=i<count)
+      wake.visible=moving
+      root.rotation.z=.024*Math.sin(t*2.7)
+      root.rotation.x=moving?-.035:.016*Math.cos(t*2.18)
+    }
+  }
   if(type==='turret'){
     const head=root.getObjectByName('turretHead')
     root.userData.aim=yaw=>{head.rotation.y=yaw}

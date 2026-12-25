@@ -5,7 +5,17 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 **Abrir [Jugar.html](Jugar.html) en Chrome o Edge de escritorio.** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
-### Versión jugable · Paso Cordillerano
+### Versión jugable · Delta del Paraná
+
+El tercer nivel se elige en portada, con #delta en la URL o al ganar Paso Cordillerano. El Delta tiene dos islas, tres puentes con 240 PV cada uno y un canal navegable. Un derrumbe elimina las unidades terrestres sobre el agua y obliga a recalcular caminos. El minimapa marca con una cruz los pasos destruidos. No se reconstruyen durante la partida.
+
+K o Lanchas centra la cámara en un transporte fluvial. Hay dos soldados y dos artilleros junto a la primera lancha. Embarcar carga infantería cercana y el indicador muestra las cuatro plazas. Marcar tierra para atracar, luego U para desembarcar. Cada lancha adicional cuesta 90 de metal, 10 de cristal y una plaza. Si no queda ninguna, K compra otra. L conserva las barras de vida. Sólo Austral usa lanchas. Si se pierden los puentes, las dos IA pueden atacar por aire.
+
+La simulación usa rutas distintas por agua y tierra. Se actualizan las mallas, las sombras y las balizas de los cruces. El modelo incluye pasajeros, balanceo, estela y sonido de motor. Jugar.html autónomo con SHA-256 08CE32F67E13930157C5777B165F5F929328A173B1613EFC6A474224DACE0876.
+
+Pasaron 49 pruebas de simulación. Se verificaron los tres escenarios en Chrome sin conexión con check.mjs, cordillera-check.mjs y delta-check.mjs. Se despejaron los árboles altos en las costas para ver a los soldados al desembarcar. Las pruebas del Delta están en delta.test.js y delta-check.mjs. Incluyen reembarque en las dos islas, desembarco en la costa opuesta, compra, derrumbe con una lancha debajo, desvío terrestre y victoria mediante aviación tras perder los tres puentes. Capturas en output/delta. Queda medir el rendimiento en equipos integrados, revisar con jugadores el equilibrio de los ataques aéreos y evaluar desembarcos enemigos.
+
+### Etapa anterior · Paso Cordillerano (f2e64b9)
 
 Se puede elegir entre Valle Patagónico (120 × 120) y Paso Cordillerano (160 × 160) en la portada. Ganar el Valle habilita el botón Siguiente nivel hacia la presentación del Paso. Cada escenario comienza de cero. La música se conserva. SHA-256 de Jugar.html CF1F492D5A433938F0CB400FEBBC7A551A9098EA176BA55C4857278C26037AD1.
 

@@ -1,10 +1,11 @@
 import * as T from 'three'
-import {river,size as worldSize,crossings,cordillera} from './world.js'
+import {river,size as worldSize,crossings,cordillera,delta,shore} from './world.js'
 
 const [north,middle,south]=crossings
 const reach=worldSize+102
 const mirrors=new WeakMap()
 const waterLevel=-.45
+const width=delta?46:9.8
 
 // El cauce se divide en tramos cortos para poder descartar todo el pase
 // cuando se ve tierra firme. La cota incluye el desplazamiento de las olas.
@@ -13,7 +14,7 @@ function createMirror(surface){
   for(let z=-51;z<worldSize+51;z+=5){
     const area=new T.Box3()
     for(let j=0;j<=5;j++)area.expandByPoint(new T.Vector3(river(z+j),waterLevel,z+j))
-    reaches.push(area.expandByVector(new T.Vector3(5,.04,.03)))
+    reaches.push(area.expandByVector(new T.Vector3(delta?width/2:5,.04,.03)))
   }
   return {surface,reaches,cam:new T.PerspectiveCamera(),frustum:new T.Frustum(),
     vp:new T.Matrix4(),eye:new T.Vector3(),look:new T.Vector3(),plane:new T.Plane(),
@@ -82,7 +83,7 @@ export function reflectRiver(renderer,scene,cam,profile,t){
     for(const obj of scene.children){
       if(!obj.visible)continue
       if(obj===m.surface||obj.material?.transparent||obj.isPoints||obj.isLine||
-        (obj.userData.entity&&Math.abs(obj.position.x-worldSize/2)>(budget?10:22))){
+        (obj.userData.entity&&Math.abs(obj.position.x-worldSize/2)>(delta?34:budget?10:22))){
         obj.visible=false
         m.hidden.push(obj)
       }
@@ -170,12 +171,13 @@ function gravel(){
   return map
 }
 
-function water(scene,field,clock,day){
-  const g=new T.PlaneGeometry(9.8,reach,12,2*reach)
+function water(scene,field,clock,day,bridgeZ){
+  const g=new T.PlaneGeometry(width,reach,delta?56:12,2*reach)
   const p=g.attributes.position
   for(let i=0;i<p.count;i++){
     const z=worldSize/2-p.getY(i)
     p.setXYZ(i,river(z)+p.getX(i),-.45,z)
+    if(delta)g.attributes.uv.setY(i,4.6+shore(p.getX(i),z))
   }
   g.computeVertexNormals()
   const mat=new T.MeshPhysicalMaterial({roughness:.137,ior:1.333,metalness:0})
@@ -191,15 +193,16 @@ function water(scene,field,clock,day){
   mat.onBeforeCompile=s=>{
     s.uniforms.riverClock=clock
     s.uniforms.riverDay=day
+    s.uniforms.bridgeZ=bridgeZ
     s.uniforms.flowMap={value:field}
     s.uniforms.stones={value:stones}
     s.uniforms.reflectionMap=mirror.reflection
     s.uniforms.reflectionVP=mirror.project
     s.uniforms.reflectStrength=mirror.enabled
-    const base='uniform float riverClock; varying vec2 stream; varying vec4 reflectionUV; uniform mat4 reflectionVP;\n'
+    const base='uniform float riverClock; varying vec3 stream; varying vec4 reflectionUV; uniform mat4 reflectionVP; uniform vec3 bridgeZ;\n'
     s.vertexShader=base+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      stream=vec2((uv.x-.5)*9.8,position.z);
+      stream=vec3((uv.x-.5)*${width.toFixed(1)},position.z,uv.y);
       reflectionUV=reflectionVP*vec4(position,1.);
       transformed.y+=.021*sin(stream.x*2.7+stream.y*3.2-riverClock*2.2)
                     +.012*sin(stream.x*1.2-stream.y*4.7+riverClock*3.6);
@@ -207,19 +210,19 @@ function water(scene,field,clock,day){
     s.fragmentShader=base+'uniform float riverDay, reflectStrength; uniform sampler2D flowMap, stones, reflectionMap;\n'+s.fragmentShader
     s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
       float t=riverClock;
-      vec2 q=stream;
+      vec2 q=stream.xy;
       vec4 swell=texture2D(flowMap,q*vec2(.105,.081)-vec2(.013,.057)*t);
       vec4 crossFlow=texture2D(flowMap,q.yx*vec2(.237,.162)-vec2(.095,-.022)*t+.021*swell.rg);
       vec4 flecks=texture2D(flowMap,q*vec2(.4,.16)-vec2(0.,.103)*t+.025*crossFlow.rg);
       vec4 grain=texture2D(flowMap,vec2(.59*q.x+.24*q.y,.92*q.y-.18*q.x)-vec2(.11,.47)*t);
       vec2 ripple=.38*(swell.rg-.5)+.26*(crossFlow.gr-.5)+.24*(flecks.rg-.5)+.18*(grain.rg-.5);
-      float bank=abs(q.x)+.39*(swell.b-.5)+.14*(crossFlow.b-.5);
+      float bank=${delta?'stream.z':'abs(q.x)'}+.39*(swell.b-.5)+.14*(crossFlow.b-.5);
       float shallows=smoothstep(1.4,4.5,bank);
       float depth=clamp(4.54-bank,.0,3.5);
       vec3 transmittance=exp(-depth*vec3(1.5,.91,.98));
       float stone=texture2D(stones,(q+.16*ripple)*.146).r;
       vec3 bed=vec3(.48,.55,.39)*stone*(.68+.82*grain.b);
-      vec3 deep=${cordillera?'vec3(.008,.129,.169)':'vec3(.003,.058,.074)'}*(.29+.66*swell.b+.45*crossFlow.b+.22*flecks.b);
+      vec3 deep=${delta?'vec3(.072,.118,.078)':cordillera?'vec3(.008,.129,.169)':'vec3(.003,.058,.074)'}*(.29+.66*swell.b+.45*crossFlow.b+.22*flecks.b);
       vec3 body=mix(deep,bed,transmittance);
       float crest=abs(.38*flecks.b+.32*crossFlow.b+.3*swell.b-.651);
       float foam=(1.-smoothstep(.003,.046,crest))*smoothstep(.41,.86,grain.b+.36*(flecks.a-.5));
@@ -247,21 +250,23 @@ function water(scene,field,clock,day){
       float glitter=smoothstep(.31,.51,ripple.x-ripple.y)*smoothstep(.54,.79,grain.a);
       outgoingLight+=riverDay*glitter*vec3(2.9,2.65,2.2);
       float zHit=q.y+.31*reflected.z/max(reflected.y,.14);
-      float bridgeDist=min(abs(zHit-${north}.),min(abs(zHit-${middle}.),abs(zHit-${south}.)));
+      float bridgeDist=min(abs(zHit-bridgeZ.x),min(abs(zHit-bridgeZ.y),abs(zHit-bridgeZ.z)));
       outgoingLight*=.32+.68*smoothstep(3.12,3.62,bridgeDist);
       float spill=exp(-2.6*abs(bridgeDist-3.45))*smoothstep(.4,.95,flecks.b);
       outgoingLight+=vec3(.22,.112,.04)*spill*(1.-riverDay)*smoothstep(1.1,4.55,bank);
       #include <opaque_fragment>
     `)
   }
-  surface.name='Río · corriente de deshielo'
+  surface.name=delta?'Paraná · canales del delta':'Río · corriente de deshielo'
   surface.receiveShadow=true
   scene.add(surface)
 }
 
-// Dos lotes para las tres obras, agrupados por superficie opaca y luminosa.
+// El Delta separa cada viaducto para poder retirar también sus balizas.
+// En los otros niveles se siguen usando dos lotes para los tres puentes.
 function bridges(scene,field,day){
   const body=[],light=[]
+  const spans=[],parts=[]
   const solids=new T.MeshStandardMaterial({vertexColors:true,roughness:.76,metalness:.14})
   const bulbs=new T.MeshBasicMaterial({vertexColors:true})
   const box=new T.BoxGeometry().toNonIndexed()
@@ -287,8 +292,7 @@ function bridges(scene,field,day){
     part(round?cyl:box,m.x,m.y,m.z,w,len,d,col,new T.Quaternion().setFromUnitVectors(direction,delta.normalize()))
   }
   const steel=0x80979e,concrete=0xa69f93,iron=0x384449,paint=0xe8e2ca
-  for(const z of crossings){
-    const x=river(z)
+  function span(x,z){
     block(x,-.14,z,14,.32,6.38,concrete)
     block(x,.029,z,14.02,.023,5.46,0x584e4a)
     for(const j of [-5,-3,-1,1,3,5]){
@@ -342,6 +346,10 @@ function bridges(scene,field,day){
       }
     }
   }
+  for(const z of crossings){
+    spans.push({z,body:body.length,light:light.length})
+    for(const offset of delta?[-14,0,14]:[0])span(river(z)+offset,z)
+  }
   solids.onBeforeCompile=s=>{
     s.uniforms.grit={value:field}
     s.uniforms.riverDay=day
@@ -357,6 +365,7 @@ function bridges(scene,field,day){
       diffuseColor.rgb*=(.56+.38*patina.b+.54*chips.a)*(1.-asphalt*tracks*.29);
       // Cuatro manchas de luz por tablero sin doce PointLight adicionales.
       float cx=deck.z<${((north+middle)/2).toFixed(1)}?${river(north)}:(deck.z<${((middle+south)/2).toFixed(1)}?${river(middle)}:${river(south)});
+      ${delta?'cx+=14.*clamp(floor((deck.x-cx)/14.+.5),-1.,1.);':''}
       float shoulder=smoothstep(4.3,7.08,abs(deck.x-cx)+.6*(dust.b-.5));
       float seam=abs(fract((deck.x-cx)*.5+.017*patina.b)-.5);
       float joint=1.-smoothstep(.003,.016,seam);
@@ -369,7 +378,7 @@ function bridges(scene,field,day){
       totalEmissiveRadiance+=vec3(.92,.58,.26)*pool*(1.-riverDay)*diffuseColor.rgb;
     `)
   }
-  for(const [arr,mat,name] of [[body,solids,'Viaductos de acero'],[light,bulbs,'Balizas y luminarias']]){
+  function batch(arr,mat,name,z){
     const g=new T.BufferGeometry()
     const buffer=new T.InterleavedBuffer(new Float32Array(arr),9)
     for(const [i,key] of ['position','normal','color'].entries())g.setAttribute(key,new T.InterleavedBufferAttribute(buffer,3,3*i))
@@ -377,18 +386,33 @@ function bridges(scene,field,day){
     o.name=name
     o.castShadow=o.receiveShadow=mat===solids
     scene.add(o)
+    if(delta)parts.push({z,mesh:o})
+  }
+  for(const [arr,mat,name,key] of [[body,solids,'Viaductos de acero','body'],[light,bulbs,'Balizas y luminarias','light']]){
+    if(delta)spans.forEach(({z,[key]:start},i)=>batch(arr.slice(start,spans[i+1]?.[key]),mat,name,z))
+    else batch(arr,mat,name)
   }
   box.dispose();cyl.dispose()
-  return bulbs
+  return {bulbs,parts}
 }
 
 export function waterways(scene){
   const field=flowField(),clock={value:0},day={value:1}
-  water(scene,field,clock,day)
-  const bulbs=bridges(scene,field,day)
-  return (time,sun=1)=>{
+  const bridgeZ={value:new T.Vector3(north,middle,south)}
+  water(scene,field,clock,day,bridgeZ)
+  const {bulbs,parts}=bridges(scene,field,day)
+  const update=(time,sun=1)=>{
     clock.value=time
     day.value=sun
     bulbs.color.setScalar(.52+(1-sun)*3.2)
   }
+  update.setBridges=zs=>{
+    if(!delta)return
+    for(const {z,mesh} of parts)mesh.visible=zs.includes(z)
+    for(let i=0;i<crossings.length;i++){
+      const z=crossings[i]
+      bridgeZ.value.setComponent(i,zs.includes(z)?z:-1000)
+    }
+  }
+  return update
 }

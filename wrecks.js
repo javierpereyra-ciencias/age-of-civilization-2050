@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {model} from './models.js'
-import {mountain,river,bridge} from './world.js'
+import {mountain,river,bridge,delta,water} from './world.js'
 
 const limit=12,lifetime=7
 const sizes={tank:1,truck:1.1,worker:.85,heli:1.3,drone:.55}
@@ -70,7 +70,7 @@ export function wrecks(scene){
    slot.kind=kind
   }
   const fall=kind==='heli'?.85:kind==='drone'?.58:0
-  const base=fall?(Math.abs(x-river(z))<4.5&&!bridge(z)?-.45:mountain(x,z)):0
+  const base=fall?((delta?water(x,z):Math.abs(x-river(z))<4.5)&&!bridge(z)?-.45:mountain(x,z)):0
   const target=base+(kind==='heli'?.43:kind==='drone'?.15:-.07)
   Object.assign(slot,{fall,target,yaw:e.yaw||0})
   scene.add(slot.mesh)
