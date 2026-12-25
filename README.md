@@ -2,6 +2,8 @@
 
 ## Empezar a jugar
 
+La portada reproduce la melodía de music/intro_menu.mp3 en bucle. Si el navegador espera una interacción, pulsá **Activar música** arriba a la derecha. El mismo botón la pausa. Al iniciar la partida, la música se apaga gradualmente y quedan los sonidos del mapa y la radio.
+
 Abrí **Jugar.html** con doble clic en Chrome o Edge de escritorio, con WebGL 2 y aceleración gráfica. Incluye el juego, las fuentes y las licencias. Funciona sin instalar Node, iniciar un servidor o conectarse a internet. Se juega con teclado y mouse o con los dedos. La cámara inicial recorre el valle mientras elegís si iniciar o consultar la ayuda.
 
 Esta edición experimental inicia en **Realista**. Pulsá **P** y hacé clic en **Gráficos** para alternar entre Realista, Cinematográfico y Rendimiento. Volvé a pulsar P para jugar. Para una GPU integrada empezá con 1280 × 720. El sonido se activa al iniciar y podés silenciarlo con el parlante.

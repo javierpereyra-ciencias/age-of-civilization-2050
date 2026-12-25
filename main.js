@@ -5,6 +5,7 @@ import '@fontsource/barlow-condensed/latin-700.css'
 import './style.css'
 import {createAudio} from './audio.js'
 import {createRadio} from './radio.js'
+import introTrack from './music/intro_menu.mp3?inline'
 import {river,mountain} from './world.js'
 import {createGame,defs,techs,attackPower,isSource,infantry} from './sim.js'
 import {armed,targets} from './targets.js'
@@ -197,8 +198,53 @@ document.addEventListener('click',ev=>{
 document.querySelectorAll('[data-lucide]').forEach(i=>i.outerHTML=icon({'circle-help':CircleQuestionMark,pause:Pause,'arrow-right':ArrowRight}[i.dataset.lucide]))
 const soundButton=$('[data-act=sound]')
 soundButton.className='sound';updateSoundButton()
+// La música de portada es independiente de la radio y del sonido de la partida.
+const musicButton=$('#introMusic'),music=new Audio(introTrack)
+music.loop=true
+music.volume=.32
+let musicEnabled=true
+function musicStatus(){
+ const playing=!music.paused
+ const label=playing?'Pausar música':'Activar música'
+ musicButton.setAttribute('aria-pressed',String(playing))
+ musicButton.setAttribute('aria-label',label)
+ musicButton.title=label
+ musicButton.innerHTML=icon(playing?Volume2:VolumeX)+label
+}
+function playIntro(){
+ if(mode!=='intro'||document.hidden||!musicEnabled||!music.paused)return
+ music.play().catch(musicStatus)
+}
+music.onplaying=music.onpause=musicStatus
+musicButton.onclick=()=>{
+ musicEnabled=music.paused
+ if(musicEnabled)playIntro()
+ else music.pause()
+}
+$('#intro').addEventListener('click',e=>{
+ if(!e.target.closest('#introMusic,#start'))playIntro()
+})
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)music.pause()
+ else playIntro()
+})
+function finishIntro(){
+ musicEnabled=false
+ if(music.paused)return
+ const start=performance.now(),volume=music.volume
+ function fade(){
+  const t=Math.min(1,(performance.now()-start)/650)
+  music.volume=volume*(1-t)**2
+  if(t<1&&!music.paused)requestAnimationFrame(fade)
+  else music.pause()
+ }
+ fade()
+}
+musicStatus()
+playIntro()
 $('#quick').innerHTML=[['area',BoxSelect,'Seleccionar varias unidades','Varias'],['builder',DraftingCompass,'Seleccionar arquitecto (B)','Arquitecto'],['engineer',Wrench,'Seleccionar ingeniero (G)','Ingeniero'],['miner',Pickaxe,'Seleccionar minero (N)','Minero'],['war',Rocket,'Reclutar personal de guerra (R)','Reclutar'],['army',Swords,'Seleccionar ejército (M)','Ejército'],['home',Focus,'Ir al centro cívico (Espacio)','Base']].map(([a,i,t,s])=>'<button data-act="'+a+'" title="'+t+'">'+icon(i)+'<span>'+s+'</span></button>').join('')
 $('#start').onclick=()=>{
+ finishIntro()
  // En celular y tablet la pantalla completa deja más lugar. iPhone no la ofrece.
  if(coarse)document.documentElement.requestFullscreen?.().catch(()=>{})
  try{

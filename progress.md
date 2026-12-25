@@ -5,7 +5,13 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 **Abrir [Jugar.html](Jugar.html) en Chrome o Edge de escritorio.** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
-### Último cambio · Diálogo de defensa de Austral
+### Último cambio · Música de presentación
+
+Se integró music/intro_menu.mp3 sin modificar, de 30,77 s, en la portada de Jugar.html. Se repite al 32 % de volumen y se desvanece en 650 ms al iniciar la partida. Si se bloquea el inicio automático, usar el control de música superior derecho. Al ocultar la pestaña se pausa y al volver respeta la pausa manual.
+
+Pasaron musica-check.mjs con dos políticas de reproducción de Chrome, check.mjs y el cliente en modo presentación. El banco de voces y el sonido de la partida siguen separados. SHA-256 de la versión con música: 96DE271D0F6021CCB7E680D0558EF89034527E31A33E430C28D6024960E0FBE9.
+
+### Etapa anterior · Diálogo de defensa de Austral
 
 El tiempo de espera de 15 segundos es individual para cada componente fijo, incluso obras en construcción. Durante tres segundos los impactos en nuevos edificios comparten el llamado de la central y se suman al aviso escrito. La primera unidad propia que dispara al agresor en los cuatro segundos siguientes puede contestar. La radio conserva una intervención pendiente y descarta mensajes vencidos. Se reutilizan las voces existentes. El grito sigue con la toma provisoria mexicana. Queda pendiente el acento rioplatense de esa línea.
 
