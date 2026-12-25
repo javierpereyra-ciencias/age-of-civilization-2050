@@ -5,13 +5,19 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 **Abrir [Jugar.html](Jugar.html) en Chrome o Edge de escritorio.** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
+### Último cambio · Destrucción de vehículos
+
+Los blindados, camiones, vehículos obreros, helicópteros y drones dejan restos durante unos 7 s. Hay explosión, chispas, llamas, humo y sonido espacial de fuego. Las aeronaves caen antes de consumirse. La baja es inmediata para la simulación. Los restos no disparan, no se seleccionan ni obstaculizan el camino. Se reutilizan hasta 12 restos y se oyen hasta 3 fuegos próximos.
+
+Pasaron node fuego-check.mjs en Chrome offline (helicóptero, blindado y camión, pausa y retirada), node audio-check.mjs, node check.mjs y las 11 pruebas de simulación. Capturas locales en output/fuego. Falta medir FPS durante destrucciones simultáneas y ajustar el volumen por escucha en el equipo físico.
+
 ### Qué está listo
 
 - El valle tiene tres facciones, economía, generación eléctrica, ciclo día y noche, investigación, combate y tres perfiles gráficos. La IA administra recursos, defiende su base, investiga armas y envía grupos mixtos. Los ataques siguen reglas y horarios previsibles.
 - El centro cívico recluta soldados. La fábrica produce camiones de cuatro plazas. Los pasajeros conservan su vida y ocupan población. Se pierden si cae el camión. Los obreros pueden repararlo. Solo el jugador usa transportes.
 - Armamento I y II dan un 20 % y un 40 % de daño adicional total respectivamente. Afectan a soldados, vehículos armados, aeronaves y torres. Son mejoras de daño. Las armas conservan el mismo modelo visual.
 - Barras de vida para ambos bandos, progreso separado de la salud y panel de pasajeros. Audio posicional, motores, viento, fauna, actividad industrial, reverberación y radio argentina con tres voces ficticias y 34 frases. Los soldados y camiones reutilizan respuestas terrestres.
-- Último cambio verificado en el navegador: mantener el botón derecho y arrastrar desplaza la cámara sin ordenar movimientos ni cancelar una obra. El umbral es de 6 píxeles.
+- Mantener el botón derecho y arrastrar desplaza la cámara sin ordenar movimientos ni cancelar una obra. El umbral es de 6 píxeles.
 
 | Control | Resultado |
 |---|---|
@@ -25,7 +31,7 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 ### Verificación y archivos
 
-En el cierre se repitieron `npm.cmd run build` y `npm.cmd test`. Pasaron 11 de 11 pruebas. El HTML recompilado conservó el SHA-256 `9E2A520DA5B7EECB459F78E6B9C7B5E19B849D83DE4D1F5D6A08BBC3342E6E4C`. Vite advierte sobre el tamaño del paquete por las voces incluidas.
+En el cierre se repitieron `npm.cmd run build` y `npm.cmd test`. Pasaron 11 de 11 pruebas. El HTML con fuego tiene el SHA-256 `F28C5C68919D238B0B38260F30EE2D69CBF12EB73076F09A00C803E987352453`. Vite advierte sobre el tamaño del paquete por las voces incluidas.
 
 Para repetir las pruebas de navegador con Chrome y Playwright, ejecutar con Node los archivos de la segunda columna. Los resultados de cada etapa se detallan más abajo.
 

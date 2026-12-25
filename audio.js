@@ -81,10 +81,11 @@ export function createAudio(ctx,createRadio){
  // Muestras mono originales. Los ciclos enteros permiten repetir los motores sin saltos.
  function sample(kind){
   if(buffers.has(kind))return buffers.get(kind)
-  const duration={boom:1.45,cannon:.65,shot:.28,rifle:.19,impact:.33,work:.42,bird:.66,cricket:.95}[kind]||2
+  const duration={boom:2.25,fire:3.7,cannon:.65,shot:.28,rifle:.19,impact:.33,work:.42,bird:.66,cricket:.95}[kind]||2
   const b=ctx.createBuffer(1,Math.round(ctx.sampleRate*duration),ctx.sampleRate)
   const data=b.getChannelData(0)
-  let bass=0,mid=0
+  let bass=0,mid=0,rumble=0,pop=0,ring=0
+  const popDecay=Math.exp(-170/ctx.sampleRate),ringDecay=Math.exp(-28/ctx.sampleRate)
   for(let i=0;i<data.length;i++){
    const t=i/ctx.sampleRate,w=2*Math.PI*t,n=Math.random()*2-1
    bass+=(n-bass)*(1-Math.exp(-850/ctx.sampleRate))
@@ -92,6 +93,22 @@ export function createAudio(ctx,createRadio){
    const low=bass*4,air=mid-bass,s=Math.sin
    let y
    switch(kind){
+    case 'boom':{
+     // Estallido, golpe de presión, retumbo y fragmentos metálicos.
+     rumble+=(bass-rumble)*(1-Math.exp(-370/ctx.sampleRate))
+     if(t>.09&&t<1.1&&Math.random()<10/ctx.sampleRate)ring=.35
+     ring*=ringDecay
+     y=(2.6*air+low)*Math.exp(-32*t)+1.2*s(w*43+16*(1-Math.exp(-32*t)))*Math.exp(-6*t)
+       +(5*rumble+.6*low)*Math.exp(-2.8*t)+ring*(air+s(720*w)+.6*s(1247*w))
+     break
+    }
+    case 'fire':{
+     // Soplo irregular del fuego y chasquidos breves a intervalos aleatorios.
+     if(Math.random()<16/ctx.sampleRate)pop=.4+Math.random()**3*2.4
+     pop*=popDecay
+     y=(.45*low+.26*air)*(.78+.17*s(1.1*w)+.13*s(3.4*w)) + pop*(air+.45*n)
+     break
+    }
     case 'truck':y=.25*s(67*w+.54*s(8*w))+.16*s(134*w)+.35*low+.12*air;break
     case 'rifle':y=(2*air+.6*low+.35*s(178*w))*Math.exp(-36*t);break
     case 'bird':{
@@ -116,9 +133,9 @@ export function createAudio(ctx,createRadio){
     case 'work':y=(air+.35*s(830*w)+.17*s(1365*w))*Math.exp(-15*t);break
     case 'impact':y=(1.8*air+.45*s(370*w)+low)*Math.exp(-21*t);break
     default:{
-     const boom=kind==='boom',freq=boom?36:kind==='cannon'?51:95
+     const freq=kind==='cannon'?51:95
      y=(low+.65*s(freq*w+21*(1-Math.exp(-32*t))))*Math.exp(-6*t/duration)
-       +2*air*Math.exp(-(boom?12:56)*t)
+       +2*air*Math.exp(-56*t)
     }
    }
    data[i]=Math.tanh(y)*Math.min(1,i/48,(data.length-i-1)/96)
@@ -163,7 +180,7 @@ export function createAudio(ctx,createRadio){
  }
  const levels={heli:.052,tank:.055,truck:.047,drone:.032,river:.068,wind:.043,hydro:.052,nuclear:.035,factory:.026,press:.078}
  const structures=new Set(['hq','factory','house','lab','tower','hydro','nuclear'])
- function update(f,entities,riverX,env={},mountain){
+ function update(f,entities,riverX,env={},mountain,fires=[],elapsed=0){
   focus=f
   if(muted||paused)return
 
@@ -192,6 +209,23 @@ export function createAudio(ctx,createRadio){
   ambience(env,Math.min(1,urban),relief,water)
   nearby.sort((a,b)=>a.dist-b.dist)
   const keep=new Set()
+  const burning=[]
+  for(const fire of fires){
+   const age=elapsed-fire.start,dist=Math.hypot(fire.x-f.x,fire.z-f.z)
+   if(age<6.8&&dist<30)burning.push({fire,age,dist})
+  }
+  burning.sort((a,b)=>a.dist-b.dist)
+  for(const {fire,age} of burning.slice(0,3)){
+   const id='fire-'+fire.id
+   const level=.145*Math.min(1,age*3,(6.8-age)/2)
+   keep.add(id)
+   let v=loops.get(id)
+   if(!v){
+    v=play('fire',fire,level,true)
+    v.kind='fire'
+    loops.set(id,v)
+   }else{v.level=level;v.x=fire.x;v.z=fire.z;locate(v)}
+  }
   for(const {e} of nearby.slice(0,8)){
    keep.add(e.id)
    const kind=e.type==='factory'&&e.queue?.length?'press':e.type
@@ -207,9 +241,18 @@ export function createAudio(ctx,createRadio){
   for(const [id,v] of loops)if(!keep.has(id))retire(id,v)
  }
  function effect(e){
-  if(!focus||muted||paused||hits.size>=18)return
+  if(!focus||muted||paused)return
   if(Math.hypot(focus.x-e.x,focus.z-e.z)>40)return
-  if(e.type==='destroy')play('boom',e,.42)
+  // Reservar margen para las explosiones aun durante una descarga de disparos.
+  if(e.type==='destroy'){
+   if(hits.size>=22)return
+   if(e.kind==='soldier'){play('impact',e,.1);return}
+   play('boom',e,e.kind==='drone' ? .35 : .59)
+   if((e.kind==='heli'||e.kind==='drone')&&hits.size<22)
+    play('cannon',e,.38,false,e.kind==='heli' ? .85 : .58)
+   return
+  }
+  if(hits.size>=18)return
   if(e.type==='build')play('work',e,.16)
   if(e.type==='shot'){
    const heavy=e.weapon==='tank'||e.weapon==='tower'

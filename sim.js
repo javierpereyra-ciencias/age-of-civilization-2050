@@ -549,7 +549,7 @@ export function createGame() {
       casualties=true
       if(e.cargo)for(const u of e.cargo)u.hp=0
       if(!defs[e.type].unit) rebuild=true
-      if(e.team>=0) emit('destroy',e)
+      if(e.team>=0) emit('destroy',e,{kind:e.type,yaw:e.yaw,time:g.time})
       entities.splice(i,1)
       byId.delete(e.id)
     }

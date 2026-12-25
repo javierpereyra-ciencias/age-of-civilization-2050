@@ -15,21 +15,23 @@ try{
  await page.goto('http://audio.test/')
  const cases=await page.evaluate(async()=>{
   const {createAudio}=await import('/audio.js')
-  async function measure({x=70,a=0,d=39,mute=false,pause=false,shot=true,entities=[],env}={}){
+  async function measure({x=70,a=0,d=39,mute=false,pause=false,shot=true,entities=[],env,fireAge=0,boom=false}={}){
    // El mismo ruido y la misma variación de tono para cada posición.
    let seed=741
    Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
    const ctx=new OfflineAudioContext(2,48000,48000)
    const audio=createAudio(ctx)
    const camera={x:60,z:60,a,d}
-   audio.update(camera,entities,undefined,env)
+   const fires=fireAge?[{id:1,x,z:60,start:0}]:[]
+   audio.update(camera,entities,undefined,env,undefined,fires,fireAge)
    if(mute)audio.mute(true)
    if(pause)audio.pause(true)
    // Esperar a que se estabilicen las rampas de ganancia antes del disparo.
    const ready=ctx.suspend(.25)
    const rendering=ctx.startRendering()
    await ready
-   audio.update(camera,entities,undefined,env)
+   audio.update(camera,entities,undefined,env,undefined,fires,fireAge)
+   if(boom)audio.effect({type:'destroy',kind:'tank',x,z:60})
    const start=Math.round(ctx.currentTime*ctx.sampleRate)
    if(shot)audio.effect({type:'shot',x,z:60})
    await ctx.resume()
@@ -49,10 +51,16 @@ try{
    quiet:await measure({shot:false}),wind:await measure({shot:false,env:{time:0,day:1,relief:0}}),
    idle:await measure({shot:false,entities:[factory]}),
    active:await measure({shot:false,entities:[{...factory,queue:[{}]}]}),
+   boom:await measure({shot:false,boom:true}),
+   fire:await measure({shot:false,fireAge:2}),
+   fading:await measure({shot:false,fireAge:6}),
+   ashes:await measure({shot:false,fireAge:7}),
    plain:await measure({env:{relief:0}}),mountain:await measure({env:{relief:1}})
   }
  })
  console.table(cases)
+ assert.ok(cases.boom.total>cases.east.total&&cases.boom.after400ms>cases.east.after400ms)
+ assert.ok(cases.fire.total>cases.fading.total&&cases.fading.total>0&&cases.ashes.total===0)
  const {east,west,rotated,near,far,muted,paused}=cases
  assert.ok(east.right>east.left*1.05,'El disparo al este debe predominar a la derecha')
  assert.ok(west.left>west.right*1.05,'El disparo al oeste debe predominar a la izquierda')

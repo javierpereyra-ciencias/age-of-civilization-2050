@@ -349,7 +349,7 @@ function tick(dt){
   f.z=clamp(f.z+(-dx*s+dz*c)*dt*f.d*.68,5,115)
   acc+=dt
   while(acc>=.05){g.step(.05);acc-=.05}
-  mixer?.update(f,g.entities,river(f.z),g,mountain)
+  mixer?.update(f,g.entities,river(f.z),g,mountain,v.fires,elapsed)
   if(team.demand>team.power&&!lowPower&&g.time>=nextPower){
    mixer?.say('power',2)
    nextPower=g.time+30
@@ -363,8 +363,8 @@ function tick(dt){
     if(e.type==='alert')mixer?.say(e.voice||'enemy',4)
     else mixer?.say(e.voice||'done',1)
    }
-   if(near&&e.type!=='alert'){
-    v.effect(e)
+   if(e.type==='destroy'||(near&&e.type!=='alert')){
+    v.effect(e,elapsed)
    }
   }
   if(g.winner!==null){hud();popup('end');tone(g.winner===0?740:145,1);mixer?.say(g.winner===0?'win':'loss',5)}
@@ -385,6 +385,7 @@ window.advanceTime=ms=>{
  hud();draw();last=performance.now()
 }
 window.render_game_to_text=()=>JSON.stringify({
+ wrecks:v.fires.map(({id,x,z,kind,start})=>({id,x,z,kind,age:elapsed-start})),
  mode:modal||mode,audio:mixer?.state(),profile:v.profile,seconds:g.time,hour:g.hour,winner:g.winner,selected,build,camera:f,teams:g.teams,
  coordinates:'x este, z sur, 0..120. Río por x≈60, puentes en z 25,60,95. screen en píxeles.',
  entities:g.entities.map(({id,type,team,x,z,hp,maxHp,task,target,queue,progress,amount,cargo})=>({id,type,team,x,z,hp,maxHp,task,target,queue,progress,amount,cargo:cargo?.map(s=>s.id),damage:defs[type].hit?attackPower(type,g.teams[team]):undefined,screen:v.project({id,x,z},.6)}))

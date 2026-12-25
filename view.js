@@ -2,6 +2,7 @@ import {reflectRiver} from './river.js'
 import * as T from 'three'
 import {probeField} from './probes.js'
 import {industry} from './industry.js'
+import {wrecks} from './wrecks.js'
 import {district} from './district.js'
 import {terrain} from './terrain.js'
 import {model,modelLight} from './models.js'
@@ -23,6 +24,7 @@ export function createView(g){
  renderer.shadowMap.type=T.PCFShadowMap
  renderer.shadowMap.autoUpdate=false
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(39,1,.3,240)
+ const debris=wrecks(scene)
  const sky=new T.HemisphereLight(0xe5f7ff,0xffefce,1.8),sun=new T.DirectionalLight(0xffedcf,2.1)
  sun.castShadow=true
  Object.assign(sun.shadow.camera,{left:-44,right:44,bottom:-44,top:44,near:1,far:180})
@@ -107,7 +109,7 @@ export function createView(g){
   scene.add(o)
   return o
  }
- function effect(e){
+ function effect(e,start=clock){
   let o,duration=.6
   const c=colors[e.team]||colors[0]
   if(e.type==='shot'){
@@ -117,12 +119,13 @@ export function createView(g){
    duration=.18
    scene.add(o)
   }else if(e.type==='destroy'){
+   if(debris.add(e,start))return
    o=new T.Mesh(new T.IcosahedronGeometry(1),new T.MeshBasicMaterial({color:0xff962d,transparent:true}))
    o.position.set(e.x,.65,e.z);scene.add(o)
   }else{
    o=ring(c);o.position.set(e.x,.18,e.z)
   }
-  effects.push({o,duration,start:clock})
+  effects.push({o,duration,start})
  }
  function resize(){
   cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
@@ -272,10 +275,12 @@ export function createView(g){
    else{o.material.opacity=1-v;if(!o.isLine)o.scale.setScalar(.4+v*2.6)}
   }
   field.refresh(t,g.entities,dir,sun,l,profile.id==='rendimiento')
+  debris.update(t,canvas.height)
   reflectRiver(renderer,scene,cam,profile,t)
   post.render(scene,cam,d)
   if(!intro) minimap()
  }
  function quality(){profile=profiles[(profiles.indexOf(profile)+1)%profiles.length];resize();return profile.name}
- return {draw,pick,project,ground,focus,effect,renderer,quality,toggleBars,get allBars(){return allBars},get profile(){return profile.name}}
+ return {draw,pick,project,ground,focus,effect,renderer,quality,toggleBars,fires:debris.fires,
+  get wreckCount(){return debris.fires.length},get allBars(){return allBars},get profile(){return profile.name}}
 }
