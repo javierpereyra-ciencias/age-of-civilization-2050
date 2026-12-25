@@ -239,9 +239,10 @@ export function terrain(scene,entities=[]) {
   const attributes=[rocks.geometry.attributes.position,trees.geometry.attributes.position]
   let nextCheck=0
   const cleared=new WeakSet()
-  return (time,live=entities,day=1)=>{
+  return (time,live=entities,day=1,wind=.35)=>{
     flow(time,day)
     leaves.breeze.value=time
+    leaves.gale.value=1+1.7*Math.max(0,wind-.35)
     if(time<nextCheck&&time>=nextCheck-.4)return
     nextCheck=time+.4
     for(const e of live){

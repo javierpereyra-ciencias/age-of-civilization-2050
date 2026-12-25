@@ -96,7 +96,7 @@ function leafAtlas(rand) {
 export function canopy(rand) {
   const pos=[],uv=[],col=[],idx=[],motion=[],norm=[]
   const atlas=leafAtlas(rand)
-  const breeze={value:0}
+  const breeze={value:0},gale={value:1}
   function panel(tile,x,y,z,theta,w,h,dy,base,flex,horizontal=0){
     const half=w*.5,dx=cos(theta)*half,dz=sin(theta)*half
     const sx=-sin(theta)*horizontal,sz=cos(theta)*horizontal
@@ -172,11 +172,13 @@ export function canopy(rand) {
     mat.shadowSide=T.DoubleSide
     mat.onBeforeCompile=shader=>{
       shader.uniforms.windTime=breeze
-      shader.vertexShader='attribute float flex; uniform float windTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      shader.uniforms.gale=gale
+      shader.vertexShader='attribute float flex; uniform float windTime,gale;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         float wave=sin(windTime*1.88+position.x*.62+position.z*.67);
-        transformed.x+=flex*(wave+.38*sin(windTime*3.4+position.z*.82));
-        transformed.z+=flex*.53*wave;
+        // Con temporal las copas oscilan más y quedan inclinadas a favor del viento.
+        transformed.x+=flex*(gale*(wave+.38*sin(windTime*3.4+position.z*.82))-1.5*(gale-1.));
+        transformed.z+=flex*(gale*.53*wave-.6*(gale-1.));
       `)
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
         diffuseColor*=texture2D(map,vMapUv,-1.18);
@@ -195,5 +197,5 @@ export function canopy(rand) {
     geom.normalizeNormals()
     return new T.Mesh(geom,mat)
   }
-  return {tree,herb,mesh,count:()=>pos.length/3,breeze}
+  return {tree,herb,mesh,count:()=>pos.length/3,breeze,gale}
 }

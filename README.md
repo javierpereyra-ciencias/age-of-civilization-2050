@@ -12,12 +12,33 @@ Abrí [el comparador local](comparativa/index.html) para contrastar las imágene
 
 Dirigís Austral, la ciudad turquesa. Carmín e Índigo se expanden al otro lado del río. Para ganar, eliminá los dos centros cívicos rivales antes de que caiga el tuyo. El mapa está visible desde el inicio y la partida se juega en una sesión. Recargar o elegir Nueva partida reinicia el escenario.
 
-1. Tus tres obreros ya extraen metal y cristal. Encargá dos más en el centro cívico. Seleccionalos al salir y hacé clic derecho en un yacimiento.
-2. Con **B**, elegí un obrero. Seleccioná un edificio y buscá un terreno donde su silueta se vea verde. Hacé clic para iniciar la obra. Si el obrero recibe otra orden, la construcción se interrumpe. Podés reanudarla con cualquier obrero mediante clic derecho, o sumar varios a la misma obra.
+1. Tus tres mineros ya extraen metal y cristal. Encargá dos más en el centro cívico. Seleccionalos al salir y hacé clic derecho en un yacimiento.
+2. Con **B** elegís al arquitecto y con **G** al ingeniero, que arma las torres. Seleccioná un edificio y buscá un terreno donde su silueta se vea verde. Hacé clic para iniciar la obra. Si recibe otra orden, la construcción se interrumpe. Podés reanudarla con clic derecho o sumar varios especialistas a la misma obra.
 3. Expandí la población con residencias y protegé el acceso a la ciudad. Revisá el rayo de la barra superior. El primer número es el consumo y el segundo, la generación. Cada día dura cuatro minutos. Reservá energía para la noche.
 4. Construí un laboratorio para mejorar el suministro, automatizar la extracción o investigar armamento. Pasá el puntero por los botones para conocer costos, duración y requisitos.
 5. Hacé clic izquierdo sobre una unidad y otro en el suelo para moverla. Para formar un grupo, mantené apretado el izquierdo y arrastrá un marco sobre tus unidades. El número indica cuántas seleccionás. Soltá y hacé clic en el destino. El grupo sigue seleccionado para la próxima orden. Con Esc lo deseleccionás.
 6. Seleccioná tus tropas y hacé clic izquierdo o derecho sobre una unidad o edificio rival para atacar. Para consultar los datos de un rival, deseleccioná antes con Esc. Las unidades terrestres buscan los puentes, las aéreas cruzan directamente. En reposo las unidades militares responden automáticamente a amenazas cercanas.
+
+## Mineros, arquitectos e ingenieros
+
+| Oficio | Tecla | Qué hace |
+|---|---|---|
+| Minero (55 de metal) | N | Extrae metal y cristal. Es quien paga todo lo demás |
+| Arquitecto (70 de metal) | B | Levanta edificios y repara estructuras a martillazos |
+| Ingeniero (80 de metal) | G | Arma torres, y en la fábrica blindados, camiones, drones y helicópteros. También repara vehículos |
+
+- **Reparar lleva tiempo.** Cada martillazo devuelve 9 puntos de vida y cuesta metal. Recuperar media capital lleva algo más de un minuto. Nadie repara bajo fuego: la estructura tiene que pasar 15 segundos sin impactos.
+- **Sin ingeniero no hay vehículos.** El pedido espera hasta que haya uno en la fábrica. Con dos o tres, se arma más rápido.
+- Los especialistas libres buscan trabajo solos. Si los mandás a un lugar o los detenés, se quedan ahí hasta la próxima orden.
+- Los rivales siguen las mismas reglas, pero no reparan sus fuentes de energía ni trabajan durante un apagón.
+
+## Clima
+
+El cielo cambia cada 55 segundos entre despejado, nublado, viento, lluvia y tormenta, y se combina con el ciclo de día, atardecer y noche. La secuencia varía en cada partida. El reloj muestra el momento del día y el clima.
+
+- Las nubes reducen hasta un 60 % la energía solar.
+- El viento fuerte lleva cada parque eólico hasta unos 35 MW.
+- La lluvia frena hasta un 15 % a las unidades terrestres.
 
 ## Cortar la energía
 
@@ -25,12 +46,12 @@ No hace falta superar en fuerza a un rival para anularlo. La barra superior mues
 
 - Las fuentes son frágiles: reciben el triple de daño. Al perder una, el rival tarda al menos 90 segundos en empezar otra.
 - Si destruís todas, incluidas las que estén en obra, la ciudad queda en **apagón permanente**. Se detienen su fábrica, su laboratorio y sus torres, no construye más, no lanza oleadas nuevas y sus vehículos recargan a la mitad. Su capital recibe el triple de daño.
-- El centro cívico conserva un generador mínimo: todavía forma obreros y soldados, aunque muy despacio. Para ganar seguís teniendo que destruirlo.
+- El centro cívico conserva un generador mínimo: todavía forma mineros, especialistas y soldados, aunque muy despacio. Para ganar seguís teniendo que destruirlo.
 - Austral sigue las mismas reglas con una diferencia: vos sí podés salir del apagón construyendo una fuente.
 
 ## Infantería y transporte
 
-Reclutá soldados en el centro cívico (45 de metal cada uno) y encargá un camión en la fábrica (90 de metal y 5 de cristal). Seleccioná hasta cuatro soldados y hacé clic derecho sobre el camión propio. Esperá a que aparezcan sus cuatro plazas ocupadas antes de moverlo si querés llevar el grupo completo. Los pasajeros conservan sus puntos de vida y ocupan población. No disparan desde el camión y se pierden si lo destruyen. Un obrero puede reparar el vehículo.
+Reclutá soldados en el centro cívico (45 de metal cada uno) y encargá un camión en la fábrica (90 de metal y 5 de cristal). Seleccioná hasta cuatro soldados y hacé clic derecho sobre el camión propio. Esperá a que aparezcan sus cuatro plazas ocupadas antes de moverlo si querés llevar el grupo completo. Los pasajeros conservan sus puntos de vida y ocupan población. No disparan desde el camión y se pierden si lo destruyen. Un ingeniero puede reparar el vehículo.
 
 Con el camión seleccionado, hacé clic derecho en el destino y, al llegar, pulsá **U**. Los soldados bajan en terreno libre y quedan seleccionados. Si no hay espacio, mové el vehículo y volvé a intentar.
 
@@ -50,7 +71,8 @@ Las barras sobre las unidades y edificios muestran vida en el color de cada equi
 | WASD o flechas | Desplazar la cámara |
 | Q y E o arrastre con el botón central | Girar |
 | Rueda sobre el terreno | Acercar o alejar |
-| Espacio / B / M | Centro cívico / alternar obreros / ejército |
+| Espacio / M | Centro cívico / ejército |
+| B / G / N | Recorrer arquitectos / ingenieros / mineros |
 | I / T / U | Seleccionar soldados a pie / recorrer camiones / desembarcar |
 | L | Alternar todas las barras de vida o solo selección y daños |
 | Ctrl + 1 a 9 / 1 a 9 | Guardar o recuperar un grupo |
@@ -81,6 +103,6 @@ Con auriculares estéreo, iniciá la partida y dejá el helicóptero a un costad
 Para escuchar la actividad industrial, acercate a la fábrica y encargá un blindado. La prensa se oye mientras haya unidades en producción. En campo abierto se distinguen las ráfagas, las aves de día y los grillos de noche. Las fachadas producen reflejos breves y en la montaña los sonidos tardan más en apagarse.
 
 ### Radio de Austral
-Las voces en castellano rioplatense vienen incluidas en Jugar.html. Elegí un obrero con B o un blindado con el mouse. Probá tres selecciones rápidas del mismo tipo para escuchar una respuesta informal. Incluye «Che, boludo, ¿qué pasa?». Hay una espera de 20 segundos entre bromas.
+Las voces en castellano rioplatense vienen incluidas en Jugar.html. Elegí un arquitecto con B o un blindado con el mouse. Probá tres selecciones rápidas del mismo tipo para escuchar una respuesta informal. Incluye «Che, boludo, ¿qué pasa?». Hay una espera de 20 segundos entre bromas.
 
 Con M seleccionás el ejército. Si hay unidades terrestres y aéreas en el grupo, ambas tripulaciones se turnan al responder a tus órdenes. Dejá terminar cada respuesta para escuchar la siguiente. La central anuncia ataques, obras, unidades, investigaciones, problemas de energía y el resultado de la partida. El parlante controla también las voces.

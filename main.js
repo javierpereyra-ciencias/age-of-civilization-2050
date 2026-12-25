@@ -7,9 +7,12 @@ import {createAudio} from './audio.js'
 import {createRadio} from './radio.js'
 import {river,mountain} from './world.js'
 import {createGame,defs,techs,attackPower,isSource} from './sim.js'
-import {ZapOff,ShieldUser,Crosshair,ChevronsUp,LogOut} from 'lucide'
+import {ZapOff,DraftingCompass,Wrench,Cloud,CloudRain,CloudLightning,ShieldUser,Crosshair,ChevronsUp,LogOut} from 'lucide'
 import {createView,colors,clamp} from './view.js'
-const g=createGame(),v=createView(g),f=v.focus
+// Cada partida nueva cambia la secuencia del clima.
+let season=0
+try{season=Number(localStorage.getItem('austral-clima'))||0;}catch{}
+const g=createGame(season),v=createView(g),f=v.focus
 
 
 import {createElement,ArrowRight,CircleQuestionMark,Pause,Gem,Pickaxe,Zap,Users,Sun,Moon,Volume2,VolumeX,House,Factory,FlaskConical,Wind,Waves,Atom,Truck,Helicopter,Bot,Shield,Cpu,Network,Plane,Building2,Square,HardHat,Focus,Swords,Target,RadioTower,PanelsTopLeft} from 'lucide'
@@ -19,19 +22,23 @@ function icon(i){
  if(!svgCache.has(i))svgCache.set(i,createElement(i).outerHTML)
  return svgCache.get(i)
 }
-const icons={worker:HardHat,house:House,lab:FlaskConical,wind:Wind,solar:PanelsTopLeft,hydro:Waves,nuclear:Atom,tower:RadioTower,factory:Factory,tank:Truck,heli:Helicopter,drone:Bot,grid:Network,auto:Cpu,shield:Shield,flight:Plane,hq:Building2}
-const names={solar:'Solar',wind:'Eólica',hydro:'Hídrica',nuclear:'Nuclear',house:'Vivienda',lab:'Laboratorio',tower:'Torre',grid:'Red',auto:'Automatizar',shield:'Materiales',flight:'Aeronáutica'}
+const icons={worker:Pickaxe,architect:DraftingCompass,engineer:Wrench,house:House,lab:FlaskConical,wind:Wind,solar:PanelsTopLeft,hydro:Waves,nuclear:Atom,tower:RadioTower,factory:Factory,tank:Truck,heli:Helicopter,drone:Bot,grid:Network,auto:Cpu,shield:Shield,flight:Plane,hq:Building2}
+const names={worker:'Minero',architect:'Arquitecto',engineer:'Ingeniero',solar:'Solar',wind:'Eólica',hydro:'Hídrica',nuclear:'Nuclear',house:'Vivienda',lab:'Laboratorio',tower:'Torre',grid:'Red',auto:'Automatizar',shield:'Materiales',flight:'Aeronáutica'}
 const factions=['Austral','Carmín','Índigo']
 Object.assign(icons,{soldier:ShieldUser,truck:Truck,tank:Target,weapons:Crosshair,advanced:ChevronsUp})
 Object.assign(names,{truck:'Transporte',soldier:'Soldado'})
 const canvas=$('#world'),mini=$('#mini'),team=g.teams[0],keys=new Set(),groups={},mouse={x:0,y:0}
-let mode='intro',modal='',selected=[1],build=null,drag=null,sound=true,mixer,elapsed=0,acc=0,lastUI='',timer,workerIndex=0
+let mode='intro',modal='',selected=[1],build=null,drag=null,sound=true,mixer,elapsed=0,acc=0,lastUI='',timer
+const turns={}
 const byId=id=>g.entities.find(e=>e.id===id)
 const own=type=>g.entities.filter(e=>e.team===0&&(!type||e.type===type))
 const active=()=>mode==='play'&&!modal
 const content=key=>defs[key]||techs[key]
 const tasks={idle:'Disponible',move:'En camino',gather:'Recolectando',attack:'En combate',build:'Construyendo',repair:'Reparando'}
 tasks.board='Embarcando'
+tasks.assemble='Armando vehículos'
+const climates={despejado:['Despejado',null],nublado:['Nublado',Cloud],viento:['Viento fuerte',Wind],lluvia:['Lluvia',CloudRain],tormenta:['Tormenta',CloudLightning]}
+const moment=h=>h<6||h>=20?'Noche':h<8?'Amanecer':h<12?'Mañana':h<17?'Tarde':'Atardecer'
 const pct=n=>Math.floor(100*n)+' %'
 const track=(p,color='var(--mint)')=>'<div class="track"><div style="background:'+color+';width:'+100*clamp(p,0,1)+'%"></div></div>'
 function health(hp,max){
@@ -81,7 +88,9 @@ function popup(kind){
  $('article').innerHTML='<small>Age of Civilization · 2050</small><h2>'+title+'</h2>'+
  (help?`<p><b>Protegé tu centro cívico y destruí los dos rivales.</b> Los tres puentes conectan el valle. Tu ciudad es la turquesa.</p>
  <p><b>Clic izquierdo</b> sobre una unidad y otro en el suelo para moverla. Para mover varias, mantené el izquierdo, rodealas con el marco, soltá y marcá el destino. Con tropas seleccionadas, hacé clic en un rival para atacarlo. Mayús suma unidades. <b>Clic derecho</b> para mover, atacar, extraer o reparar. Esc cancela.</p>
- <p><b>Obrero (B)</b> abre construcción. Elegí un edificio y hacé clic en suelo libre. Probá con un laboratorio. Mandá al obrero de vuelta al metal o al cristal cuando termine.</p>
+ <p><b>Arquitecto (B)</b> levanta edificios y repara estructuras a martillazos. Elegí un edificio y hacé clic en suelo libre. Nadie repara bajo fuego: hay que esperar 15 segundos sin impactos.</p>
+ <p><b>Ingeniero (G)</b> arma torres y vehículos. Sin un ingeniero en la fábrica, los pedidos esperan. <b>Minero (N)</b> extrae el metal y el cristal que pagan todo: clic derecho en un yacimiento.</p>
+ <p><b>Clima.</b> Las nubes reducen la energía solar, el viento aumenta la eólica y la lluvia frena a las unidades terrestres.</p>
  <p><b>Infantería.</b> Reclutá soldados en el centro cívico y fabricá un transporte. Seleccioná soldados (I para todos), hacé clic derecho en el camión y esperá que suban. Elegí el camión (T) y usá <b>Desembarcar (U)</b>. Con L alternás entre todas las barras de vida y solo selección o daños.</p>
  <p><b>Cortar la energía.</b> Los puntos con centro amarillo del minimapa son fuentes rivales. Si destruís todas las de una ciudad, se apagan su fábrica, su laboratorio y sus torres, y no puede reconstruirlas. Si queda una en pie, vuelve a levantar otras.</p>
  <p><b>Laboratorio.</b> Investigá las dos mejoras de armas en orden. Si falta energía, la producción se demora. La noche apaga las centrales solares.</p>
@@ -123,10 +132,11 @@ function action(a){
   notify(err||'Desembarcaron '+troops.length+' de '+before.length)
   hud()
  }
- if(a==='builder'){
-  const ws=own('worker')
-  if(!ws.length)return notify('Producí un obrero en el centro cívico')
-  const w=ws[workerIndex++%ws.length];select([w.id]);center(w)
+ const trade={builder:'architect',engineer:'engineer',miner:'worker'}[a]
+ if(trade){
+  const ws=own(trade)
+  if(!ws.length)return notify('No hay '+{architect:'arquitectos',engineer:'ingenieros',worker:'mineros'}[trade]+' · Formalos en el centro cívico')
+  const w=ws[(turns[trade]=(turns[trade]??-1)+1)%ws.length];select([w.id]);center(w)
  }
  if(a==='stop'&&!g.order(selected,null,null))mixer?.say(defs[speaker().type].air?'hover':'stop',2)
  if(a==='cancel')build=null
@@ -135,7 +145,7 @@ function option(key){
  const e=byId(selected[0]),d=content(key)
  if(!active()||!e||e.team!==0)return
  let err
- if(e.type==='worker'){
+ if(defs[e.type].unit){
   if(d.requires&&!team.tech.includes(d.requires))err='Requiere '+techs[d.requires].name
   else if(team.metal<d.metal||team.crystal<d.crystal)err='Recursos insuficientes'
   else{build=key;notify('Colocá '+d.name+' · Clic derecho para cancelar')}
@@ -151,7 +161,7 @@ document.addEventListener('click',ev=>{
 document.querySelectorAll('[data-lucide]').forEach(i=>i.outerHTML=icon({'circle-help':CircleQuestionMark,pause:Pause,'arrow-right':ArrowRight}[i.dataset.lucide]))
 const soundButton=$('[data-act=sound]')
 soundButton.className='sound';updateSoundButton()
-$('#quick').innerHTML=[['builder',HardHat,'Seleccionar obrero (B)'],['army',Swords,'Seleccionar ejército (M)'],['home',Focus,'Ir al centro cívico (Espacio)']].map(([a,i,t])=>'<button data-act="'+a+'" title="'+t+'">'+icon(i)+'</button>').join('')
+$('#quick').innerHTML=[['builder',DraftingCompass,'Seleccionar arquitecto (B)'],['engineer',Wrench,'Seleccionar ingeniero (G)'],['miner',Pickaxe,'Seleccionar minero (N)'],['army',Swords,'Seleccionar ejército (M)'],['home',Focus,'Ir al centro cívico (Espacio)']].map(([a,i,t])=>'<button data-act="'+a+'" title="'+t+'">'+icon(i)+'</button>').join('')
 $('#start').onclick=()=>{
  try{
   const ctx=new AudioContext()
@@ -161,6 +171,7 @@ $('#start').onclick=()=>{
  }catch{
   sound=false;updateSoundButton();soundButton.disabled=true;soundButton.title='Audio no disponible'
  }
+ try{localStorage.setItem('austral-clima',String(season+1))}catch{}
  mode='play';$('#intro').hidden=true;$('#hud').hidden=false
  select([1])
 }
@@ -218,14 +229,16 @@ function hud(){
     }).join('')+'</div>'
    }
    if(e.progress<1){bar+=track(e.progress,'#72cfff');sub='Obra · '+pct(e.progress)}
-   if(q){bar+=track(q.progress,'#72cfff');sub=content(q.key).name+' · '+pct(q.progress)+' ('+e.queue.length+')'}
+   if(q){bar+=track(q.progress,'#72cfff');sub=e.type==='factory'&&!e.team&&!e.crew?(own('engineer').length?'Esperando al ingeniero':'Falta un ingeniero')+' · '+content(q.key).name:content(q.key).name+' · '+pct(q.progress)+' ('+e.queue.length+')'}
   }
  }
  if(build){label='Construcción';title=defs[build].name;sub='Clic para colocar';bar=''}
  $('.info').innerHTML='<small style="color:'+(colors[e?.team]||'white')+'">'+label+'</small><strong>'+title+'</strong>'+bar+'<div class="sub">'+sub+'</div>'
  $('#stats').innerHTML=[[Pickaxe,Math.floor(team.metal),'Metal','#ffbb78'],[Gem,Math.floor(team.crystal),'Cristal','#70dfff'],[Zap,team.demand+' / '+team.power,'Consumo / generación en MW · Producción al '+pct(team.rate),team.rate<1?'#ff6051':'#ffdc62'],[Users,team.pop+' / '+team.cap,'Población / plazas','#79fbd6']].map(([i,n,t,c])=>'<span title="'+t+'"><i style="color:'+c+'">'+icon(i)+'</i>'+n+'</span>').join('')
  const pad=n=>String(Math.floor(n)).padStart(2,'0')
- $('#time').innerHTML=icon(g.day>.1?Sun:Moon)+pad(g.hour)+':'+pad(g.hour%1*60)
+ const [climate,mark]=climates[g.weather.kind]
+ $('#time').innerHTML=icon(mark||(g.day>.1?Sun:Moon))+pad(g.hour)+':'+pad(g.hour%1*60)+'<small>'+moment(g.hour)+' · '+climate+'</small>'
+ $('#time').title='Las nubes reducen la energía solar, el viento aumenta la eólica y la lluvia frena a las unidades terrestres'
  $('#goal').innerHTML=icon(Target)+' Destruí las capitales rivales &nbsp; '+g.teams.slice(1).filter(t=>!t.alive).length+' / 2'+g.teams.map((t,i)=>!i||!t.alive?'':'<span class="grid" data-dark="'+t.dark+'" style="color:'+colors[i]+'" title="'+factions[i]+(t.dark?' · Sin energía, no puede recuperarse':' · Fuentes de energía por destruir')+'">'+icon(t.dark?ZapOff:Zap)+(t.dark?'Apagón':t.sources)+'</span>').join('')+(team.dark?' · Sin energía · Construí una fuente':team.rate<1?' · Déficit eléctrico · Producción al '+pct(team.rate):'')
 }
 function command(p,target){
@@ -233,7 +246,7 @@ function command(p,target){
  if(err)notify(err)
  else{
   const u=speaker(selected,true),air=defs[u.type].air
-  const line={attack:air?'strike':'attack',move:air?'fly':'move',board:'move',repair:'repair',build:'build',gather:'gather'}
+  const line={attack:air?'strike':'attack',move:air?'fly':'move',board:'move',repair:'repair',build:'build',assemble:'build',gather:'gather'}
   if(target?.type==='truck'&&!target.team&&selected.some(id=>byId(id)?.task==='board'))notify('Embarcando · Seleccioná el transporte para ver las plazas')
   mixer?.say(line[u.task],2)
   tone(410,.15,.06,210);v.effect({type:'move',x:p.x,z:p.z,team:target?.team||0})
@@ -338,7 +351,7 @@ window.onkeydown=e=>{
   if(e.ctrlKey)groups[k]=selected.slice()
   else if(groups[k])select(groups[k].filter(byId))
  }
- const a={p:'pause',' ':'home',b:'builder',m:'army',u:'unload',t:'truck',i:'infantry'}[k]
+ const a={p:'pause',' ':'home',b:'builder',g:'engineer',n:'miner',m:'army',u:'unload',t:'truck',i:'infantry'}[k]
  if(a){e.preventDefault();action(a)}
 }
 window.onkeyup=e=>keys.delete(e.key.toLowerCase())
@@ -364,7 +377,8 @@ function tick(dt){
   }
   lowPower=team.demand>team.power
   for(const e of g.events.splice(0)){
-   if(e.type==='shot'||e.type==='destroy')mixer?.effect(e)
+   if(['shot','destroy','hammer','lightning'].includes(e.type))mixer?.effect(e)
+   if(e.type==='lightning'){v.effect(e,elapsed);continue}
    if(e.type==='energy'||e.type==='blackout'){
     const city=factions[e.team]
     notify(e.type==='energy'?city+' perdió una fuente · '+(e.left>1?'Quedan '+e.left:'Queda 1'):
@@ -401,7 +415,7 @@ window.advanceTime=ms=>{
 }
 window.render_game_to_text=()=>JSON.stringify({
  wrecks:v.fires.map(({id,x,z,kind,start})=>({id,x,z,kind,age:elapsed-start})),
- mode:modal||mode,audio:mixer?.state(),profile:v.profile,seconds:g.time,hour:g.hour,winner:g.winner,selected,build,camera:f,teams:g.teams,
+ mode:modal||mode,audio:mixer?.state(),profile:v.profile,seconds:g.time,hour:g.hour,weather:g.weather,winner:g.winner,selected,build,camera:f,teams:g.teams,
  coordinates:'x este, z sur, 0..120. Río por x≈60, puentes en z 25,60,95. screen en píxeles.',
  entities:g.entities.map(({id,type,team,x,z,hp,maxHp,task,target,queue,progress,amount,cargo})=>({id,type,team,x,z,hp,maxHp,task,target,queue,progress,amount,cargo:cargo?.map(s=>s.id),damage:defs[type].hit?attackPower(type,g.teams[team]):undefined,screen:v.project({id,x,z},.6)}))
 },(_,v)=>typeof v==='number'?Math.round(v*100)/100:v)

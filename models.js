@@ -119,7 +119,7 @@ function batch(parent){
 }
 
 const radii = {hq:4, factory:3, lab:2.5, house:2, solar:2, wind:2, hydro:2, nuclear:2, tower:2,
-  worker:.8,tank:.85,drone:.8,heli:1.6,metal:1.6,crystal:1.6,soldier:.85,truck:.95}
+  worker:.8,tank:.85,drone:.8,heli:1.6,metal:1.6,crystal:1.6,soldier:.85,truck:.95,architect:.85,engineer:.85}
 function build(type,team){
   const root = new T.Group()
   const teamColor = teamPaint[team] ?? steel
@@ -604,6 +604,55 @@ function build(type,team){
       })
       break
     }
+    case 'architect':
+    case 'engineer': {
+      // Especialistas con casco, chaleco reflectante y martillo. El color del casco
+      // distingue el oficio y las bandas, la ciudad.
+      const plans=type==='architect'
+      const cloth=plans?0x3d5878:0x6a4c33,vest=plans?0xe9e4d2:0xf08a24,helmet=plans?0xf6f5ee:0xf5b81f
+      plinth(ink,0,.70,0,.335,.12,.219,.048)
+      loft(cloth,[[.81,.32,.22,.046],[1.17,.404,.255,.066,0,.03],[1.24,.25,.19,.042,0,.04]])
+      plinth(vest,0,.86,.01,.40,.33,.30,.07)
+      for(const y of [.93,1.08])b(teamColor,0,y,.01,.413,.045,.313)
+      for(const s of [-1,1]){
+        const hip=new T.Group(),knee=new T.Group()
+        hip.position.set(s*.104,.762,0)
+        hip.userData.leg=s
+        const thigh=batch(hip),calf=batch(knee)
+        thigh.beam(cloth,[0,.77,0],[0,.405,.039],.091,8)
+        thigh.finish()
+        hip.children[0].position.y=-.762
+        knee.position.set(0,-.357,.039)
+        calf.beam(cloth,[0,.424,0],[0,.106,-.039],.071,8)
+        calf.b(0x6b4a2b,0,.075,.004,.148,.15,.225)
+        calf.finish()
+        knee.children[0].position.y=-.405
+        hip.add(knee);root.add(hip)
+        b(teamColor,s*.226,1.151,.02,.11,.12,.16,[0,0,s*.25])
+      }
+      // Brazo izquierdo fijo: tubo de planos o caja de herramientas.
+      beam(cloth,[-.204,1.159,.02],[-.29,.93,.05],.068,8)
+      beam(cloth,[-.29,.93,.05],[-.25,.80,.2],.058,8)
+      if(plans)beam(0xf4efe0,[-.27,.72,.02],[-.23,.94,.42],.055,10)
+      else{b(0xb3322a,-.27,.63,.18,.13,.16,.33);b(steel,-.27,.73,.18,.03,.05,.2)}
+      // Brazo derecho articulado en el hombro, con el martillo en la mano.
+      const arm=new T.Group()
+      arm.position.set(.215,1.15,.02)
+      arm.userData.hammer=true
+      const limb=batch(arm)
+      limb.beam(cloth,[0,0,0],[.05,-.2,.09],.068,8)
+      limb.beam(0xc79a76,[.05,-.2,.09],[.03,-.24,.31],.052,8)
+      limb.beam(0x8b5a2f,[.03,-.36,.31],[.03,.12,.37],.024,8)
+      limb.b(ink,.03,.13,.38,.1,.11,.25)
+      limb.b(steel,.03,.13,.51,.11,.12,.035)
+      limb.finish()
+      root.add(arm)
+      cyl(0xc79a76,0,1.325,.05,.105,.2,12)
+      dome(helmet,0,1.405,.05,.158,.15,.178)
+      cyl(helmet,0,1.405,.062,.188,.026,14)
+      b(teamColor,0,1.49,.05,.05,.11,.335)
+      break
+    }
     case 'soldier': {
       // Infantería. La mochila y el visor permiten reconocer el frente desde arriba.
       const cloth=0x475846,armor=0x293d37
@@ -933,9 +982,12 @@ export function model(type,team=0){
   const key = type+'_'+team
   if(!cache.has(key))cache.set(key,build(type,team))
   const root = cache.get(key).clone()
-  if(type==='soldier'){
+  if(type==='soldier'||type==='architect'||type==='engineer'){
+    const arm=root.children.find(o=>o.userData.hammer)
     const legs=root.children.filter(o=>o.userData.leg)
-    root.userData.animate=(time,moving)=>{
+    root.userData.animate=(time,moving,swing=-1)=>{
+      // Alza el martillo despacio y lo descarga justo cuando la simulación marca el golpe.
+      if(arm)arm.rotation.x=swing<0?.12:swing<.72?.35-2.1*Math.sin(swing/.72*Math.PI/2):-1.75+2.1*((swing-.72)/.28)**2
       for(const leg of legs){
         const side=leg.userData.leg,cycle=time*13+root.id
         leg.rotation.x=moving?-.44*side*Math.sin(cycle):side*.105

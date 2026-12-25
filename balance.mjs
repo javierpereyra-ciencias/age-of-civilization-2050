@@ -5,13 +5,13 @@ for(const policy of ['pasivo','torre','ataque-inicial','asalto-temprano','asalto
  const list=(type,team=0)=>g.entities.filter(e=>e.team===team&&e.type===type)
  const unit=(type,team=0)=>list(type,team)[0]
  const army=()=>g.entities.filter(b=>!b.team&&defs[b.type].unit&&defs[b.type].hit)
- const w=unit('worker'),m=unit('metal',-1),home=unit('hq')
+ const w=unit('architect'),smith=unit('engineer'),m=unit('metal',-1),home=unit('hq')
  const info={policy,attacks:[],firstAlert:null,firstDamage:null,capitalLost:[]}
  let teams=3
  for(let i=0;i<900&&g.winner===null;i++){
-  if(policy==='torre'&&i===0)g.build(w.id,'tower',35,62)
+  if(policy==='torre'&&i===0)g.build(smith.id,'tower',35,62)
   if(policy.startsWith('asalto')){
-   if(i===0) g.build(w.id,'tower',35,62)
+   if(i===0) g.build(smith.id,'tower',35,62)
    if(i===15) g.build(w.id,'house',28,48)
    if(i===34) g.build(w.id,'wind',23,48)
    for(const u of list('worker')) if(u.task==='idle') g.order([u.id],m.x,m.z,m.id)

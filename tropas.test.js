@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createGame,defs,techs,attackPower,isSource,sourceDamage,powerDelay} from './sim.js'
+import {createGame,defs,techs,attackPower,isSource,sourceDamage,powerDelay,skies,calmTime,hammerHeal} from './sim.js'
 import {blocked} from './world.js'
 
 const units=(g,type,team=0)=>g.entities.filter(e=>e.team===team&&e.type===type)
@@ -74,7 +74,7 @@ test('Al caer un transporte se liberan también las plazas de los pasajeros',()=
 test('Laboratorio exige las etapas en orden y la potencia mejora también en combate',()=>{
   const g=createGame(),t=g.teams[0],hq=first(g,'hq')
   assert.equal(g.train(hq.id,'soldier'),undefined)
-  assert.equal(g.build(first(g,'worker').id,'lab',28,48),undefined)
+  assert.equal(g.build(first(g,'architect').id,'lab',28,48),undefined)
   until(g,()=>first(g,'lab')?.progress===1&&first(g,'soldier'))
   const lab=first(g,'lab'),s=first(g,'soldier')
   assert.ok(g.research(lab.id,'advanced'))
@@ -162,7 +162,7 @@ test('Sin fuentes el rival queda a oscuras y no se recupera; Austral puede recon
   h.entities.filter(e=>!e.team&&isSource(e.type)).forEach(e=>{e.hp=0})
   h.step(.05);h.step(.05)
   assert.equal(own.dark,true)
-  assert.equal(h.build(first(h,'worker').id,'solar',28,48),undefined)
+  assert.equal(h.build(first(h,'architect').id,'solar',28,48),undefined)
   h.step(20)
   assert.equal(own.dark,false)
   assert.ok(own.rate>0)
@@ -195,4 +195,86 @@ test('Las fuentes son frágiles y el rival tarda en reponerlas',()=>{
   Object.assign(t,{metal:5000,crystal:5000})
   while(g.time<lost+powerDelay-.1){g.step(.05);assert.equal(t.sources,1)}
   until(g,()=>t.sources>1,90)
+})
+
+test('Cada oficio hace solo su tarea',()=>{
+  const g=createGame(),miner=first(g,'worker'),a=first(g,'architect'),e=first(g,'engineer'),m=first(g,'metal',-1)
+  assert.ok(g.build(miner.id,'house',28,48))
+  assert.ok(g.build(a.id,'tower',28,48))
+  assert.ok(g.build(e.id,'house',28,48))
+  g.order([a.id,e.id],m.x,m.z,m.id)
+  assert.ok(a.task!=='gather'&&e.task!=='gather')
+  assert.equal(g.build(a.id,'house',28,48),undefined)
+  assert.equal(g.build(e.id,'tower',35,62),undefined)
+  until(g,()=>g.entities.filter(b=>!b.team&&!defs[b.type].unit).every(b=>b.progress===1),40)
+})
+
+test('La fábrica necesita un ingeniero y él vuelve solo al taller',()=>{
+  const g=createGame(),f=first(g,'factory'),e=first(g,'engineer')
+  g.order([e.id],30,75)
+  assert.equal(g.train(f.id,'tank'),undefined)
+  g.step(15)
+  assert.equal(f.queue[0].progress,0,'Con orden de traslado se queda donde lo mandaron')
+  g.order([e.id],f.x,f.z,f.id)
+  until(g,()=>units(g,'tank').length===3,30)
+  assert.equal(g.train(f.id,'tank'),undefined)
+  until(g,()=>units(g,'tank').length===4,30)
+  e.hp=0
+  g.train(f.id,'tank')
+  g.step(20)
+  assert.equal(units(g,'tank').length,4)
+})
+
+test('El arquitecto repara a golpes, con tiempo y nunca bajo fuego',()=>{
+  const g=createGame(),house=first(g,'house')
+  g.step(.1);g.events.length=0
+  house.hp-=90;house.hitAt=g.time
+  const start=house.hp
+  g.step(calmTime-1)
+  assert.equal(house.hp,start)
+  let last=house.hp,strikes=0
+  until(g,()=>{
+    if(house.hp>last){strikes++;assert.ok(house.hp-last<=hammerHeal+1e-6);last=house.hp}
+    return house.hp===house.maxHp
+  },40)
+  assert.equal(strikes,Math.ceil(90/hammerHeal))
+  assert.ok(g.events.some(e=>e.type==='hammer'))
+})
+
+test('Los rivales no reparan fuentes ni trabajan a oscuras',()=>{
+  const g=createGame(),wind=first(g,'wind',1),house=first(g,'house',1)
+  wind.hp-=60;g.step(40)
+  assert.equal(wind.hp,wind.maxHp-60)
+  g.entities.filter(e=>e.team===1&&isSource(e.type)).forEach(e=>{e.hp=0})
+  g.step(.1);house.hp-=60
+  g.step(40)
+  assert.equal(house.hp,house.maxHp-60)
+})
+
+test('El clima cambia, depende de la semilla y afecta la energía',()=>{
+  // Sin tropas ni edificios de más, la partida solo avanza el reloj y es rápida.
+  const quiet=seed=>{
+    const g=createGame(seed)
+    g.entities.filter(e=>e.type!=='hq'&&(e.team>0||defs[e.type].unit)).forEach(e=>{e.hp=0})
+    g.entities.filter(e=>e.team===2).forEach(e=>{e.hp=0})
+    g.teams[1].metal=g.teams[1].crystal=0
+    return g
+  }
+  const run=seed=>{
+    const g=quiet(seed),seen=[]
+    for(let i=0;i<900;i++){g.step(1);if(seen.at(-1)!==g.weather.kind)seen.push(g.weather.kind)}
+    return seen
+  }
+  const a=run(0)
+  assert.deepEqual(a,run(0))
+  assert.notDeepEqual(a,run(1))
+  assert.equal(a[0],'despejado')
+  assert.ok(['lluvia','tormenta','viento','nublado'].every(k=>[...a,...run(1)].includes(k)))
+  for(let i=1;i<a.length;i++)assert.ok(skies[a[i-1]].next.includes(a[i]))
+  const g=quiet(0),solar=first(g,'solar'),wind=first(g,'wind')
+  g.step(.05)
+  assert.equal(solar.mw,34)
+  while(!(g.weather.cloud>.5&&g.day>.9)&&g.time<900)g.step(.5)
+  assert.ok(solar.mw<34*.75)
+  assert.ok(wind.mw>0)
 })

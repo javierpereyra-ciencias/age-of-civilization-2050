@@ -8,7 +8,7 @@ export function createAudio(ctx,createRadio){
  limiter.threshold.value=-12
  limiter.ratio.value=6
  const loops=new Map(),hits=new Set(),buffers=new Map()
- let focus,muted=false,paused=false,nextScan=0,nextCall=ctx.currentTime+2,wind
+ let focus,muted=false,paused=false,nextScan=0,nextCall=ctx.currentTime+2,wind,rain
  let environment={}
  const now=()=>ctx.currentTime
  const ramp=(param,value,tau=.02)=>param.setTargetAtTime(value,now(),tau)
@@ -64,13 +64,22 @@ export function createAudio(ctx,createRadio){
   if(!Number.isFinite(env.time))return
   const t=env.time,day=env.day??1
   // Misma oscilación que la potencia eólica, con ráfagas más breves superpuestas.
-  const gust=.5+.31*Math.sin(.12*t)+.12*Math.sin(.83*t)+.07*Math.sin(1.63*t)
+  const sky=env.weather,blow=Math.max(0,(sky?.wind??.35)-.35)
+  const gust=.5+.31*Math.sin(.12*t)+.12*Math.sin(.83*t)+.07*Math.sin(1.63*t)+.75*blow
   wind??=breeze()
   ramp(wind.filter.frequency,310+820*gust+250*relief,.35)
   ramp(wind.gain.gain,(.025+.047*gust)*(1-.55*urban+.4*relief),.28)
   environment.gust=gust
+  environment.rain=sky?.rain??0
+  if(environment.rain>.02){
+   // La lluvia es el mismo ruido con otro filtro, más brillante y constante que el viento.
+   if(!rain){rain=breeze();rain.filter.type='bandpass';rain.filter.Q.value=.35}
+   ramp(rain.filter.frequency,2600+1500*environment.rain,.4)
+   ramp(rain.gain.gain,.085*environment.rain*(1-.25*urban),.4)
+  }else if(rain){ramp(rain.gain.gain,0,.2);rain.src.stop(now()+1);rain=null}
   environment.day=day
-  if(now()>=nextCall&&hits.size<10){
+  // Con lluvia o temporal callan los pájaros y los grillos.
+  if(now()>=nextCall&&hits.size<10&&environment.rain<.15&&blow<.4){
    const angle=Math.random()*Math.PI*2
    const pos={x:focus.x+10*Math.sin(angle),z:focus.z+10*Math.cos(angle)}
    play(day>.4?'bird':'cricket',pos,(day>.4 ? .027 : .014)*(1-.75*urban))
@@ -242,11 +251,16 @@ export function createAudio(ctx,createRadio){
  }
  function effect(e){
   if(!focus||muted||paused)return
+  if(e.type==='lightning'){
+   // El trueno llega después del resplandor.
+   if(hits.size<20)play('boom',{x:focus.x+(e.x-60)*.12,z:focus.z+(e.z-60)*.12},.3,false,.7+Math.random()*1.1).src.playbackRate.value=.42
+   return
+  }
   if(Math.hypot(focus.x-e.x,focus.z-e.z)>40)return
   // Reservar margen para las explosiones aun durante una descarga de disparos.
   if(e.type==='destroy'){
    if(hits.size>=22)return
-   if(e.kind==='soldier'){play('impact',e,.1);return}
+   if(['soldier','architect','engineer'].includes(e.kind)){play('impact',e,.1);return}
    play('boom',e,e.kind==='drone' ? .35 : .59)
    if((e.kind==='heli'||e.kind==='drone')&&hits.size<22)
     play('cannon',e,.38,false,e.kind==='heli' ? .85 : .58)
@@ -254,6 +268,7 @@ export function createAudio(ctx,createRadio){
   }
   if(hits.size>=18)return
   if(e.type==='build')play('work',e,.16)
+  if(e.type==='hammer'&&hits.size<12)play('work',e,.11)
   if(e.type==='shot'){
    const heavy=e.weapon==='tank'||e.weapon==='tower'
    // La energía sonora de la ráfaga se reparte entre sus disparos, con un solo impacto.
@@ -273,6 +288,7 @@ export function createAudio(ctx,createRadio){
  function clear(){
   radio?.stop()
   if(wind){wind.src.stop(now()+.05);wind=null}
+  if(rain){rain.src.stop(now()+.05);rain=null}
   nextCall=now()+2
   for(const [id,v] of loops)retire(id,v)
   for(const v of hits)v.src.stop(now()+.05)

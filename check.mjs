@@ -34,10 +34,17 @@ try{
  await key('p')
  assert.equal((await audio()).paused,false)
  await button('worker');await skip(6500)
- assert.equal((await state()).teams[0].pop,7)
+ assert.equal((await state()).teams[0].pop,9)
  await key('b');await shot('worker')
  await button('lab');await page.mouse.move(965,523);await shot('ghost')
- await page.mouse.click(965,523);await skip(23500)
+ // Prueba lugares hasta dar con terreno libre.
+ for(const [x,y] of [[965,523],[1010,450],[900,560],[1050,400],[420,470],[700,560]]){
+  if(!(await state()).build)break
+  await page.mouse.click(x,y);await page.evaluate(()=>window.advanceTime(50))
+ }
+ assert.equal((await state()).build,null,'La obra encuentra lugar')
+ for(let i=0;i<60&&(await entity('lab')).progress<1;i++)await skip(1000)
+ await skip(1000)
  assert.equal((await entity('lab')).progress,1)
  await click('lab');await shot('lab')
  await button('auto');await skip(19000)

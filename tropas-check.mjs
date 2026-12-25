@@ -58,7 +58,15 @@ try{
  assert.deepEqual((await state()).selected.sort(),ids.sort())
  assert.equal((await first('truck')).cargo.length,0)
  await page.reload();await page.click('#start');await step(100)
- await key('b');await button('lab');await page.mouse.click(965,523);await step(24000)
+ await key('b');await button('lab')
+ // Prueba lugares hasta dar con terreno libre.
+ for(const [x,y] of [[965,523],[1010,450],[900,560],[1050,400],[420,470],[700,560]]){
+  if(!(await state()).build)break
+  await page.mouse.click(x,y);await page.evaluate(()=>window.advanceTime(50))
+ }
+ assert.equal((await state()).build,null,'La obra encuentra lugar')
+ for(let i=0;i<60&&(await first('lab')).progress<1;i++)await step(1000)
+ await step(1000)
  await click('lab');await shot('lab')
  await button('advanced')
  assert.equal((await first('lab')).queue.length,0)

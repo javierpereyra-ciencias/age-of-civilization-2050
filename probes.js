@@ -140,7 +140,7 @@ export function probeField(scene,lamps,enabled=true){
     if(e.team<0||!defs[e.type].unit||defs[e.type].air)continue
     const i=4*idx(Math.round(e.x),Math.round(e.z))
     if(moving[i+3]>18)continue
-    moving.set(e.type==='worker'?[159,90,14]:paint[e.team],i)
+    moving.set(e.type==='worker'||e.type==='engineer'?[159,90,14]:paint[e.team],i)
     moving[i+3]=17
    }
    city.needsUpdate=true

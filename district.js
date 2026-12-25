@@ -148,8 +148,9 @@ export function district(scene,initial){
  const shadows=new T.InstancedMesh(new T.PlaneGeometry(2,2).rotateX(-Math.PI/2),shade,512)
  shadows.frustumCulled=false;scene.add(shadows)
  const mat=new T.Matrix4()
- function update(entities,day,t,teams){
+ function update(entities,day,t,teams,wind=.35){
   gardens.breeze.value=t
+  gardens.gale.value=1+1.7*Math.max(0,wind-.35)
   let n=0
   for(const e of entities){
    const d=defs[e.type]

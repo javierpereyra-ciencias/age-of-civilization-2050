@@ -6,7 +6,7 @@ import {river,bridge} from './world.js'
 const list=(g,type,team=0)=>g.entities.filter(e=>e.team===team&&e.type===type)
 const first=(g,type,team=0)=>list(g,type,team)[0]
 test('Extracción, obras, investigación, energía y producción',()=>{
-  const g=createGame(),t=g.teams[0],w=first(g,'worker'),f=first(g,'factory')
+  const g=createGame(),t=g.teams[0],w=first(g,'architect'),f=first(g,'factory')
   g.step(1)
   assert.ok(t.metal>365&&t.crystal>125)
   assert.ok(g.build(w.id,'lab',28,60))
@@ -57,9 +57,9 @@ test('Los rivales progresan y ganan sin intervención del jugador',()=>{
   assert.equal(g.teams[0].alive,false)
 })
 test('Partida completa ganable mediante órdenes públicas',()=>{
-  const g=createGame(),w=first(g,'worker'),m=first(g,'metal',-1)
+  const g=createGame(),w=first(g,'architect'),m=first(g,'metal',-1)
   for(let i=0;i<600&&g.winner===null;i++){
-    if(i===0) g.build(w.id,'tower',35,62)
+    if(i===0) g.build(first(g,'engineer').id,'tower',35,62)
     if(i===15) g.build(w.id,'house',28,48)
     if(i===34) g.build(w.id,'wind',23,48)
     for(const u of list(g,'worker')) if(u.task==='idle') g.order([u.id],m.x,m.z,m.id)
@@ -80,18 +80,21 @@ test('Partida completa ganable mediante órdenes públicas',()=>{
   assert.equal(g.time,time)
 })
 test('Plazas reservadas, cola limitada, propiedad y reparación',()=>{
-  const g=createGame(),t=g.teams[0],h=first(g,'hq'),w=first(g,'worker')
+  const g=createGame(),t=g.teams[0],h=first(g,'hq'),w=first(g,'architect')
   assert.ok(g.train(first(g,'hq',1).id,'worker'))
-  assert.ok(g.build(first(g,'worker',1).id,'house',28,48))
+  assert.ok(g.build(first(g,'architect',1).id,'house',28,48))
   for(let i=0;i<5;i++) assert.equal(g.train(h.id,'worker'),undefined)
   assert.equal(t.reserved,5)
   assert.match(g.train(h.id,'worker'),/Cola llena/)
   g.step(31)
-  assert.equal(t.pop,11)
+  assert.equal(t.pop,13)
   assert.equal(t.reserved,0)
   h.hp-=120
   g.order([w.id],h.x,h.z,h.id)
   assert.equal(w.task,'repair')
+  // Reparar lleva su tiempo: a los 5 segundos todavía falta.
+  g.step(5)
+  assert.ok(h.hp<h.maxHp)
   g.step(12)
   assert.equal(h.hp,h.maxHp)
   assert.equal(w.task,'idle')
@@ -107,7 +110,7 @@ test('El agotamiento del yacimiento reasigna a sus obreros',()=>{
 })
 
 test('Energía hídrica, nuclear y mejoras de red',()=>{
- const g=createGame(),w=first(g,'worker'),t=g.teams[0]
+ const g=createGame(),w=first(g,'architect'),t=g.teams[0]
  assert.ok(g.build(w.id,'nuclear',28,48))
  assert.ok(g.build(w.id,'house',river(60),60))
  assert.equal(g.build(w.id,'hydro',river(50)-9,50),undefined)

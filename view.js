@@ -3,11 +3,12 @@ import * as T from 'three'
 import {probeField} from './probes.js'
 import {industry} from './industry.js'
 import {wrecks} from './wrecks.js'
+import {weather} from './weather.js'
 import {district} from './district.js'
 import {terrain} from './terrain.js'
 import {model,modelLight} from './models.js'
 import {environment,optics,profiles} from './optics.js'
-import {defs,isSource} from './sim.js'
+import {defs,isSource,hammerTime} from './sim.js'
 import {river,mountain,bridge} from './world.js'
 
 export const colors=['#56ffd1','#ff554d','#cc83ff']
@@ -24,7 +25,7 @@ export function createView(g){
  renderer.shadowMap.type=T.PCFShadowMap
  renderer.shadowMap.autoUpdate=false
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(39,1,.3,240)
- const debris=wrecks(scene)
+ const debris=wrecks(scene),climate=weather(scene)
  const sky=new T.HemisphereLight(0xe5f7ff,0xffefce,1.8),sun=new T.DirectionalLight(0xffedcf,2.1)
  sun.castShadow=true
  Object.assign(sun.shadow.camera,{left:-44,right:44,bottom:-44,top:44,near:1,far:180})
@@ -41,7 +42,7 @@ export function createView(g){
  const items=new Map(),ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0)
  const layer=document.querySelector('#bars'),visibleBars=[],placed=[],anchor=new T.Vector3()
  const heights={hq:10.8,factory:4,lab:4,house:3,solar:1.3,wind:7.7,hydro:2.4,nuclear:3.5,tower:4.5,
-  worker:1.15,tank:1.4,heli:1.2,drone:.55,truck:1.72,soldier:1.32}
+  worker:1.15,tank:1.4,heli:1.2,drone:.55,truck:1.72,soldier:1.32,architect:1.36,engineer:1.36}
  let allBars=true
  function toggleBars(){return allBars=!allBars}
  function healthBar(item,active,d){
@@ -113,7 +114,15 @@ export function createView(g){
  function effect(e,start=clock){
   let o,duration=.6
   const c=colors[e.team]||colors[0]
-  if(e.type==='shot'){
+  if(e.type==='lightning')return climate.bolt(start)
+  if(e.type==='hammer'){
+   // Chispas en el punto de golpe, a un paso del especialista.
+   const d=Math.max(.01,Math.hypot(e.tx-e.x,e.tz-e.z))
+   o=new T.Mesh(flashGeo,new T.MeshBasicMaterial({color:0xffd27a,transparent:true}))
+   o.position.set(e.x+(e.tx-e.x)/d*.62,.85,e.z+(e.tz-e.z)/d*.62)
+   o.userData.size=.42;duration=.13
+   scene.add(o)
+  }else if(e.type==='shot'){
    const pos=(id,x,z)=>new T.Vector3(x,(items.get(id)?.mesh.position.y||0)+.9,z)
    const from=pos(e.fromId,e.x,e.z),to=pos(e.toId,e.tx,e.tz),spread=e.rounds>1?.5:.15
    for(const k of ['x','y','z'])to[k]+=(Math.random()-.5)*spread
@@ -192,6 +201,10 @@ export function createView(g){
   }
   m.closePath();m.strokeStyle='white';m.lineWidth=1.6;m.stroke()
  }
+ // Fase del martillazo entre 0 y 1, o -1 si no está golpeando.
+ function working(e){
+  return e.swing>0&&!e.path.length&&(e.task==='build'||e.task==='repair'||e.task==='assemble')?Math.min(1,e.swing/hammerTime):-1
+ }
  function draw(t,intro,selected,build,mouse,photo=false){
   clock=t
   let {x,z,a,d}=focus,b=.77
@@ -210,15 +223,25 @@ export function createView(g){
   const amber=neutral?0:low*low*Math.min(1,l*3)
   const night=1-l
   modelLight(l)
+  const air=intro||neutral?{cloud:0,rain:0,wind:.35}:g.weather,cover=air.cloud
+  climate.update(t,air,{x,z},l,profile.id==='rendimiento')
+  const bolt=climate.glow(t)*(intro?0:1)
   renderer.toneMappingExposure=neutral?1:.99+.38*night
   scene.environmentIntensity=.48*l+.085*night
   sun.intensity=.42*night+(neutral?2.1:4.65)*l
   sky.intensity=(neutral?1.6:.73)*l+.92*night
   sky.color.setHex(0xbcd8ff).lerp(temp.setHex(0x6889cb),night)
   sky.groundColor.setHex(0xb1a394).lerp(temp.setHex(0x34466b),night)
+  // Las nubes apagan el sol y sus sombras; la luz difusa cae menos. El rayo ilumina el cielo.
+  sun.intensity*=1-.8*cover
+  sky.intensity=sky.intensity*(1+.35*cover*l)+1.5*bolt
+  scene.environmentIntensity*=1-.25*cover
+  sky.color.lerp(temp.setHex(0xaab7c4),cover*l*.8)
   sun.color.setHex(neutral?0xffffff:0xffdfae).lerp(temp.setHex(0xff8638),Math.min(1,amber*1.9)).lerp(temp.setHex(0x7eaaff),night)
-  scene.fog.near=d*.85;scene.fog.far=d+136-low*22
+  scene.fog.near=d*.85;scene.fog.far=d+136-low*22-62*air.rain-18*cover
   scene.fog.color.setRGB(.54,.72,.87).lerp(temp.setRGB(.9,.55,.32),amber).lerp(temp.setRGB(.032,.067,.15),night)
+  scene.fog.color.lerp(temp.setRGB(.37,.42,.47).multiplyScalar(.12+.88*l),cover*.82)
+  if(bolt>0)scene.fog.color.lerp(temp.setRGB(.62,.7,.85),bolt*.5)
   scene.background.copy(scene.fog.color)
   if(t-shadowTime>profile.interval||shadowTime<0||Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>4){
    const span=clamp(d*.91,25,65)
@@ -230,7 +253,7 @@ export function createView(g){
    sun.position.copy(sun.target.position).addScaledVector(dir,88)
    renderer.shadowMap.needsUpdate=true;shadowTime=t
   }
-  update(t,g.entities,l);urban(g.entities,l,t,g.teams);steam(t,l,g.entities,canvas.height)
+  update(t,g.entities,l,air.wind);urban(g.entities,l,t,g.teams,air.wind);steam(t,l,g.entities,canvas.height)
   for(const [id,i] of items)if(!g.entities.includes(i.e)){
    i.bar?.remove()
    scene.remove(i.mesh,i.ring);i.ring.material.dispose();items.delete(id)
@@ -259,7 +282,7 @@ export function createView(g){
    mesh.rotation.y=e.type==='hydro'?Math.sign(river(e.z)-e.x)*Math.PI/2:e.team<0?e.id*2.39996:e.yaw
    mesh.scale.y=mesh.scale.x*(.1+.9*e.progress)
    mesh.visible=cam.position.distanceToSquared(mesh.position)<(intro?15500:20000)
-   if(mesh.visible)mesh.userData.animate?.(t,!!e.path.length)
+   if(mesh.visible)mesh.userData.animate?.(e.type==='wind'?climate.turbine:t,!!e.path.length,working(e))
    const active=!intro&&selected.includes(e.id)
    r.visible=active
    r.position.set(e.x,.16,e.z);r.scale.setScalar(def.radius*1.22)

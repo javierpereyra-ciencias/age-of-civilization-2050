@@ -38,7 +38,7 @@ Para repetir las pruebas de navegador con Chrome y Playwright, ejecutar con Node
 | Área | Archivos |
 |---|---|
 | Partida, reinicio y victoria | `check.mjs`, `victory.mjs` |
-| Selección, cámara, embarque y mejoras | `seleccion-check.mjs`, `ataque-check.mjs`, `energia-check.mjs`, `camara-check.mjs`, `tropas-check.mjs` |
+| Selección, cámara, embarque y mejoras | `seleccion-check.mjs`, `ataque-check.mjs`, `energia-check.mjs`, `oficios-check.mjs`, `camara-check.mjs`, `tropas-check.mjs` |
 | Audio y radio | `audio-check.mjs`, `radio-check.mjs` |
 | Dificultad con cinco estrategias reproducibles | `balance.mjs` |
 
@@ -85,3 +85,5 @@ Cámara con arrastre derecho. Umbral de 6 px para distinguirlo del clic de orden
 Ataque con clic izquierdo y formación rival. Con tropas armadas seleccionadas, el clic izquierdo sobre un rival ordena atacarlo y conserva la selección. Las tropas rivales forman en campo abierto entre oleadas en lugar de acumularse en la salida de la fábrica. Índigo reúne en (108, 76) porque los puestos centrales volvían su capital casi inexpugnable en la prueba de victoria. fuego-check.mjs espera la caída real de cada unidad en lugar de un segundo fijo. Jugar.html regenerado. Pasaron 12 pruebas de simulación y los controles de navegador.
 
 Ráfagas y corte de energía. Cada arma dispara una ráfaga de balas separadas (burst y gap en sim.js) y descansa. hit es el daño de la ráfaga completa. Sin fuentes, una ciudad queda a oscuras; los rivales no se recuperan. Fuentes y capital a oscuras reciben el triple de daño y el rival espera 90 s para reponer una fuente. En simulación, apagar a Carmín pide de 6 a 8 blindados y tomar su capital de 8 a 9. La vía de la energía gana más lento (615 s contra 345 s con golpes de 10 blindados) y pierde con golpes de 7 a 9.
+
+Oficios y clima. El obrero pasa a minero (solo extrae). El arquitecto construye y repara a martillazos; el ingeniero arma torres y vehículos, y la fábrica no produce sin él. Nadie repara a menos de 15 s del último impacto: sin esa regla, las reparaciones rivales bajaban las victorias del asalto con blindados de 8/8 a 2/8. Con ella quedan en 8/8, y el ejército mixto en 3/8 (antes 5/8). weather.js dibuja la lluvia en un lote y sim.js decide el clima con una semilla que cambia en cada partida (localStorage austral-clima). Pendiente medir FPS con lluvia y escuchar la mezcla en equipo físico.

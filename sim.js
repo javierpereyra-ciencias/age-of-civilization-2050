@@ -27,23 +27,27 @@ function pop(heap) {
   return head[1]
 }
 import {blocked, river, bridge} from './world.js'
-const buildings = ['house','solar','wind','hydro','factory','tower','lab','nuclear']
+const buildings = ['house','solar','wind','hydro','factory','lab','nuclear']
+// Oficios a pie. Cada uno tiene tareas exclusivas.
+const crew = ['worker','architect','engineer']
 // burst es la cantidad de disparos por ráfaga y gap su separación en segundos.
 // hit es el daño de la ráfaga completa: el daño sostenido no depende de burst.
 const design = (name, metal, crystal, time, radius, hp, power, desc, extra={}) =>
   ({name,metal,crystal,time,radius,hp,power,desc,...extra})
 
 export const defs = {
-  hq:design('Centro cívico',0,0,0,4,1500,20,'Forma obreros y soldados. Sostiene 8 plazas. Su caída elimina la ciudad.',{options:['worker','soldier'],cap:8,range:12.5,hit:15,delay:1.2,burst:3,gap:.15}),
+  hq:design('Centro cívico',0,0,0,4,1500,20,'Forma mineros, arquitectos, ingenieros y soldados. Sostiene 10 plazas. Su caída elimina la ciudad.',{options:['worker','architect','engineer','soldier'],cap:10,range:12.5,hit:15,delay:1.2,burst:3,gap:.15}),
   house:design('Residencia',85,0,8,2,340,-3,'Suma 8 plazas de población.',{cap:8}),
-  factory:design('Fábrica',180,30,14,3,660,-18,'Produce vehículos terrestres y aéreos.',{options:['tank','truck','drone','heli']}),
+  factory:design('Fábrica',180,30,14,3,660,-18,'Taller de vehículos terrestres y aéreos. Necesita un ingeniero para armarlos.',{options:['tank','truck','drone','heli']}),
   lab:design('Laboratorio',145,55,12,2.5,460,-16,'Investiga mejoras permanentes para toda tu ciudad.'),
   tower:design('Torre de defensa',125,25,9,2,550,-9,'Protege un radio de 13. Su cadencia depende de la red.',{range:13,hit:27,delay:1.25,burst:2,gap:.2}),
-  solar:design('Parque solar',65,0,6,2,240,34,'Genera hasta 34 MW durante el día.'),
-  wind:design('Parque eólico',90,10,8,2,285,24,'Entrega entre 14 y 24 MW según el viento.'),
+  solar:design('Parque solar',65,0,6,2,240,34,'Genera hasta 34 MW durante el día. Las nubes reducen su aporte.'),
+  wind:design('Parque eólico',90,10,8,2,285,24,'Entrega entre 14 y 24 MW, y hasta 35 con temporal.'),
   hydro:design('Hidroeléctrica',180,40,14,2,520,65,'Genera 65 MW constantes. Ubicala junto al río, a 6–10 del eje.'),
   nuclear:design('Central nuclear',290,125,21,2,700,155,'Aporta 155 MW en forma continua.',{requires:'grid'}),
-  worker:design('Obrero',55,0,6,.8,75,0,'Extrae recursos, construye y repara edificios y camiones.',{unit:true,speed:4.2,options:buildings}),
+  worker:design('Minero',55,0,6,.8,75,0,'Extrae metal y cristal de los yacimientos.',{unit:true,speed:4.2}),
+  architect:design('Arquitecto',70,0,8,.55,80,0,'Levanta edificios y repara estructuras a martillazos. Libre, busca solo qué arreglar.',{unit:true,speed:3.4,options:buildings}),
+  engineer:design('Ingeniero',80,0,9,.55,80,0,'Arma torres y vehículos en la fábrica, y repara vehículos. Libre, atiende solo los pedidos.',{unit:true,speed:3.4,options:['tower']}),
   soldier:design('Soldado',45,0,5,.55,90,0,'Infantería ligera. Clic derecho sobre un camión propio para subir.',{unit:true,speed:3,range:5.5,hit:8,delay:.9,burst:3,gap:.1}),
   truck:design('Camión blindado',90,5,8,.95,220,-2,'Transporta 4 soldados. Si lo destruyen, se pierde la tropa a bordo.',{unit:true,speed:5.6,capacity:4}),
   tank:design('Blindado',105,10,10,.8,260,-4,'Resistente. Bonificación contra edificios.',{unit:true,speed:3.45,range:8,hit:24,delay:1.6}),
@@ -68,7 +72,19 @@ export function attackPower(type,team) {
   if(type==='hq'||!team) return hit
   return hit*(team.tech.includes('advanced')?1.4:team.tech.includes('weapons')?1.2:1)
 }
-const vehicle=type=>defs[type].unit&&type!=='worker'&&type!=='soldier'
+const vehicle=type=>defs[type].unit&&!crew.includes(type)&&type!=='soldier'
+// Clima. El cielo despejado conserva los valores de referencia de la red eléctrica.
+export const skies={
+  despejado:{cloud:0,rain:0,wind:.35,next:['nublado','viento']},
+  nublado:{cloud:.6,rain:0,wind:.5,next:['lluvia','lluvia','viento','despejado']},
+  viento:{cloud:.25,rain:0,wind:1,next:['nublado','despejado','lluvia']},
+  lluvia:{cloud:.85,rain:.55,wind:.55,next:['tormenta','tormenta','tormenta','nublado']},
+  tormenta:{cloud:1,rain:1,wind:.95,next:['lluvia','nublado']}
+}
+const skyTime=55,skyBlend=12
+// Un martillazo cada hammerTime segundos devuelve hammerHeal puntos de vida.
+// Nadie repara bajo fuego: hay que esperar calmTime segundos sin impactos.
+export const hammerTime=.8,hammerHeal=9,calmTime=15
 const dist = (a,b) => Math.hypot(a.x-b.x,a.z-b.z)
 const radius = e => defs[e.type].radius
 const within = (x,z,r=1) => x >= r && z >= r && x <= 120-r && z <= 120-r
@@ -123,7 +139,9 @@ function nearestOpen(grid, point) {
   }
   return point
 }
-export function createGame() {
+export function createGame(seed=0) {
+  let sky='despejado',before='despejado',skyAt=0,boltAt=0,noise=(seed*7919+12345)>>>0
+  const random=()=>(noise=(Math.imul(noise,1664525)+1013904223)>>>0)/4294967296
   let counter=1, revision=0, nextAI=3, alertTime=-15
   const terrain = new Uint8Array(count)
   for(let z=0;z<N;z++) for(let x=0;x<N;x++) terrain[code(x,z)]=!within(x,z)||blocked(x,z)
@@ -137,6 +155,7 @@ export function createGame() {
   // llaman las mismas reglas de costo, proximidad y tiempo desde manage().
   const local=action=>(id,...args)=>byId.get(id)?.team===0?action(id,...args):'Seleccioná una entidad propia'
   const g={entities,teams,events,time:0,hour:9,day:1,winner:null,step,order,
+    weather:{kind:'despejado',cloud:0,rain:0,wind:.35},
     build:local(build),canBuild:local(canBuild),train:local(train),research:local(research),unload:local(unload)}
   function emit(type,e,extra={}) {
     events.push({type,x:e.x,z:e.z,team:e.team,fromId:e.id,...extra})
@@ -163,6 +182,21 @@ export function createGame() {
     byId.set(e.id,e)
     return e
   }
+  function updateWeather() {
+    if(g.time>=skyAt+skyTime) {
+      const {next}=skies[sky]
+      before=sky
+      sky=next[Math.floor(random()*next.length)]
+      skyAt+=skyTime
+    }
+    const u=Math.min(1,(g.time-skyAt)/skyBlend),k=u*u*(3-2*u),w=g.weather
+    w.kind=sky
+    for(const p of ['cloud','rain','wind']) w[p]=skies[before][p]+(skies[sky][p]-skies[before][p])*k
+    if(w.rain>.8&&g.time>=boltAt) {
+      if(boltAt) emit('lightning',{x:20+80*random(),z:20+80*random(),team:-1,id:0})
+      boltAt=g.time+7+8*random()
+    }
+  }
   function updateTeams() {
     g.hour=(9+g.time/10)%24
     g.day=Math.min(1,Math.max(0,Math.sin((g.hour-6)*Math.PI/12)*2))
@@ -174,7 +208,8 @@ export function createGame() {
       if(d.unit) t.pop+=1+(e.cargo?.length||0)
       t.reserved+=e.type==='lab'?0:e.queue.length
       t.cap+=d.cap||0
-      e.mw=e.type==='solar'?g.day*d.power:e.type==='wind'?19+5*Math.sin(g.time*.12):d.power
+      e.mw=e.type==='solar'?g.day*d.power*(1-.6*g.weather.cloud):
+        e.type==='wind'?19+5*Math.sin(g.time*.12)+17*(g.weather.wind-.35):d.power
       if(e.mw<0) t.demand-=e.mw
       else {
         if(t.tech.includes('grid')) e.mw*=1.25
@@ -213,7 +248,7 @@ export function createGame() {
   function pay(t,d){t.metal-=d.metal;t.crystal-=d.crystal}
   function canBuild(id,type,x,z) {
     const e=byId.get(id),d=defs[type]
-    if(e?.type!=='worker'||!buildings.includes(type)) return 'Seleccioná un obrero'
+    if(!defs[e?.type]?.unit||!defs[e.type].options?.includes(type)) return type==='tower'?'Las torres las arma un ingeniero':'Seleccioná un arquitecto'
     const err=check(e,d)
     if(err) return err
     const r=d.radius
@@ -263,6 +298,11 @@ export function createGame() {
   function research(id,key){return enqueue(id,key,true)}
   function produce(e,dt) {
     const q=e.queue[0],t=teams[e.team]
+    // Los vehículos se arman a mano: sin ingeniero en el taller, el pedido espera.
+    if(e.type==='factory') {
+      if(!e.crew) return
+      dt*=1.25+.35*(Math.min(3,e.crew)-1)
+    }
     const d=q.tech?techs[q.key]:defs[q.key]
     q.progress+=dt*rateOf(e)/d.time
     if(q.progress<1) return
@@ -301,6 +341,7 @@ export function createGame() {
   }
   function assign(u,task='idle',target=null,dest=null) {
     u.task=task
+    u.swing=0
     u.target=target?.id??null
     u.dest=dest
     u.path=[]
@@ -354,24 +395,67 @@ export function createGame() {
     let n=0
     const cols=Math.ceil(Math.sqrt(units.length))
     for(const u of units) {
-      const worker=u.type==='worker'
-      if(x==null||z==null) assign(u)
-      else if(worker&&target?.team===-1) assign(u,'gather',target)
-      else if(worker&&target?.team===u.team&&(!defs[target.type].unit||target.type==='truck')&&target.hp<target.maxHp)
-        assign(u,target.progress<1?'build':'repair',target)
+      // Quien recibe una orden de traslado o de detención se queda ahí hasta la próxima.
+      u.hold=false
+      const job=craft(u,target)
+      if(x==null||z==null) {
+        assign(u)
+        u.hold=true
+      }
+      else if(u.type==='worker'&&target?.team===-1) assign(u,'gather',target)
+      else if(job) assign(u,job,target)
       else if(defs[u.type].hit&&target?.team>0) assign(u,'attack',target)
       else {
         const clamp=v=>Math.min(119,Math.max(1,v))
         const p={x:clamp(x+2*(n%cols)-(cols-1)),z:clamp(z+2*Math.floor(n/cols)-(Math.ceil(units.length/cols)-1))}
         assign(u,'move',null,defs[u.type].air?p:nearestOpen(grid,p))
+        u.hold=true
         n++
       }
     }
   }
+  // Tarea que un especialista puede hacer sobre un objetivo propio, o nada.
+  function craft(u,v) {
+    if(!v||v.hp<=0||v.team!==u.team||v===u) return
+    const unit=defs[v.type].unit,tower=v.type==='tower',broken=v.hp<v.maxHp
+    if(u.type==='architect'&&!unit) {
+      if(v.progress<1) return tower?undefined:'build'
+      return broken?'repair':undefined
+    }
+    if(u.type==='engineer') {
+      if(tower&&v.progress<1) return 'build'
+      if(v.type==='factory'&&v.progress===1&&(v.queue.length||!broken)) return 'assemble'
+      if((tower||vehicle(v.type))&&broken) return 'repair'
+    }
+  }
+  const calm=v=>g.time-(v.hitAt??-calmTime)>=calmTime
+  // Los especialistas libres atienden solos la ciudad.
+  function seekWork(e) {
+    const dark=e.team>0&&teams[e.team].dark
+    const job=v=>{
+      if(v.team!==e.team||dist(e,v)>32) return
+      const task=craft(e,v)
+      if(task==='assemble'&&!v.queue.length) return
+      // El corte de energía rival es definitivo: ni reparan fuentes ni reconstruyen a oscuras.
+      if(e.team>0&&task==='repair'&&(dark||isSource(v.type))) return
+      if(task==='repair'&&!calm(v)) return
+      if(task==='repair'&&defs[v.type].unit&&(v.task!=='idle'||dist(e,v)>14)) return
+      return task
+    }
+    const target=nearest(e,v=>job(v)==='build')||nearest(e,v=>job(v)==='assemble')||nearest(e,v=>job(v)==='repair')
+    if(target) assign(e,job(target),target)
+  }
+  function strike(e,v,dt) {
+    e.swing=(e.swing||0)+dt
+    if(e.swing<hammerTime-1e-9) return false
+    e.swing-=hammerTime
+    emit('hammer',e,{tx:v.x,tz:v.z})
+    return true
+  }
   function navigate(e,v,reach,dt) {
     if(e.repath<=0||e.revision!==revision) {
       e.path=plan(e,v,reach)
-      e.repath=e.task==='attack'||v.type==='truck'?1:15
+      e.repath=e.task==='attack'||defs[v.type]?.unit?1:15
       e.revision=revision
     }
     e.repath-=dt
@@ -379,7 +463,8 @@ export function createGame() {
       if(e.task==='move') assign(e)
       return
     }
-    let stride=dt*defs[e.type].speed
+    // El barro frena un poco a todo lo que va por tierra.
+    let stride=dt*defs[e.type].speed*(defs[e.type].air?1:1-.15*g.weather.rain)
     while(e.path.length&&stride>0) {
       const p=e.path[0],d=dist(e,p)
       if(d>0) {
@@ -402,6 +487,7 @@ export function createGame() {
     }
     const n=d.burst||1
     emit('shot',e,{weapon:e.type,toId:v.id,tx:v.x,tz:v.z,round:n-b.left,rounds:n})
+    v.hitAt=g.time
     v.hp-=attackPower(e.type,teams[e.team])/n*(e.type==='tank'&&!defs[v.type].unit?1.4:1)*exposed(v)
     if(!v.team&&g.time-alertTime>14) {
       alertTime=g.time
@@ -423,6 +509,13 @@ export function createGame() {
       e.burst.wait-=dt
       while(e.burst&&e.burst.wait<=1e-9) round(e)
     }
+    if(e.task==='idle'&&!e.hold&&(e.type==='architect'||e.type==='engineer')) {
+      e.look=(e.look||0)-dt
+      if(e.look<=0) {
+        e.look=.5
+        seekWork(e)
+      }
+    }
     let v=byId.get(e.target)
     if(e.target&&(!v||v.hp<=0)) {
       if(e.task==='gather') gatherAgain(e)
@@ -437,16 +530,21 @@ export function createGame() {
       if(dist(e,v)>2)return navigate(e,v,0,dt)
       return
     }
-    if(e.type==='worker'&&v) {
+    if(crew.includes(e.type)&&v) {
       if(e.task==='gather') e.resource=v.type
       if(dist(e,v)>radius(v)+2) return navigate(e,v,radius(v)+1.15,dt)
       e.yaw=Math.atan2(v.x-e.x,v.z-e.z)
-      if(e.task==='gather') {
+      e.path=[]
+      if(e.task==='assemble') {
+        if(!v.queue.length) assign(e)
+        else strike(e,v,dt)
+      } else if(e.task==='gather') {
         const qty=Math.min(v.amount,dt*(v.type==='metal'?3.3:1.9)*(t.tech.includes('auto')?1.6:1))
         t[v.type]+=qty
         v.amount-=qty
         if(v.amount<=0) v.hp=0
       } else if(v.progress<1) {
+        strike(e,v,dt)
         const delta=Math.min(1-v.progress,dt/defs[v.type].time)
         v.progress+=delta
         v.hp=Math.min(v.maxHp,v.hp+delta*v.maxHp*.85)
@@ -455,9 +553,12 @@ export function createGame() {
           assign(e)
         }
       } else {
-        const heal=Math.min(v.maxHp-v.hp,dt*20,t.metal*5)
-        t.metal-=heal/5
-        v.hp+=heal
+        if(!calm(v)) e.swing=0
+        else if(strike(e,v,dt)) {
+          const heal=Math.min(v.maxHp-v.hp,hammerHeal,t.metal*5)
+          t.metal-=heal/5
+          v.hp+=heal
+        }
         if(v.hp>=v.maxHp) assign(e)
       }
       return
@@ -500,21 +601,22 @@ export function createGame() {
     const t=teams[i],base=bases[i],all=entities.filter(e=>e.team===i)
     const of=type=>all.filter(e=>e.type===type)
     const hq=of('hq')[0],workers=of('worker'), lab=of('lab')[0]
+    const architect=of('architect')[0],engineer=of('engineer')[0]
     if(!hq) return
-    if(workers.length<5&&!hq.queue.length) train(hq.id,'worker')
+    if(!hq.queue.length) {
+      if(!architect&&workers.length>=2) train(hq.id,'architect')
+      else if(!engineer&&workers.length>=2) train(hq.id,'engineer')
+      else if(workers.length<5) train(hq.id,'worker')
+    }
     for(const w of workers) if(w.task==='idle') {
-      const site=all.find(b=>b.progress<1)
-      if(site) assign(w,'build',site)
-      else {
-        w.resource=workers.filter(u=>u.task==='gather'&&u.resource==='crystal').length<2&&workers.length>=3?'crystal':'metal'
-        gatherAgain(w)
-      }
+      w.resource=workers.filter(u=>u.task==='gather'&&u.resource==='crystal').length<2&&workers.length>=3?'crystal':'metal'
+      gatherAgain(w)
     }
     // Sin red no hay obras nuevas: el apagón rival no se revierte.
     const need=t.dark?null:t.cap-t.pop-t.reserved<=2?'house':!of('factory').length?'factory':
       t.demand+12>t.power&&g.time>=(t.noPower||0)?'wind':!lab?'lab':!of('tower').length?'tower':null
-    if(need&&g.time>=t.nextBuild&&workers.length&&!all.some(b=>b.progress<1)) {
-      const w=workers[0]
+    const w=need==='tower'?engineer:architect
+    if(need&&g.time>=t.nextBuild&&w&&!all.some(b=>b.progress<1)) {
       for(let j=0;j<32;j++){
         const a=j*2.4+2.8,r=9+j*.25
         if(!build(w.id,need,base.x+r*Math.cos(a),base.z+r*Math.sin(a))) {
@@ -572,10 +674,16 @@ export function createGame() {
     if(g.winner!==null||!(dt>0)||!Number.isFinite(dt)) return
     if(dt>.1){while(dt>.1&&g.winner===null){step(.1);dt-=.1} if(dt>0) step(dt);return}
     g.time+=dt
+    updateWeather()
     updateTeams()
     if(g.time>=nextAI) {
       nextAI=g.time+2
       for(let i=1;i<=2;i++) if(teams[i].alive) manage(i)
+    }
+    for(const e of entities) if(e.type==='factory') e.crew=0
+    for(const e of entities) if(e.task==='assemble') {
+      const shop=byId.get(e.target)
+      if(shop&&dist(e,shop)<=radius(shop)+2) shop.crew++
     }
     for(const e of entities) tick(e,dt)
     separate(dt)
@@ -630,6 +738,8 @@ export function createGame() {
       assign(w,'gather',res)
       w.resource=res.type
     })
+    spawn('architect',i,x+4*s,z+7.5)
+    spawn('engineer',i,x-8,z-.9)
     spawn('tank',i,x-4,z+4)
     spawn('tank',i,x+4,z+4)
     if(!i) spawn('heli',i,x+3,z-7)
