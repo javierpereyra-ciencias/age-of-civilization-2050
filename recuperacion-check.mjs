@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 
 await mkdir('output/dialogo',{recursive:true})
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+const browser=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required','--enable-unsafe-swiftshader']})
 try{
  const page=await browser.newPage({offline:true,viewport:{width:1280,height:720}})
  const errors=[]
@@ -22,7 +22,12 @@ try{
   return JSON.parse(window.render_game_to_text())
  },ms)
  const hq=s=>s.entities.find(u=>!u.team&&u.type==='hq')
- let s=await step(307000)
+ // El ingeniero espera a salvo: los rivales también lo buscan antes del asalto final.
+ const refuge=await page.locator('#mini').boundingBox()
+ await page.keyboard.press('g')
+ await page.mouse.click(refuge.x+refuge.width*21/120,refuge.y+refuge.height*46/120,{button:'right'})
+ let s=await step(440000)
+ for(let i=0;i<60&&!s.teams[0].recovering&&s.winner===null;i++)s=await step(1000)
  assert.equal(s.mode,'play')
  assert.equal(s.teams[0].recovering,true)
  assert.equal(hq(s),undefined)
@@ -47,7 +52,7 @@ try{
  await page.reload()
  await page.click('#start')
  await page.waitForFunction(()=>JSON.parse(window.render_game_to_text()).audio.radio.ready)
- s=await step(316000)
+ s=await step(480000)
  assert.equal(s.winner,-1)
  assert.match(s.lossReason,/ingenieros/)
  assert.equal(s.audio.radio.last,'loss')

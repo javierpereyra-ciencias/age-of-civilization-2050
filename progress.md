@@ -5,7 +5,61 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 **Abrir [Jugar.html](Jugar.html) en Chrome o Edge de escritorio.** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
-### Versión jugable · Grito de la central
+### Versión jugable · Entrada con música
+
+El usuario avisó que la portada arrancaba muda. Los navegadores bloquean el sonido hasta el primer toque. Si eso pasa, #enter pide ese toque y la portada aparece ya con música; si el navegador lo permite, no se muestra. Los demás recorridos abren Chrome con sonido permitido y musica-check.mjs prueba los dos casos.
+
+Pasaron las 78 pruebas de npm test y todos los recorridos de navegador. SHA-256 de Jugar.html 07B62520FEA39C1131B21584C630716B4FA700F0464CBE9A6499E7B056056FE1. Ya está en el enlace público.
+
+### Etapa anterior · Sonido por arma y panel compacto en el celular
+
+El usuario probó el enlace: bien en la tablet; en el celular el panel inferior tapaba mucho y no se oían los disparos. Los disparos estaban entre -36 y -42 dB por encima de 500 Hz. Ahora cada una de las ocho armas tiene su timbre y está entre -17 y -27 dB en esa banda. El primer toque reactiva el audio si el teléfono lo suspendió.
+
+En vertical el panel mide lo que necesita: 54 px con una unidad y 97 px con el centro cívico, antes 136 px fijos. El arquitecto llega a 123 px si faltan varios recursos.
+
+Pasaron las 78 pruebas de npm test y los 24 recorridos de navegador. SHA-256 de Jugar.html 1A22CA96B078515110AB3563645EE2D92B3663B59BE68AE4327D92F5D47E77EF. El sonido se midió por señal; falta escucharlo en el teléfono. Esta versión ya está en el enlace público.
+
+### Etapa anterior · Rivales con mortero y música de portada
+
+Los rivales reclutan artilleros de forma gradual según la dificultad. Sin órdenes, la base del Valle cae a los 644, 445 y 336 s en Tranquila, Normal y Difícil (antes 644, 454 y 337). Con el mismo plan de blindados, Normal ganó 24 de 24 y Difícil 20 de 24. Falta contrastarlo con jugadores.
+
+Decisión del usuario: la música suena solo en la portada, encendida por defecto y con botón para silenciarla. Al iniciar la partida se apaga. No volver a extenderla al juego.
+
+Pasaron las 78 pruebas de npm test y los 24 recorridos de navegador. SHA-256 de Jugar.html 84610E4D525FB07865DC176F931B61FFF390D6368B575D1177F46D47F6882411. Los FPS no se volvieron a medir con morteros rivales. Sin probar en un teléfono físico.
+
+Seguridad para publicar: CSP con hash, rechazo de guardados manipulados y carpeta publicar/. npm audit sin vulnerabilidades. La melodía lleva credenciales C2PA que la declaran creada con IA generativa de Google. SHA-256 vigente 561CC4BF4C950B995A550F100675BDA99FF2303743474704D18D8FC0FBD82DC2. Publicado el 25 de diciembre de 2026 en https://javierpereyra-ciencias.github.io/age-of-civilization-2050/ (repositorio público javierpereyra-ciencias/age-of-civilization-2050, solo con los archivos de publicar/). Para actualizar, volver a subir index.html.
+
+### Etapa anterior · Morteros, caída de la infantería y FPS
+
+El usuario pidió medir FPS, artilleros que coloquen su mortero con tiro oblicuo y otra muerte para la infantería. Los artilleros despliegan, disparan en arco con daño en zona y no alcanzan aeronaves. Los caídos se desploman o salen despedidos y se desvanecen.
+
+FPS en la Radeon integrada, 1080p, perfil Realista, 50 a 54 unidades de noche y con lluvia: antes 48,0 (Valle), 55,8 (Cordillera) y 51,0 (Delta). Con nitidez adaptable, 57,3, 58,9 y 57,8, a 0,86 de resolución. En calma, 59,9 a resolución completa. La medición final espera siete segundos a que se estabilice la nitidez y la inicial esperaba dos y medio.
+
+Pasaron las 77 pruebas de npm test y los 24 recorridos de navegador. mortero-check.mjs reúne la secuencia en output/mortero/mortero.jpg. SHA-256 de Jugar.html 786F7C55E30554D83B6531D65C2A74931EE82A4A35459D7B6779BE3E39D344AC.
+
+### Etapa anterior · Rivales que se adaptan y ciclo del día
+
+Los rivales se repliegan cuando van perdiendo, buscan el edificio menos defendido tras un rechazo y contraatacan si Austral pierde su ejército (no en Tranquila). Al caer la capital se reagrupan unos segundos: con hasta 5 s de demora, reconstruir funcionó en 24 de 24 intentos simulados en el Valle, antes 12 de 24. El usuario pidió notar atardecer, noche, amanecer y mediodía: a las 17:30 ya era casi de noche y el amanecer no tenía color. Ahora la luz sigue al reloj.
+
+Sin órdenes, la base del Valle cae a los 644, 454 y 337 s en Tranquila, Normal y Difícil. Con el plan de blindados de la etapa anterior, Normal ganó 24 de 24 y Difícil 19 de 24. Normal quedó más permisivo que antes. Falta contrastarlo con jugadores.
+
+Pasaron las 71 pruebas de npm test y los recorridos de navegador. ciclo-check.mjs reúne doce horas en output/ciclo/ciclo.jpg. SHA-256 de Jugar.html 8AA1035CD523EFD8BEDAC364688872F41110249FB76A83E683D22CF0DBBC4B20.
+
+### Etapa anterior · Dificultad y música al comenzar
+
+Tres niveles desde un botón de la portada: Tranquila, Normal (idéntica a la anterior) y Difícil. Cambian solo el ritmo y el tamaño de los ataques rivales. Sin órdenes, la base del Valle cae a los 460, 315 y 260 s. Con un mismo plan de torretas, armamento y golpes de 10 o 16 blindados, en los tres mapas y cuatro semillas, Normal ganó 23 de 24 partidas y Difícil 15 de 24. Falta contrastarlo con jugadores.
+
+El usuario avisó que no había música al comenzar. Chrome la bloquea hasta el primer clic y el botón decía Silenciar aunque no sonara, de modo que tocarlo la apagaba. Ahora muestra lo que se oye y la enciende. Al iniciar o continuar suena 24 s en vez de 3 o 4, y se corta al pausar.
+
+Pasaron las 67 pruebas de npm test y los recorridos de navegador. Correr audio-check.mjs solo: se cuelga si comparte la máquina con otros. SHA-256 de Jugar.html F914644EE3A53DC810F999BF4BF3C4F95512DC9577115416626C7B0CCE348517.
+
+### Etapa anterior · Guardado automático
+
+La partida se guarda sola en localStorage, una por escenario: cada 20 s, al pausar y al cerrar o recargar. La portada ofrece Continuar partida y muestra los minutos guardados en cada mapa. Una partida nueva no pisa la anterior hasta los 30 s. Se borra al ganar o perder. Una copia dañada o de otra versión se descarta con un aviso en el botón. No se agregaron carteles durante el juego.
+
+Pasaron las 62 pruebas de npm test. guardado.test.js se ejecuta en los tres mapas y comprueba que una partida recuperada evolucione igual que la original, incluidos pasajeros y puentes destruidos. Pasaron guardado-check.mjs y los demás recorridos de navegador. audio-check.mjs se cayó una vez al correr cuatro en paralelo y pasó al repetirlo. Falta probar en un teléfono físico. SHA-256 de Jugar.html 8CA49D6DE2BFB9EBFDB85CF71AC219B0E790A5C479127F3EE448C87712404CB8.
+
+### Etapa anterior · Grito de la central (e46da15)
 
 «¡Fuego en el hoyo!» usa ahora la misma voz argentina de Sound que «¡Defiendan, boludos!». La pausa va después de «Fuego» y se mantiene la continuidad de «en el hoyo» para evitar que la entrada de la vocal suene como una p. Se ajustaron el ritmo y los niveles de la nueva toma de 2,006 s. Se verificó contra 275ef91 que el audio de todas las demás frases quedó idéntico.
 
@@ -119,9 +173,9 @@ La prueba de victoria con 15 blindados y refuerzos ganó. El plan anterior de 13
 ### Qué falta y por dónde seguir
 
 1. **Medir rendimiento de esta edición** en Ryzen 5 5600G con grupos grandes, barras y audio activos. Comparar puente, río y segunda capital. La optimización experimental anterior tuvo regresiones y sigue separada del juego.
-2. **Probar dificultad con jugadores** y contrastarla con `balance.mjs`. Sin órdenes, la base resistió unos 5 minutos frente a los 4 min 12 s anteriores. Propuestas aún sin implementar: dificultades configurables, repliegue y transporte rival.
+2. **Probar dificultad con jugadores** y contrastarla con `balance.mjs`. Sin órdenes, la base resistió unos 5 minutos frente a los 4 min 12 s anteriores. Propuesta aún sin implementar: transporte rival.
 3. **Escuchar la mezcla con auriculares y parlantes** durante batallas largas. Revisar claridad de avisos, repetición de respuestas y volumen de motores. Las mediciones digitales no cubren percepción en el equipo físico.
-4. **Posibles ampliaciones** pendientes de elegir: guardado de partidas, mapas adicionales y voces específicas de infantería y transporte.
+4. **Posibles ampliaciones** pendientes de elegir: más mapas y voces específicas de infantería y transporte.
 
 **Material local fuera de estos commits.** Las comparaciones en `comparativa/anterior/` y `comparativa/ensayo/`, los prototipos y mediciones de `laboratorio/` salvo `combate.mjs`, los ensayos de `rendimiento/` y las capturas en `output/` permanecen en el equipo. Si se quiere reproducir esa investigación en otra máquina, habrá que preservar esos archivos por separado.
 
@@ -161,3 +215,5 @@ Ráfagas y corte de energía. Cada arma dispara una ráfaga de balas separadas (
 Oficios y clima. El obrero pasa a minero (solo extrae). El arquitecto construye y repara a martillazos; el ingeniero arma torres y vehículos, y la fábrica no produce sin él. Nadie repara a menos de 15 s del último impacto: sin esa regla, las reparaciones rivales bajaban las victorias del asalto con blindados de 8/8 a 2/8. Con ella quedan en 8/8, y el ejército mixto en 3/8 (antes 5/8). weather.js dibuja la lluvia en un lote y sim.js decide el clima con una semilla que cambia en cada partida (localStorage austral-clima). Pendiente medir FPS con lluvia y escuchar la mezcla en equipo físico.
 
 Claridad y táctil. Artillero, panel de reclutamiento con faltantes (needs/recruit en sim.js), lista de objetivos (targets.js), control táctil en main.js y pantallas chicas en style.css. route() comparaba mal las esquinas y una unidad sobre el borde de un edificio quedaba inmóvil para siempre. También quedaba parado un minero a centímetros del yacimiento. Con ambos arreglos y el ejército rival en tope 10 y oleadas de hasta 7, el asalto simulado gana 20/24 (tanques 8, mixto 7, energía 5); antes 17/24. El usuario probó las dos vistas y eligió la despejada (clase clean en index.html): evitar carteles nuevos. Pendiente probar en teléfonos físicos.
+
+Inicio directo y mineros. Se quitaron la pantalla para entrar y el control de música de la portada: suena siempre ahí y se apaga al empezar. El camión desapareció del juego; en Reclutar su lugar lo ocupa el minero, que trabaja solo (seekOre en sim.js). Las partidas viejas con camiones se convierten al cargar. Las lanchas del Delta siguen igual. Jugar.html y publicar regenerados. Pasaron 78 pruebas de simulación.

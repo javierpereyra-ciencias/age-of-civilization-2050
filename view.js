@@ -4,6 +4,8 @@ import {probeField} from './probes.js'
 import {industry} from './industry.js'
 import {wrecks} from './wrecks.js'
 import {weather} from './weather.js'
+import {mortars} from './mortar.js'
+import {fallen} from './fallen.js'
 import {district} from './district.js'
 import {terrain} from './terrain.js'
 import {model,modelLight} from './models.js'
@@ -25,7 +27,7 @@ export function createView(g){
  renderer.shadowMap.type=T.PCFShadowMap
  renderer.shadowMap.autoUpdate=false
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(39,1,.3,240)
- const debris=wrecks(scene),climate=weather(scene)
+ const debris=wrecks(scene),climate=weather(scene),shells=mortars(scene),bodies=fallen(scene)
  const sky=new T.HemisphereLight(0xe5f7ff,0xffefce,1.8),sun=new T.DirectionalLight(0xffedcf,2.1)
  sun.castShadow=true
  Object.assign(sun.shadow.camera,{left:-44,right:44,bottom:-44,top:44,near:1,far:180})
@@ -42,7 +44,7 @@ export function createView(g){
  const items=new Map(),ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0)
  const layer=document.querySelector('#bars'),visibleBars=[],placed=[],anchor=new T.Vector3()
  const heights={hq:10.8,factory:4,lab:4,house:3,solar:1.3,wind:7.7,hydro:2.4,nuclear:3.5,tower:4.5,turret:1.49,
-  worker:1.15,tank:1.4,heli:1.2,drone:.55,boat:2.36,bridge:1.5,truck:1.72,soldier:1.32,gunner:1.5,architect:1.36,engineer:1.36}
+  worker:1.15,tank:1.4,heli:1.2,drone:.55,boat:2.36,bridge:1.5,soldier:1.32,gunner:1.5,architect:1.36,engineer:1.36}
  let allBars=false
  function toggleBars(on=!allBars){return allBars=on}
  function healthBar(item,active,d){
@@ -113,7 +115,7 @@ export function createView(g){
  coverage.visible=false
  scene.add(coverage)
  function showRange(type,x,z,color){
-  if(type!=='turret'&&type!=='tower')return
+  if(type!=='turret'&&type!=='tower'&&type!=='gunner')return
   coverage.visible=true
   coverage.position.set(x,.145,z)
   coverage.scale.setScalar(defs[type].range)
@@ -136,12 +138,22 @@ export function createView(g){
   let o,duration=.6
   const c=colors[e.team]||colors[0]
   if(e.type==='lightning')return climate.bolt(start)
+  if(e.type==='blast')return shells.blast(e,start)
   if(e.type==='hammer'){
    // Chispas en el punto de golpe, a un paso del especialista.
    const d=Math.max(.01,Math.hypot(e.tx-e.x,e.tz-e.z))
    o=new T.Mesh(flashGeo,new T.MeshBasicMaterial({color:0xffd27a,transparent:true}))
    o.position.set(e.x+(e.tx-e.x)/d*.62,.85,e.z+(e.tz-e.z)/d*.62)
    o.userData.size=.42;duration=.13
+   scene.add(o)
+  }else if(e.type==='shot'&&e.flight){
+   // Fogonazo hacia arriba en la boca del mortero, retroceso y proyectil en arco.
+   const d=Math.max(.01,Math.hypot(e.tx-e.x,e.tz-e.z)),i=items.get(e.fromId)
+   if(i)i.kick=start
+   shells.fire(e,start)
+   o=new T.Mesh(flashGeo,new T.MeshBasicMaterial({color:0xffdc9a,transparent:true}))
+   o.position.set(e.x+(e.tx-e.x)/d*.95,1.15,e.z+(e.tz-e.z)/d*.95)
+   o.userData.size=1.7;duration=.12
    scene.add(o)
   }else if(e.type==='shot'){
    const pos=(id,x,z)=>new T.Vector3(x,(items.get(id)?.mesh.position.y||0)+.9,z)
@@ -154,7 +166,7 @@ export function createView(g){
    }else if(e.weapon==='tower')from.y=3.65
    for(const k of ['x','y','z'])to[k]+=(Math.random()-.5)*spread
    // Cada bala es un trazo corto que viaja. Los cañones usan uno más largo y otro fogonazo.
-   const heavy=['tank','tower','gunner'].includes(e.weapon)
+   const heavy=['tank','tower'].includes(e.weapon)
    o=new T.Line(new T.BufferGeometry().setFromPoints([from,from]),new T.LineBasicMaterial({color:c,transparent:true}))
    o.frustumCulled=false
    o.userData.flight={from,to,tail:heavy?.5:.28}
@@ -175,7 +187,7 @@ export function createView(g){
     }
     return
    }
-   if(debris.add(e,start))return
+   if(debris.add(e,start)||bodies.add(e,start))return
    o=new T.Mesh(new T.IcosahedronGeometry(1),new T.MeshBasicMaterial({color:0xff962d,transparent:true}))
    o.position.set(e.x,.65,e.z);scene.add(o)
   }else{
@@ -183,10 +195,37 @@ export function createView(g){
   }
   effects.push({o,duration,start})
  }
+ // Resolución adaptable. Si la placa no llega a 60 cuadros, baja un escalón de nitidez.
+ // Vuelve a probar el anterior tras un rato, cada vez más espaciado si no lo sostiene.
+ const steps=[1,.86,.74,.64]
+ let level=0,paced=0,late=0,since=0,patience=10,strikes=0,settled=0
+ function scale(){
+  renderer.setPixelRatio(steps[level]*Math.min(devicePixelRatio,profile.dpr,Math.sqrt(profile.pixels/(innerWidth*innerHeight))))
+  renderer.setSize(innerWidth,innerHeight,false)
+ }
+ function pace(dt){
+  // Un cuadro aislado muy largo es una pausa del sistema, no falta de placa.
+  if(!(dt>0)||dt>.15)return
+  // Los primeros segundos incluyen la preparación de sombreadores.
+  if((settled+=dt)<3)return
+  since+=dt;paced+=dt
+  if(dt>.0215)late+=dt
+  if(paced<.7)return
+  const ratio=late/paced
+  paced=late=0
+  strikes=ratio>.16?strikes+1:0
+  if(strikes>1&&level<steps.length-1){
+   // Si recién se había subido, ese escalón todavía no se sostiene.
+   if(since<4)patience=Math.min(80,patience*2)
+   level++;strikes=0
+  }else if(ratio<.02&&level>0&&since>patience)level--
+  else return
+  since=0
+  scale();post.setup(profile)
+ }
  function resize(){
   cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
-  renderer.setPixelRatio(Math.min(devicePixelRatio,profile.dpr,Math.sqrt(profile.pixels/(innerWidth*innerHeight))))
-  renderer.setSize(innerWidth,innerHeight,false)
+  scale()
   sun.shadow.mapSize.setScalar(profile.shadow)
   sun.shadow.radius=profile.shadow/1350
   shadowTime=-1
@@ -276,9 +315,15 @@ export function createView(g){
   const y=intro?2.7:1.1+Math.max(0,23-d)*.15
   cam.position.set(x+d*Math.sin(a)*Math.cos(b),y+d*Math.sin(b),z+d*Math.cos(a)*Math.cos(b))
   cam.lookAt(x,y,z);cam.updateMatrixWorld()
-  const l=intro?1:g.day
+  // Luz visual del día, independiente de la generación solar: amanece de 5:30 a 7:30
+  // y oscurece de 18 a 20, como dice el reloj.
   const h=intro?9:g.hour
-  const low=1-Math.max(0,Math.sin((h-6)*Math.PI/12))
+  const ramp=(a,b)=>{const u=clamp((h-a)/(b-a),0,1);return u*u*(3-2*u)}
+  const l=intro?1:ramp(5.5,7.6)*(1-ramp(18,20))
+  const arc=clamp((h-5.5)/14.5,0,1)*Math.PI
+  const low=1-Math.sin(arc),noon=neutral?0:Math.pow(1-low,6)
+  const near=(at,width)=>neutral||intro?0:Math.exp(-(((h-at)/width)**2))
+  const dawn=near(6.7,.85),dusk=near(18.5,1),glow=Math.max(dawn,dusk)
   const amber=neutral?0:low*low*Math.min(1,l*3)
   const night=1-l
   modelLight(l)
@@ -296,10 +341,16 @@ export function createView(g){
   sky.intensity=sky.intensity*(1+.35*cover*l)+1.5*bolt
   scene.environmentIntensity*=1-.25*cover
   sky.color.lerp(temp.setHex(0xaab7c4),cover*l*.8)
-  sun.color.setHex(neutral?0xffffff:0xffdfae).lerp(temp.setHex(0xff8638),Math.min(1,amber*1.9)).lerp(temp.setHex(0x7eaaff),night)
+  sun.color.setHex(neutral?0xffffff:0xffdfae).lerp(temp.setHex(0xfffaf0),noon).lerp(temp.setHex(0xff8638),Math.min(1,amber*1.9))
+   .lerp(temp.setHex(0xff9c8c),dawn*.75).lerp(temp.setHex(0xff6a28),dusk*.7).lerp(temp.setHex(0x7eaaff),night*(1-.75*glow))
+  // Con nubes el sol casi no llega: el color del cielo sostiene el momento del día.
+  sky.color.lerp(temp.setHex(0xffa9b4),dawn*.62).lerp(temp.setHex(0xff8a50),dusk*.62)
+  sky.intensity+=.5*glow+.85*night
+  sun.intensity*=1+.12*noon
   scene.fog.near=d*.85;scene.fog.far=d+136-low*22-62*air.rain-18*cover
   scene.fog.color.setRGB(.54,.72,.87).lerp(temp.setRGB(.9,.55,.32),amber).lerp(temp.setRGB(.032,.067,.15),night)
   scene.fog.color.lerp(temp.setRGB(.37,.42,.47).multiplyScalar(.12+.88*l),cover*.82)
+  scene.fog.color.lerp(temp.setRGB(.78,.45,.5),dawn*.55).lerp(temp.setRGB(.85,.34,.13),dusk*.55)
   if(bolt>0)scene.fog.color.lerp(temp.setRGB(.62,.7,.85),bolt*.5)
   scene.background.copy(scene.fog.color)
   if(t-shadowTime>profile.interval||shadowTime<0||Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>4){
@@ -307,8 +358,7 @@ export function createView(g){
    Object.assign(sun.shadow.camera,{left:-span,right:span,bottom:-span,top:span})
    sun.shadow.camera.updateProjectionMatrix()
    sun.target.position.set(Math.round(x),0,Math.round(z))
-   const angle=(h-6)*Math.PI/12
-   dir.set(Math.cos(angle)*l+.48*night,.12+.62*(1-low)+.56*night,-.55).normalize()
+   dir.set(Math.cos(arc)*l+.48*night,.12+.62*(1-low)+.56*night,-.55).normalize()
    sun.position.copy(sun.target.position).addScaledVector(dir,88)
    renderer.shadowMap.needsUpdate=true;shadowTime=t
   }
@@ -347,6 +397,13 @@ export function createView(g){
    mesh.scale.y=mesh.scale.x*(.1+.9*e.progress)
    mesh.visible=cam.position.distanceToSquared(mesh.position)<(intro?15500:20000)
    if(mesh.visible)mesh.userData.animate?.(e.type==='wind'?climate.turbine:t,!!e.path.length,working(e))
+   if(mesh.visible&&mesh.userData.deploy){
+    // El despliegue sigue a la simulación. Al plegarlo se suaviza el salto.
+    const dt=Math.min(.1,Math.max(0,t-(i.seen??t))),goal=e.setup||0
+    i.seen=t
+    i.setup=goal>=(i.setup??goal)?goal:Math.max(goal,i.setup-dt*3)
+    mesh.userData.deploy(i.setup,Math.max(0,1-(t-(i.kick??-9))/.35))
+   }
    const active=!intro&&selected.includes(e.id)
    if(active&&!photo&&!build&&selected.length===1)showRange(e.type,e.x,e.z,colors[e.team])
    r.visible=active
@@ -383,12 +440,13 @@ export function createView(g){
   }
   field.refresh(t,g.entities,dir,sun,l,profile.id==='rendimiento')
   debris.update(t,canvas.height)
+  shells.update(t,canvas.height,l);bodies.update(t)
   reflectRiver(renderer,scene,cam,profile,t)
   post.render(scene,cam,d)
   if(!intro) minimap()
  }
- function quality(){profile=profiles[(profiles.indexOf(profile)+1)%profiles.length];resize();return profile.name}
- return {draw,pick,project,ground,focus,effect,renderer,quality,toggleBars,fires:debris.fires,
+ function quality(){profile=profiles[(profiles.indexOf(profile)+1)%profiles.length];level=0;patience=10;resize();return profile.name}
+ return {pace,get sharpness(){return steps[level]},get bodies(){return bodies.bodies},get shells(){return shells.flying},draw,pick,project,ground,focus,effect,renderer,quality,toggleBars,fires:debris.fires,
   get rangeRadius(){return coverage.visible?coverage.scale.x:0},
   get wreckCount(){return debris.fires.length},get allBars(){return allBars},get profile(){return profile.name}}
 }

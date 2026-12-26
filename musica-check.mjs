@@ -2,7 +2,8 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 const source=(await readFile('music/intro_menu.mp3')).toString('base64')
-for(const auto of [false,true]){
+// Las dos políticas a la vez: con inicio automático y con la música bloqueada hasta un gesto.
+await Promise.all([false,true].map(async auto=>{
  const policy=auto?'no-user-gesture-required':'document-user-activation-required'
  const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--autoplay-policy='+policy]})
  try{
@@ -19,37 +20,50 @@ for(const auto of [false,true]){
   })
   await page.goto(new URL('./Jugar.html',import.meta.url).href)
   await page.waitForFunction(()=>window.track?.readyState>=2)
-  const button=page.locator('#introMusic')
   assert.equal(await page.evaluate(b64=>track.src.split(',')[1]===b64,source),true)
+  // La portada muestra el inicio directamente, sin pantalla previa ni control de música.
+  assert.ok(await page.locator('#start').isVisible())
+  assert.ok(await page.locator('#level').isVisible())
+  assert.equal(await page.locator('#enter,#introMusic').count(),0)
   assert.equal(await page.evaluate(()=>track.paused),!auto)
-  assert.equal(await button.getAttribute('aria-pressed'),'true')
-  if(!auto)await page.keyboard.press('ArrowRight')
+  await page.screenshot({path:'output/entrada-'+(auto?'escritorio':'celular')+'.jpg',type:'jpeg'})
+  // Bloqueada por el navegador, el primer toque cualquiera la enciende.
+  if(!auto)await page.click('#level')
   await page.waitForFunction(()=>track.currentTime>.12&&!track.paused)
-  assert.equal(await button.getAttribute('aria-label'),'Silenciar música')
-  await button.click()
-  await page.waitForFunction(()=>track.paused)
+  await page.click('#intro .eyebrow')
+  await page.click('[data-act=help]')
+  await page.click('[data-act=close]')
+  assert.ok(await page.evaluate(()=>!track.paused),'Nada la apaga en la portada')
   await page.click('[data-map=delta]')
   await page.waitForSelector('[data-map=delta][aria-pressed=true]')
   await page.waitForFunction(()=>window.track?.readyState>=2)
-  assert.equal(await page.evaluate(()=>track.paused&&!track.autoplay),true)
   await page.click('#intro .eyebrow')
-  assert.ok(await page.evaluate(()=>track.paused))
-  await button.click()
+  await page.waitForFunction(()=>!track.paused)
   await page.evaluate(()=>{track.currentTime=track.duration-.18})
   await page.waitForFunction(()=>track.currentTime<2&&!track.paused)
   console.log(policy,await page.evaluate(()=>({duration:track.duration,loop:track.loop,volume:track.volume})))
   await page.click('#start')
-  await page.waitForFunction(()=>track.paused&&track.volume===0)
+  // Solo acompaña la portada: al empezar se apaga y nada la vuelve a encender.
+  await page.waitForFunction(()=>track.paused&&track.volume===0,null,{timeout:4000})
+  await page.click('[data-act=sound]')
+  await page.click('[data-act=sound]')
+  await page.click('[data-act=pause]')
+  await page.click('[data-act=close]')
+  await page.keyboard.press('m')
+  await page.waitForTimeout(500)
+  assert.ok(await page.evaluate(()=>track.paused),'Sin música durante la partida')
   assert.equal(await page.evaluate(()=>JSON.parse(render_game_to_text()).mode),'play')
   if(!auto){
    await page.reload()
    await page.waitForFunction(()=>window.track?.readyState>=2)
    assert.ok(await page.evaluate(()=>track.paused))
-   await page.click('#start')
+   // Una tecla también la enciende, sin iniciar la partida.
+   await page.keyboard.press('Tab')
    await page.waitForFunction(()=>track.currentTime>.1&&!track.paused)
-   await page.click('[data-act=sound]')
-   await page.waitForFunction(()=>track.paused)
+   assert.equal(await page.evaluate(()=>JSON.parse(render_game_to_text()).mode),'intro')
+   await page.click('#start')
+   await page.waitForFunction(()=>track.paused&&track.volume===0,null,{timeout:4000})
   }
   assert.deepEqual(errors,[])
  }finally{await browser.close()}
-}
+}))

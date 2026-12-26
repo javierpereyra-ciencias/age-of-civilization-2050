@@ -79,7 +79,7 @@ export function createRadio(ctx,master,duck){
   if(count>=3&&t-jokeAt>20){
    count=0;jokeAt=t
    say(type==='heli'||type==='drone'?'hey':'che',3)
-  }else if(type==='soldier'||type==='gunner'||type==='truck'||type==='boat')say('tank2')
+  }else if(type==='soldier'||type==='gunner'||type==='boat')say('tank2')
   else if(type==='architect'||type==='engineer')say('worker')
   else say(type)
  }

@@ -119,7 +119,7 @@ function batch(parent){
 }
 
 const radii = {hq:4, factory:3, lab:2.5, house:2, solar:2, wind:2, hydro:2, nuclear:2, tower:2, turret:1.45,
-  worker:.8,tank:.85,drone:.8,heli:1.6,metal:1.6,crystal:1.6,soldier:.85,gunner:.85,truck:.95,boat:1,architect:.85,engineer:.85}
+  worker:.8,tank:.85,drone:.8,heli:1.6,metal:1.6,crystal:1.6,soldier:.85,gunner:.85,boat:1,architect:.85,engineer:.85}
 function build(type,team){
   const root = new T.Group()
   const teamColor = teamPaint[team] ?? steel
@@ -734,13 +734,27 @@ function build(type,team){
       cyl(teamColor,0,1.409,.075,.151,.046,12)
       b(teamColor,0,1.538,.074,.066,.022,.118)
       if(heavy){
-        // Lanzador al hombro con bocas anchas y banda del equipo: se distingue desde arriba.
-        beam(0x4d5a3c,[.235,1.36,-.52],[.235,1.36,.66],.092,12)
-        beam(ink,[.235,1.36,.6],[.235,1.36,.74],.118,12)
-        beam(ink,[.235,1.36,-.62],[.235,1.36,-.5],.118,12)
-        beam(teamColor,[.235,1.36,.12],[.235,1.36,.3],.101,12)
-        b(ink,.13,1.42,.2,.07,.11,.13)
-        beam(ink,[.235,1.3,.25],[.083,1.08,.25],.03,8)
+        // Plegado, el tubo viaja cruzado en la espalda y se distingue desde arriba.
+        const pack=new T.Group(),carried=batch(pack)
+        pack.name='tubo'
+        carried.beam(0x4d5a3c,[-.36,.78,-.36],[.36,1.62,-.36],.088,12)
+        carried.beam(ink,[.3,1.55,-.36],[.4,1.67,-.36],.112,12)
+        carried.beam(teamColor,[.02,1.22,-.36],[.14,1.36,-.36],.1,12)
+        carried.finish();root.add(pack)
+        // Desplegado: placa base, tubo inclinado y bípode. El origen es el punto de apoyo.
+        const mortar=new T.Group(),barrel=new T.Group(),base=batch(mortar),tube=batch(barrel)
+        mortar.name='mortero';barrel.name='cano'
+        mortar.position.set(0,0,.62)
+        base.cyl(ink,0,.035,0,.25,.07,14)
+        base.b(steel,0,.08,0,.2,.05,.2)
+        for(const s of [-1,1])base.beam(steel,[s*.06,.74,.3],[s*.33,.02,.62],.026,8)
+        base.beam(steel,[-.2,.38,.46],[.2,.38,.46],.018,6)
+        base.finish()
+        tube.beam(0x4d5a3c,[0,.07,0],[0,1.13,.5],.095,14)
+        tube.beam(ink,[0,1.07,.47],[0,1.18,.524],.122,14)
+        tube.beam(teamColor,[0,.62,.26],[0,.78,.335],.107,14)
+        tube.finish()
+        mortar.add(barrel);root.add(mortar)
         for(const s of [-1,1])beam(0x7c8a55,[s*.08,.92,-.31],[s*.08,1.25,-.31],.05,8)
       }else{
         b(ink,.083,1.121,.279,.092,.103,.447)
@@ -790,54 +804,6 @@ function build(type,team){
        part.beam(ink,[.19,.22,.14],[.19,.56,.48],.042)
        part.finish();root.add(passenger)
       }
-      break
-    }
-    case 'truck': {
-      // Transporte de tropa de tres ejes, caja cerrada y doble puerta trasera.
-      const hull=0x53605a
-      for(const z of [-.804,-.217,.765]){
-        spin(0,.268,z,'x',15,({cyl,b})=>{
-          for(const s of [-1,1]){
-            cyl(tire,s*.522,0,0,.268,.239,16,.268,[0,0,P/2])
-            cyl(steel,s*.643,0,0,.163,.029,10,.163,[0,0,P/2])
-            cyl(ink,s*.661,0,0,.086,.018,8,.086,[0,0,P/2])
-            for(let j=0;j<10;j++){
-              const a=j*P/5
-              b(0x292b2b,s*.522,.26*Math.cos(a),.26*Math.sin(a),.222,.032,.07,[a,0,0])
-            }
-          }
-        },true)
-      }
-      plinth(dark,0,.236,0,.946,.304,2.251,.114)
-      plinth(hull,0,.536,0,1.289,.163,2.261,.079)
-      plinth(teamColor,0,.699,.779,1.178,.216,.737,.095)
-      loft(glass,[[.915,1.159,.713,.076,0,.778],[1.273,1.049,.562,.058,0,.702]])
-      plinth(hull,0,1.273,.711,1.167,.079,.662,.081)
-      plinth(hull,0,.696,-.386,1.217,.581,1.449,.054)
-      loft(dark,[[1.277,1.215,1.455,.058,0,-.385],[1.408,.985,1.369,.05,0,-.383]])
-      b(teamColor,0,1.409,-.386,.236,.017,1.361)
-      for(const s of [-1,1]){
-        beam(steel,[s*.471,.901,1.136],[s*.447,1.31,.974],.043)
-        b(ink,s*.654,1.074,.905,.081,.185,.075)
-        b(dark,s*.286,.984,-1.122,.533,.539,.062)
-        b(teamColor,s*.286,1.049,-1.161,.502,.119,.019)
-        b(ice,s*.105,.911,-1.166,.126,.036,.026)
-        b(teamColor,s*.615,1.048,-.394,.032,.155,1.378)
-        for(let i=0;i<4;i++){
-          const z=-.928+i*.356
-          b(ink,s*.62,1.194,z,.038,.085,.243)
-          b(steel,s*.62,.849,z,.044,.255,.051)
-        }
-        b(steel,s*.543,.379,.281,.219,.076,.304)
-        lamp(0xfff3d6,s*.45,.78,1.157,.181,.083,.034)
-        lamp(0xff4435,s*.483,.614,-1.143,.159,.068,.021)
-        lamp(light,s*.387,1.385,.773,.197,.073,.119)
-      }
-      b(steel,0,.434,-1.16,.929,.073,.209)
-      b(ink,0,.716,1.151,.562,.299,.037)
-      for(let i=0;i<4;i++)b(steel,0,.612+i*.065,1.18,.533,.024,.025)
-      beam(steel,[0,.901,1.136],[0,1.31,.974],.021)
-      antenna(-.424,1.348,.519,.364)
       break
     }
     case 'worker':
@@ -1105,6 +1071,28 @@ export function model(type,team=0){
         leg.children[1].rotation.x=moving ? .52*Math.max(0,side*Math.cos(cycle)) : 0
       }
     }
+  }
+  if(type==='gunner'){
+    const mortar=root.getObjectByName('mortero'),barrel=root.getObjectByName('cano'),pack=root.getObjectByName('tubo')
+    const legs=root.children.filter(o=>o.userData.leg)
+    // p va de 0 (plegado) a 1 (listo). kick es el retroceso de 1 a 0 tras el disparo.
+    root.userData.deploy=(p,kick)=>{
+      pack.visible=p<.35
+      mortar.visible=p>=.2
+      if(!mortar.visible)return
+      const k=Math.min(1,(p-.2)/.8),low=.24*k
+      mortar.scale.set(1,.25+.75*k,1)
+      barrel.position.set(0,-.12*kick,-.05*kick)
+      // Rodilla en tierra. El mortero compensa la bajada del cuerpo.
+      root.position.y-=low
+      mortar.position.y=low/root.scale.x
+      for(const leg of legs){
+        const front=leg.userData.leg>0
+        leg.rotation.x=(front?-1.15:.12)*k
+        leg.children[1].rotation.x=(front?1.2:1.35)*k
+      }
+    }
+    root.userData.deploy(0,0)
   }
   const rotors = root.children.filter(o=>o.userData.axis)
   if(rotors.length)root.userData.animate = (time,moving)=>{

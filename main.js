@@ -7,90 +7,93 @@ import {createAudio} from './audio.js'
 import {createRadio} from './radio.js'
 import introTrack from './music/intro_menu.mp3?inline'
 import {river,mountain,size,cordillera,delta,crossings,halfWidth} from './world.js'
-import {createGame,defs,techs,attackPower,isSource,infantry} from './sim.js'
+import {createGame,levels,defs,techs,attackPower,isSource,infantry} from './sim.js'
 import {armed,targets} from './targets.js'
 import {Ship,BoxSelect,ZapOff,Rocket,Layers,DraftingCompass,Wrench,Cloud,CloudRain,CloudLightning,ShieldUser,Crosshair,ChevronsUp,LogOut} from 'lucide'
 import {createView,colors,clamp} from './view.js'
 // Cada partida nueva cambia la secuencia del clima.
 let season=0
 try{season=Number(localStorage.getItem('austral-clima'))||0;}catch{}
-import {createElement,ArrowRight,CircleQuestionMark,Pause,Gem,Pickaxe,Zap,Users,Sun,Moon,Volume2,VolumeX,House,Factory,FlaskConical,Wind,Waves,Atom,Truck,Helicopter,Bot,Shield,Cpu,Network,Plane,Building2,Square,HardHat,Focus,Swords,Target,RadioTower,PanelsTopLeft} from 'lucide'
+import {createElement,ArrowRight,CircleQuestionMark,Pause,Gem,Pickaxe,Zap,Users,Sun,Moon,Volume2,VolumeX,House,Factory,FlaskConical,Wind,Waves,Atom,Helicopter,Bot,Shield,Cpu,Network,Plane,Building2,Square,HardHat,Focus,Swords,Target,RadioTower,PanelsTopLeft} from 'lucide'
 const $=s=>document.querySelector(s)
 const svgCache=new Map()
 function icon(i){
  if(!svgCache.has(i))svgCache.set(i,createElement(i).outerHTML)
  return svgCache.get(i)
 }
-const icons={worker:Pickaxe,architect:DraftingCompass,engineer:Wrench,house:House,lab:FlaskConical,wind:Wind,solar:PanelsTopLeft,hydro:Waves,nuclear:Atom,tower:RadioTower,factory:Factory,tank:Truck,heli:Helicopter,drone:Bot,grid:Network,auto:Cpu,shield:Shield,flight:Plane,hq:Building2}
+const icons={worker:Pickaxe,architect:DraftingCompass,engineer:Wrench,house:House,lab:FlaskConical,wind:Wind,solar:PanelsTopLeft,hydro:Waves,nuclear:Atom,tower:RadioTower,factory:Factory,heli:Helicopter,drone:Bot,grid:Network,auto:Cpu,shield:Shield,flight:Plane,hq:Building2}
 const names={worker:'Minero',architect:'Arquitecto',engineer:'Ingeniero',solar:'Solar',wind:'Eólica',hydro:'Hídrica',nuclear:'Nuclear',house:'Vivienda',lab:'Laboratorio',tower:'Torre',grid:'Red',auto:'Automatizar',shield:'Materiales',flight:'Aeronáutica'}
 const mapId=delta?'delta':cordillera?'cordillera':'valle'
 const nextMap=cordillera?'delta':'cordillera'
 const crossingNames=['Norte','Centro','Sur']
 const intact=z=>!delta||g.entities.some(e=>e.type==='bridge'&&e.z===z&&e.hp>0)
-const transport=e=>e?.type==='truck'||e?.type==='boat'
+const transport=e=>e?.type==='boat'
 const hostile=e=>e?.team>0||e?.type==='bridge'
 const factions=['Austral','Carmín','Índigo']
-Object.assign(icons,{turret:Crosshair,gunner:Rocket,soldier:ShieldUser,truck:Truck,tank:Target,weapons:Crosshair,advanced:ChevronsUp})
+Object.assign(icons,{turret:Crosshair,gunner:Rocket,soldier:ShieldUser,tank:Target,weapons:Crosshair,advanced:ChevronsUp})
 names.turret='Torreta'
-Object.assign(names,{gunner:'Artillero',tank:'Blindado',heli:'Helicóptero',drone:'Dron',truck:'Transporte',soldier:'Soldado'})
+Object.assign(names,{gunner:'Artillero',tank:'Blindado',heli:'Helicóptero',drone:'Dron',soldier:'Soldado'})
 const canvas=$('#world'),mini=$('#mini'),keys=new Set(),groups={},mouse={x:0,y:0}
 let mode='intro',modal='',selected=[1],build=null,drag=null,sound=true,mixer,elapsed=0,acc=0,lastUI='',timer
-// La música de portada es independiente de la radio y del sonido de la partida.
-const musicButton=$('#introMusic'),music=new Audio(introTrack)
+// La música acompaña siempre la portada: no hay control para apagarla y termina al empezar la partida.
+const music=new Audio(introTrack)
 music.preload='auto'
 music.loop=true
 music.volume=.32
-let musicEnabled=true
-try{musicEnabled=sessionStorage.getItem('austral-musica')!=='off'}catch{}
-music.autoplay=musicEnabled&&!document.hidden
-function musicStatus(){
- const label=musicEnabled?'Silenciar música':'Activar música'
- musicButton.setAttribute('aria-pressed',String(musicEnabled))
- musicButton.setAttribute('aria-label',label)
- musicButton.title=musicEnabled&&music.paused?'La música sonará al interactuar con la portada. Clic para silenciar.':label
- musicButton.innerHTML=icon(musicEnabled?Volume2:VolumeX)+label
+music.autoplay=!document.hidden
+function playMusic(){
+ if(mode!=='intro'||document.hidden||!music.paused)return
+ music.play().catch(()=>{})
 }
-function playIntro(){
- if(mode!=='intro'||document.hidden||!musicEnabled||!music.paused)return
- music.play().catch(musicStatus)
-}
-music.onplaying=music.onpause=musicStatus
-musicButton.onclick=()=>{
- musicEnabled=!musicEnabled
- music.autoplay=musicEnabled
- try{sessionStorage.setItem('austral-musica',musicEnabled?'on':'off')}catch{}
- if(musicEnabled)playIntro()
- else music.pause()
- musicStatus()
-}
-$('#intro').addEventListener('click',e=>{
- if(!e.target.closest('#introMusic,#start,[data-map]'))playIntro()
-})
-document.addEventListener('keydown',e=>{
- if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest?.('button'))playIntro()
-})
+// Algunos navegadores no dejan sonar una página hasta el primer gesto. Cualquiera sirve,
+// salvo el que ya inicia la partida.
+for(const kind of ['pointerdown','pointerup','keydown'])document.addEventListener(kind,e=>{
+ if(!e.target.closest?.('#start,#resume'))playMusic()
+},true)
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){music.autoplay=false;music.pause()}
- else playIntro()
+ else playMusic()
 })
 function finishIntro(){
- // Si el navegador exigió un gesto, el propio botón Iniciar habilita la melodía.
- const delayed=musicEnabled&&music.paused
- if(delayed)playIntro()
+ // Al empezar la partida se apaga con un fundido corto.
  music.autoplay=false
- musicEnabled=false
  if(music.paused)return
- const start=performance.now(),volume=music.volume
+ const start=performance.now(),high=music.volume
  function fade(){
-  const t=clamp((performance.now()-start-(delayed?2600:0))/(delayed?1600:650),0,1)
-  music.volume=volume*(delayed?.6:1)*(1-t)**2
+  const t=clamp((performance.now()-start)/900,0,1)
+  music.volume=high*(1-t)
   if(t<1&&!music.paused)requestAnimationFrame(fade)
   else music.pause()
  }
  fade()
 }
-musicStatus()
-playIntro()
+playMusic()
+// Una partida guardada por escenario, solo en este navegador.
+const slot=id=>'austral-partida-'+id
+// Una partida legítima nunca contiene marcas HTML ni claves que alteren prototipos.
+const clean=v=>typeof v==='string'?!/[<>&"'`]/.test(v):!v||typeof v!=='object'||
+ Object.keys(v).every(k=>k!=='__proto__'&&k!=='constructor'&&clean(k)&&clean(v[k]))
+function stored(id){
+ try{
+  const data=JSON.parse(localStorage.getItem(slot(id)))
+  return clean(data)?data:null
+ }catch{return null}
+}
+function forget(){
+ savedAt=null
+ try{localStorage.removeItem(slot(mapId))}catch{}
+}
+let resumed=false,savedAt=null,nextSave=0
+// Los primeros 30 segundos de una partida nueva no pisan la anterior.
+function keep(){
+ if(mode!=='play'||g.winner!==null||!resumed&&g.time<30)return
+ nextSave=g.time+20
+ const {x,z,a,d,viaZ}=f
+ try{
+  localStorage.setItem(slot(mapId),JSON.stringify({game:g.save(),camera:{x,z,a,d,viaZ},groups}))
+  savedAt=g.time
+ }catch{savedAt=null}
+}
 const g=createGame(season),v=createView(g),f=v.focus,team=g.teams[0]
 
 
@@ -108,7 +111,7 @@ function squadTargets(){
  if(!squad.length)return []
  return targets(g,{x:squad.reduce((n,u)=>n+u.x,0)/squad.length,z:squad.reduce((n,u)=>n+u.z,0)/squad.length})
 }
-const troopKeys=['soldier','gunner','tank','truck','drone','heli']
+const troopKeys=['worker','soldier','gunner','tank','drone','heli']
 const byId=id=>g.entities.find(e=>e.id===id)
 const own=type=>g.entities.filter(e=>e.team===0&&(!type||e.type===type))
 const active=()=>mode==='play'&&!modal
@@ -117,7 +120,7 @@ const tasks={idle:'Disponible',move:'En camino',gather:'Recolectando',attack:'En
 tasks.board='Embarcando'
 tasks.assemble='Armando vehículos'
 const climates={despejado:['Despejado',null],nublado:['Nublado',Cloud],viento:['Viento fuerte',Wind],lluvia:['Lluvia',CloudRain],tormenta:['Tormenta',CloudLightning]}
-const moment=h=>h<6||h>=20?'Noche':h<8?'Amanecer':h<12?'Mañana':h<17?'Tarde':'Atardecer'
+const moment=h=>h<6||h>=20?'Noche':h<8?'Amanecer':h<12?'Mañana':h<14?'Mediodía':h<17?'Tarde':'Atardecer'
 const pct=n=>Math.floor(100*n)+' %'
 const track=(p,color='var(--mint)')=>'<div class="track"><div style="background:'+color+';width:'+100*clamp(p,0,1)+'%"></div></div>'
 function health(hp,max){
@@ -159,6 +162,7 @@ function center(e){if(e){f.x=e.x;f.z=e.z}}
 function popup(kind){
  if(kind&&mode==='play'){photo=false;document.getElementById("hud").hidden=false}
  mixer?.pause(Boolean(kind))
+ if(kind==='pause')keep()
  modal=kind;keys.clear();cancelDrag();$('#tip').hidden=true
  $('#overlay').hidden=!kind
  if(!kind)return
@@ -170,15 +174,16 @@ function popup(kind){
  <p><b>Elegir qué atacar (X).</b> Todo se hace con el <b>clic izquierdo</b>: uno sobre tus tropas y otro sobre lo que querés destruir, sea una unidad o un edificio como la eólica. El puntero dice qué vas a atacar y un círculo rojo marca el blanco. Con <b>X</b> aparece la lista de objetivos.</p>
  <p><b>Celular y tablet.</b> Tocá para elegir y para mandar. Arrastrá con un dedo para recorrer, con dos para acercar o girar. «Varias» permite rodear un grupo. Mantené apretado para mover o reparar sin cambiar la selección.</p>
  <p><b>Arquitecto (B)</b> levanta edificios y repara estructuras a martillazos. Elegí un edificio y hacé clic en suelo libre. Nadie repara bajo fuego: hay que esperar 15 segundos sin impactos.</p>
- <p><b>Ingeniero (G)</b> construye torretas rápidas de alcance 8 y torres de alcance 13. Sin un ingeniero en la fábrica, los vehículos esperan. <b>Minero (N)</b> extrae metal y cristal con clic derecho en un yacimiento.</p>
+ <p><b>Ingeniero (G)</b> construye torretas rápidas de alcance 8 y torres de alcance 13. Sin un ingeniero en la fábrica, los vehículos esperan. <b>Minero (N)</b> extrae metal y cristal. Al salir va solo al yacimiento que más falta hace. Con clic derecho elegís otro.</p>
  <p><b>Clima.</b> Las nubes reducen la energía solar, el viento aumenta la eólica y la lluvia frena a las unidades terrestres.</p>
- <p><b>Reclutar (R).</b> Pedí soldados, artilleros, blindados y aeronaves desde cualquier lugar. «Pedir de a» cambia la cantidad por clic: 1, 3 o 5. Debajo de cada unidad, en rojo, está lo que te falta.</p>
- <p><b>Infantería.</b> Seleccioná soldados y artilleros (I para todos), hacé clic derecho en el camión y esperá que suban. Elegí el camión (T) y usá <b>Desembarcar (U)</b>. Con L alternás entre todas las barras de vida y solo selección o daños.</p>
+ <p><b>Reclutar (R).</b> Pedí mineros, soldados, artilleros, blindados y aeronaves desde cualquier lugar. «Pedir de a» cambia la cantidad por clic: 1, 3 o 5. Debajo de cada unidad, en rojo, está lo que te falta.</p>
+ <p><b>Infantería.</b> Seleccioná soldados y artilleros (I para todos) y hacé clic en el destino o en un rival. Con L alternás entre todas las barras de vida y solo selección o daños.</p>
  <p><b>Cortar la energía.</b> Los puntos con centro amarillo del minimapa son fuentes rivales. Si destruís todas las de una ciudad, se apagan su fábrica, su laboratorio y sus torres, y no puede reconstruirlas. Si queda una en pie, vuelve a levantar otras.</p>
  <p><b>Laboratorio.</b> Investigá las dos mejoras de armas en orden. Si falta energía, la producción se demora. La noche apaga las centrales solares.</p>
  <p><b>Cámara.</b> Arrastrá con el botón derecho para recorrer el mapa o con la rueda presionada para girar. Girá la rueda para acercar o alejar.</p>
  <p><b>WASD</b> desplaza · <b>Q/E</b> gira · <b>Espacio</b> capital · <b>M</b> ejército · <b>Ctrl + 1–9</b> guarda grupos · <b>1–9</b> selecciona · <b>P</b> pausa · <b>F</b> pantalla completa · <b>V</b> ocultar mandos.</p>`:
- '<p>'+Math.floor(g.time/60)+' min · '+team.tech.length+(team.tech.length===1?' tecnología':' tecnologías')+' · '+team.pop+(team.pop===1?' unidad':' unidades')+'</p>')+
+ '<p>'+Math.floor(g.time/60)+' min · '+levels[g.level].name+' · '+team.tech.length+(team.tech.length===1?' tecnología':' tecnologías')+' · '+team.pop+(team.pop===1?' unidad':' unidades')+'</p>')+
+ (pause&&savedAt!==null?'<p>Partida guardada en este navegador. Podés cerrar y seguir después.</p>':'')+
  (!help&&!pause&&g.lossReason?'<p>'+g.lossReason+'</p>':'')+
  (help||pause?'<button class="primary" data-act="close">'+(mode==='intro'?'Volver':'Continuar')+'</button>':'')+
  (pause?'<button data-act="quality">Gráficos · '+v.profile+'</button>':'')+
@@ -193,10 +198,49 @@ for(const button of document.querySelectorAll('[data-map]')){
  const current=button.dataset.map===mapId
  button.setAttribute('aria-pressed',current)
  if(!current)button.onclick=()=>scenario(button.dataset.map)
+ const past=stored(button.dataset.map)?.game?.time
+ if(past>=0)button.querySelector('span').textContent='Guardada · '+Math.floor(past/60)+' min'
+}
+// La elección vale para la próxima partida nueva. Una guardada conserva la suya.
+const levelButton=$('#level')
+function pickLevel(id){
+ if(!g.setLevel(id))g.setLevel('normal')
+ levelButton.textContent='Dificultad · '+levels[g.level].name
+ levelButton.title='Cambia la frecuencia y el tamaño de los ataques rivales en la próxima partida nueva'
+}
+try{pickLevel(localStorage.getItem('austral-dificultad'))}catch{pickLevel('normal')}
+levelButton.onclick=()=>{
+ const ids=Object.keys(levels)
+ pickLevel(ids[(ids.indexOf(g.level)+1)%ids.length])
+ try{localStorage.setItem('austral-dificultad',g.level)}catch{}
+}
+const resume=$('#resume')
+if(stored(mapId)?.game){
+ resume.hidden=false
+ resume.innerHTML='Continuar partida '+icon(ArrowRight)
+ $('#start').className=''
+ $('#start').textContent='Nueva partida'
+ $('#start').title='Reemplaza la partida guardada de este escenario a los 30 segundos'
+}
+resume.onclick=()=>{
+ const past=stored(mapId)
+ if(!g.load(past?.game)){
+  // Una versión anterior del juego o datos dañados. No se intenta adivinar el estado.
+  forget()
+  resume.disabled=true
+  resume.textContent='La partida guardada no es compatible'
+  return
+ }
+ resumed=true
+ const {x,z,a,d,viaZ}=past.camera||{}
+ if([x,z,a,d].every(Number.isFinite))Object.assign(f,{x,z,a,d,viaZ})
+ Object.assign(groups,past.groups)
+ begin()
+ notify('Partida recuperada · '+Math.floor(g.time/60)+' min')
 }
 const canRoute=()=>(cordillera||delta)&&selected.some(id=>{
  const u=byId(id)
- return u?.team===0&&!defs[u.type].air&&(armed(u)||u.type==='truck')
+ return u?.team===0&&!defs[u.type].air&&armed(u)
 })
 const routeName=()=>['Auto',...crossingNames][crossings.indexOf(f.viaZ)+1]
 function action(a){
@@ -212,7 +256,7 @@ function action(a){
   notify('Próxima orden · Ruta '+routeName())
   return hud()
  }
- if(a==='sound'){sound=!sound;if(!sound)music.pause();mixer?.mute(!sound);updateSoundButton()}
+ if(a==='sound'){sound=!sound;mixer?.mute(!sound);updateSoundButton()}
  if(a==='home'||a==='recover'){
   const hq=own('hq')[0],unit=byId(selected[0])
   const engineer=unit?.team===0&&unit.type==='engineer'?unit:own('engineer')[0]
@@ -262,17 +306,11 @@ function action(a){
   if(!err)boardingId=boat.id
   return notify(err||'Embarcando · Esperá a que se ocupen las plazas')
  }
- if(a==='truck'){
-  const trucks=own('truck')
-  if(!trucks.length)return notify('Producí un transporte en la fábrica')
-  const truck=trucks[(trucks.findIndex(e=>e.id===selected[0])+1)%trucks.length]
-  center(truck);select([truck.id])
- }
  if(a==='unload'){
-  const truck=byId(selected[0])
-  if(!transport(truck)||truck.team!==0)return
-  const before=truck.cargo.map(s=>s.id)
-  const err=g.unload(truck.id)
+  const boat=byId(selected[0])
+  if(!transport(boat)||boat.team!==0)return
+  const before=boat.cargo.map(s=>s.id)
+  const err=g.unload(boat.id)
   const troops=before.filter(byId)
   if(troops.length)select(troops)
   notify(err||'Desembarcaron '+troops.length+' de '+before.length)
@@ -314,10 +352,14 @@ document.addEventListener('click',ev=>{
 document.querySelectorAll('[data-lucide]').forEach(i=>i.outerHTML=icon({'circle-help':CircleQuestionMark,pause:Pause,'arrow-right':ArrowRight}[i.dataset.lucide]))
 const soundButton=$('[data-act=sound]')
 soundButton.className='sound';updateSoundButton()
-$('#quick').innerHTML=[['area',BoxSelect,'Seleccionar varias unidades','Varias'],['builder',DraftingCompass,'Seleccionar arquitecto (B)','Arquitecto'],['engineer',Wrench,'Seleccionar ingeniero (G)','Ingeniero'],['miner',Pickaxe,'Seleccionar minero (N)','Minero'],['war',Rocket,'Reclutar personal de guerra (R)','Reclutar'],['army',Swords,'Seleccionar ejército (M)','Ejército'],['home',Focus,'Ir al centro cívico (Espacio)','Base']].map(([a,i,t,s])=>'<button data-act="'+a+'" title="'+t+'">'+icon(i)+'<span>'+s+'</span></button>').join('')
+$('#quick').innerHTML=[['area',BoxSelect,'Seleccionar varias unidades','Varias'],['builder',DraftingCompass,'Seleccionar arquitecto (B)','Arquitecto'],['engineer',Wrench,'Seleccionar ingeniero (G)','Ingeniero'],['miner',Pickaxe,'Seleccionar minero (N)','Minero'],['war',Rocket,'Reclutar mineros y tropas (R)','Reclutar'],['army',Swords,'Seleccionar ejército (M)','Ejército'],['home',Focus,'Ir al centro cívico (Espacio)','Base']].map(([a,i,t,s])=>'<button data-act="'+a+'" title="'+t+'">'+icon(i)+'<span>'+s+'</span></button>').join('')
 const fleet=$('[data-act=boat]')
 fleet.hidden=!delta
 $('#start').onclick=()=>{
+ try{localStorage.setItem('austral-clima',String(season+1))}catch{}
+ begin()
+}
+function begin(){
  finishIntro()
  // En celular y tablet la pantalla completa deja más lugar. iPhone no la ofrece.
  if(coarse)document.documentElement.requestFullscreen?.().catch(()=>{})
@@ -329,9 +371,9 @@ $('#start').onclick=()=>{
  }catch{
   sound=false;updateSoundButton();soundButton.disabled=true;soundButton.title='Audio no disponible'
  }
- try{localStorage.setItem('austral-clima',String(season+1))}catch{}
+ nextSave=g.time+20
  mode='play';$('#intro').hidden=true;$('#hud').hidden=false
- select([1])
+ select(own('hq').map(e=>e.id))
 }
 const place=()=>war?undefined:byId(selected[0])?.id
 function checklist(k){
@@ -363,8 +405,8 @@ function hud(){
  if(mode!=='play')return
  if(delta){
   if(boardingId!=null&&!g.entities.some(u=>u.task==='board'&&u.target===boardingId)){
-   const transport=byId(boardingId)
-   if(transport?.cargo.length)notify('A bordo · '+transport.cargo.length+' de 4 · Marcá una costa')
+   const boat=byId(boardingId)
+   if(boat?.cargo.length)notify('A bordo · '+boat.cargo.length+' de 4 · Marcá una costa')
    boardingId=null
   }
   const count=own('boat').length
@@ -430,9 +472,9 @@ function hud(){
     if(rival.dark)sub='Sin energía'
     else if(isSource(e.type))sub+=' · '+(rival.sources>1?'Quedan '+rival.sources+' fuentes':'Última fuente')
    }
-   if(infantry.includes(e.type)&&e.task==='idle'&&!e.team)sub+=' · Clic derecho en transporte para subir'
+   if(delta&&infantry.includes(e.type)&&e.task==='idle'&&!e.team)sub+=' · Clic derecho en una lancha para subir'
    if(transport(e)){
-    if(e.type==='boat')title='Lancha · '+e.cargo.length+'/'+d.capacity
+    title='Lancha · '+e.cargo.length+'/'+d.capacity
     sub=e.cargo.length+' / '+d.capacity+' a bordo · '+tasks[e.task]
     bar+='<div class="seats">'+Array.from({length:d.capacity},(_,i)=>{
      const s=e.cargo[i]
@@ -445,8 +487,8 @@ function hud(){
  }
  if(war){
   const queued=own().flatMap(b=>b.queue).filter(o=>troopKeys.includes(o.key))
-  label='Reclutamiento';title='Personal de guerra'
-  sub=troopKeys.map(k=>[own(k).length,queued.filter(o=>o.key===k).length,names[k]]).filter(([n,m])=>n||m).map(([n,m,s])=>s+' '+n+(m?' (+'+m+')':'')).join(' · ')||'Todavía no tenés tropas'
+  label='Reclutamiento';title='Mineros y tropas'
+  sub=troopKeys.map(k=>[own(k).length,queued.filter(o=>o.key===k).length,names[k]]).filter(([n,m])=>n||m).map(([n,m,s])=>s+' '+n+(m?' (+'+m+')':'')).join(' · ')||'Todavía no tenés unidades'
  }
  if(aim){label='Atacar';title='Elegí el objetivo';sub='⚡ Sin energía no pueden recuperarse. Tus tropas van directo a lo que elijas.'}
  updateNeeds()
@@ -456,7 +498,7 @@ function hud(){
  $('#stats').innerHTML=[[Pickaxe,Math.floor(team.metal),'Metal','#ffbb78'],[Gem,Math.floor(team.crystal),'Cristal','#70dfff'],[Zap,team.demand+' / '+team.power,'Consumo / generación en MW · Producción al '+pct(team.rate),team.rate<1?'#ff6051':'#ffdc62'],[Users,team.pop+' / '+team.cap,'Población / plazas','#79fbd6']].map(([i,n,t,c])=>'<span title="'+t+'"><i style="color:'+c+'">'+icon(i)+'</i>'+n+'</span>').join('')
  const pad=n=>String(Math.floor(n)).padStart(2,'0')
  const [climate,mark]=climates[g.weather.kind]
- $('#time').innerHTML=icon(mark||(g.day>.1?Sun:Moon))+pad(g.hour)+':'+pad(g.hour%1*60)+'<small>'+moment(g.hour)+' · '+climate+'</small>'
+ $('#time').innerHTML=icon(mark||(g.hour>=6&&g.hour<20?Sun:Moon))+pad(g.hour)+':'+pad(g.hour%1*60)+'<small>'+moment(g.hour)+' · '+climate+'</small>'
  $('#time').title='Las nubes reducen la energía solar, el viento aumenta la eólica y la lluvia frena a las unidades terrestres'
  $('#goal').innerHTML=icon(Target)+' Destruí las capitales rivales &nbsp; '+g.teams.slice(1).filter(t=>!t.alive).length+' / 2'+g.teams.map((t,i)=>!i||!t.alive?'':'<span class="grid" data-dark="'+t.dark+'" style="color:'+colors[i]+'" title="'+factions[i]+(t.dark?' · Sin energía, no puede recuperarse':' · Fuentes de energía por destruir')+'">'+icon(t.dark?ZapOff:Zap)+(t.dark?'Apagón':t.sources)+'</span>').join('')+(team.dark?' · Sin energía · Construí una fuente':team.rate<1?' · Déficit eléctrico · Producción al '+pct(team.rate):'')
 }
@@ -488,7 +530,7 @@ function command(p,target){
  else{
   const u=speaker(selected,true),air=defs[u.type].air
   const line={attack:air?'strike':'attack',move:air?'fly':'move',board:'move',repair:'repair',build:'build',assemble:'build',gather:'gather'}
-  if(transport(target)&&!target.team&&selected.some(id=>byId(id)?.task==='board'))notify('Embarcando · Seleccioná el transporte para ver las plazas')
+  if(transport(target)&&!target.team&&selected.some(id=>byId(id)?.task==='board'))notify('Embarcando · Seleccioná la lancha para ver las plazas')
   mixer?.say(line[u.task],2)
   tone(410,.15,.06,210);v.effect({type:'move',x:p.x,z:p.z,team:target?.team||0})
  }
@@ -688,12 +730,17 @@ window.onkeydown=e=>{
   if(e.ctrlKey)groups[k]=selected.slice()
   else if(groups[k])select(groups[k].filter(byId))
  }
- const a={p:'pause',' ':'home',b:'builder',g:'engineer',n:'miner',r:'war',x:'aim',m:'army',j:'route',k:'boat',u:'unload',t:'truck',i:'infantry'}[k]
+ const a={p:'pause',' ':'home',b:'builder',g:'engineer',n:'miner',r:'war',x:'aim',m:'army',j:'route',k:'boat',u:'unload',i:'infantry'}[k]
  if(a){e.preventDefault();action(a)}
 }
 window.onkeyup=e=>keys.delete(e.key.toLowerCase())
 window.onblur=()=>{keys.clear();cancelDrag()}
 document.onvisibilitychange=()=>{if(document.hidden&&active())popup('pause')}
+// El teléfono suspende el audio al bloquearse o cambiar de aplicación. El siguiente toque lo devuelve.
+for(const kind of ['pointerup','keydown'])window.addEventListener(kind,()=>mixer?.wake(),true)
+// El minimapa y los atajos se apoyan sobre el panel, que mide solo lo que necesita.
+new ResizeObserver(([e])=>document.body.style.setProperty('--dock',Math.round(e.borderBoxSize[0].blockSize)+'px')).observe($('#commands'))
+window.addEventListener('pagehide',keep)
 let shouted=-20,uiAt=0,lowPower=false,nextPower=0
 const defenseReports=new Map()
 let answered=false,callout
@@ -749,8 +796,14 @@ function tick(dt){
   lowPower=team.demand>team.power
   const events=g.events.splice(0)
   for(const e of events){
-   if(['shot','destroy','hammer','lightning'].includes(e.type))mixer?.effect(e)
+   if(['shot','destroy','hammer','lightning','blast'].includes(e.type))mixer?.effect(e)
    if(e.type==='lightning'){v.effect(e,elapsed);continue}
+   if(e.type==='retreat'||e.type==='counter'){
+    // Una emergencia propia tiene prioridad sobre estos avisos.
+    if(elapsed-shouted>3.2)notify(factions[e.team]+(e.type==='retreat'?' se repliega':' prepara un contraataque'))
+    tone(e.type==='retreat'?620:230,.35)
+    continue
+   }
    if(e.type==='energy'||e.type==='blackout'){
     const city=factions[e.team]
     notify(e.type==='energy'?city+' perdió una fuente · '+(e.left>1?'Quedan '+e.left:'Queda 1'):
@@ -779,7 +832,8 @@ function tick(dt){
    notify(team.recovering?'¡Seguimos en pie! Protegé al ingeniero y una fuente de energía':'Centro cívico recuperado')
    hud()
   }
-  if(g.winner!==null){hud();popup('end');tone(g.winner===0?740:145,1);mixer?.say(g.winner===0?'win':'loss',5)}
+  if(g.time>=nextSave)keep()
+  if(g.winner!==null){forget();hud();popup('end');tone(g.winner===0?740:145,1);mixer?.say(g.winner===0?'win':'loss',5)}
   if(elapsed>=uiAt){hud();uiAt=elapsed+.13}
  }
 }
@@ -813,6 +867,7 @@ const paint=()=>v.draw(elapsed,mode==='intro',photo?[]:touch?.ids??drag?.preview
 let last=performance.now()
 function frame(now){
  const dt=clamp((now-last)/1000,0,.2);last=now
+ if(!modal&&!document.hidden)v.pace(dt)
  if(!modal){tick(dt);draw()}
  requestAnimationFrame(frame)
 }
@@ -822,10 +877,10 @@ window.advanceTime=ms=>{
  hud();draw();last=performance.now()
 }
 window.render_game_to_text=()=>JSON.stringify({
- defenseRange:v.rangeRadius,
+ defenseRange:v.rangeRadius,sharpness:v.sharpness,bodies:v.bodies,shells:v.shells,
  wrecks:v.fires.map(({id,x,z,kind,start})=>({id,x,z,kind,age:elapsed-start})),
- mode:modal||mode,audio:mixer?.state(),profile:v.profile,seconds:g.time,hour:g.hour,weather:g.weather,winner:g.winner,lossReason:g.lossReason,selected,build,war,batch,aim,marked,touchMode:document.body.classList.contains('touch'),camera:f,teams:g.teams,
+ mode:modal||mode,level:g.level,audio:mixer?.state(),profile:v.profile,seconds:g.time,hour:g.hour,weather:g.weather,winner:g.winner,lossReason:g.lossReason,selected,build,war,batch,aim,marked,touchMode:document.body.classList.contains('touch'),camera:f,teams:g.teams,
  map:{id:mapId,size,crossings,viaZ:f.viaZ??null},
  coordinates:`x este, z sur, 0..${size}. Río por x≈${size/2}, puentes en z ${crossings.join()}. screen en píxeles.`,
- entities:g.entities.map(({id,type,team,x,z,hp,maxHp,task,target,via,queue,progress,amount,cargo})=>({id,type,team,x,z,hp,maxHp,task,target,via,queue,progress,amount,cargo:cargo?.map(s=>s.id),damage:defs[type].hit?attackPower(type,g.teams[team]):undefined,screen:v.project({id,x,z},.6)}))
+ entities:g.entities.map(({id,type,team,x,z,hp,maxHp,task,target,via,setup,queue,progress,amount,cargo})=>({id,type,team,x,z,hp,maxHp,task,target,via,setup,queue,progress,amount,cargo:cargo?.map(s=>s.id),damage:defs[type].hit?attackPower(type,g.teams[team]):undefined,screen:v.project({id,x,z},.6)}))
 },(_,v)=>typeof v==='number'?Math.round(v*100)/100:v)

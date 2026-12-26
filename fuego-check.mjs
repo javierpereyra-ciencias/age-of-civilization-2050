@@ -2,7 +2,7 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 await mkdir('output/fuego',{recursive:true})
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+const browser=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required','--enable-unsafe-swiftshader']})
 try{
  const page=await browser.newPage({viewport:{width:1366,height:768},offline:true})
  page.setDefaultTimeout(5500)
@@ -18,14 +18,8 @@ try{
  const state=()=>page.evaluate(()=>JSON.parse(window.render_game_to_text()))
  const step=ms=>page.evaluate(ms=>window.advanceTime(ms),ms)
  const shot=name=>page.screenshot({path:'output/fuego/'+name+'.jpg',quality:94})
- for(const [kind,x,z] of [['heli',80,28],['tank',82,30],['truck',90,25]]){
+ for(const [kind,x,z] of [['heli',80,28],['tank',82,30]]){
   await page.click('#start');await step(0)
-  if(kind==='truck'){
-   const factory=(await state()).entities.find(e=>!e.team&&e.type==='factory')
-   await page.mouse.click(factory.screen.x,factory.screen.y)
-   await page.click('[data-key=truck]')
-   await step(10000)
-  }
   const s=await state(),unit=s.entities.find(e=>!e.team&&e.type===kind)
   const map=await page.locator('#mini').boundingBox()
   const go=(a,b,button)=>page.mouse.click(map.x+map.width*a/120,map.y+map.height*b/120,{button})
@@ -34,10 +28,6 @@ try{
   await go(94,28,'right');await go(x,z,'left')
   await page.mouse.move(670,390);await page.mouse.wheel(0,-930)
   await page.waitForFunction(()=>JSON.parse(window.render_game_to_text()).camera.d<18)
-  if(kind==='truck'){
-   // Ver la calle desde el lado opuesto para que la capital no tape el camión.
-   await page.keyboard.down('q');await step(1963);await page.keyboard.up('q')
-  }
   // El instante de la caída depende de dónde forma el rival. Se espera el estado, no una hora fija.
   const until=limit=>page.evaluate(([id,limit])=>{
    for(let i=0;i<600;i++){

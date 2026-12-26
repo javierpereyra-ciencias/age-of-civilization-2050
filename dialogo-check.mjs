@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 
 await mkdir('output/dialogo',{recursive:true})
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+const browser=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required','--enable-unsafe-swiftshader']})
 try{
  const page=await browser.newPage({offline:true,viewport:{width:1280,height:720}})
  const errors=[]
@@ -33,9 +33,11 @@ try{
  await page.screenshot({path:'output/dialogo/aviso.jpg',quality:90})
  await page.waitForFunction(()=>JSON.parse(window.render_game_to_text()).audio.radio.last==='strike',null,{timeout:4500})
  assert.equal((await step(0)).radio.queued,null)
- const second=await step(12000)
- assert.match(second.toast,/¡Fuego en el hoyo! · Centro cívico bajo ataque/)
- assert.equal(second.radio.last,'fuego')
+ // Las dos primeras oleadas se repliegan: el segundo llamado llega con la incursión sobre la residencia.
+ let second=await step(500)
+ for(let i=0;i<400&&!/Fuego en el hoyo/.test(second.toast);i++)second=await step(500)
+ assert.match(second.toast,/¡Fuego en el hoyo! · .+ bajo ataque/)
+ await page.waitForFunction(()=>JSON.parse(window.render_game_to_text()).audio.radio.last==='fuego',null,{timeout:6000})
  assert.deepEqual(errors,[])
  console.log('Central y piloto verificados en el primer ataque')
 }finally{await browser.close()}

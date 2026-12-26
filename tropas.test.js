@@ -10,66 +10,35 @@ function until(g,condition,seconds=40){
   for(let step=0;step<seconds*20&&!condition();step++)g.step(.05)
   assert.ok(condition(),'No se cumplió la condición en '+seconds+' segundos simulados')
 }
-function platoon(n){
-  const g=createGame(),hq=first(g,'hq'),factory=first(g,'factory')
-  const initial=g.teams[0].pop
-  assert.ok(g.train(factory.id,'soldier'))
-  assert.ok(g.train(hq.id,'truck'))
-  for(let i=0;i<n;i++)assert.equal(g.train(hq.id,'soldier'),undefined)
-  assert.equal(g.train(factory.id,'truck'),undefined)
-  assert.equal(g.teams[0].reserved,n+1)
-  until(g,()=>units(g,'soldier').length===n&&first(g,'truck'))
-  g.step(.05)
-  assert.equal(g.teams[0].pop,initial+n+1)
-  return {g,truck:first(g,'truck'),soldiers:units(g,'soldier'),initial}
-}
-
-test('Embarque mixto respeta plazas, población, identidad y salud al desembarcar',()=>{
-  const {g,truck,soldiers,initial}=platoon(5)
-  const ids=soldiers.map(s=>s.id),tank=first(g,'tank')
-  for(const s of soldiers)s.hp-=9
-  const health=new Map(soldiers.map(s=>[s.id,s.hp]))
-  assert.ok(g.unload(tank.id))
-  assert.equal(g.order([...ids,tank.id],truck.x,truck.z,truck.id),undefined)
-  assert.equal(tank.task,'idle')
-  until(g,()=>truck.cargo.length===defs.truck.capacity)
-  assert.equal(truck.cargo.length,4)
-  const [extra]=units(g,'soldier')
-  assert.ok(g.order([extra.id],truck.x,truck.z,truck.id))
-  const embarked=truck.cargo.map(s=>s.id)
-  assert.equal(embarked.length,new Set(embarked).size)
-  assert.ok(embarked.every(id=>!g.entities.some(e=>e.id===id)))
-  assert.ok(g.order(embarked,40,60))
-  assert.equal(g.order([truck.id],46,57),undefined)
-  until(g,()=>truck.task==='idle'&&truck.x>42)
-  assert.equal(g.teams[0].pop,initial+6)
-  assert.equal(g.unload(truck.id),undefined)
-  assert.equal(truck.cargo.length,0)
-  assert.ok(g.unload(truck.id))
-  const deployed=units(g,'soldier')
-  assert.deepEqual(new Set(deployed.map(s=>s.id)),new Set(ids))
-  for(const s of deployed){
-    assert.equal(s.hp,health.get(s.id))
-    if(!embarked.includes(s.id))continue
-    assert.equal(s.task,'idle')
-    assert.ok(Math.hypot(s.x-truck.x,s.z-truck.z)<8)
-    assert.equal(blocked(s.x,s.z),false)
-  }
-  assert.equal(g.order(embarked,45,42),undefined)
-  g.step(.1)
-  assert.equal(g.teams[0].pop,initial+6)
+test('Un minero nuevo elige solo el yacimiento y suma recursos',()=>{
+  const g=createGame(),hq=first(g,'hq'),known=new Set(units(g,'worker').map(e=>e.id))
+  assert.ok(!defs.truck&&!defs.factory.options.includes('truck'))
+  Object.assign(g.teams[0],{metal:1000,crystal:0})
+  assert.equal(g.recruit('worker',3).made,3)
+  until(g,()=>units(g,'worker').length===6,30)
+  g.step(1)
+  const fresh=units(g,'worker').filter(e=>!known.has(e.id))
+  assert.ok(fresh.every(e=>e.task==='gather'))
+  // Parten dos en metal y uno en cristal: el tercero nuevo va al cristal.
+  assert.deepEqual(fresh.map(e=>e.resource),['metal','metal','crystal'])
+  const before=fresh.map(e=>g.entities.find(v=>v.id===e.target).amount)
+  until(g,()=>fresh.every((e,i)=>g.entities.find(v=>v.id===e.target).amount<before[i]),30)
 })
 
-test('Al caer un transporte se liberan también las plazas de los pasajeros',()=>{
-  const {g,truck,soldiers,initial}=platoon(2)
-  assert.equal(g.order(soldiers.map(s=>s.id),truck.x,truck.z,truck.id),undefined)
-  until(g,()=>truck.cargo.length===2)
-  truck.hp=0
-  g.step(.15)
-  assert.equal(g.teams[0].pop,initial)
-  assert.equal(units(g,'soldier').length,0)
-  assert.ok(g.unload(truck.id))
-  assert.ok(g.order(soldiers.map(s=>s.id),20,20))
+test('El minero respeta las órdenes y cambia de recurso si se agota',()=>{
+  const g=createGame(),[miner]=units(g,'worker')
+  g.order([miner.id],null,null)
+  g.step(3)
+  assert.equal(miner.task,'idle','Detenido se queda quieto')
+  g.order([miner.id],30,62)
+  until(g,()=>miner.task==='idle',30)
+  g.step(3)
+  assert.equal(miner.task,'idle','Trasladado se queda en su lugar')
+  const crystal=first(g,'crystal',-1)
+  g.order([miner.id],crystal.x,crystal.z,crystal.id)
+  g.step(.05)
+  for(const e of units(g,'crystal',-1))e.hp=0
+  until(g,()=>miner.task==='gather'&&miner.resource==='metal',5)
 })
 
 test('Laboratorio exige las etapas en orden y la potencia mejora también en combate',()=>{
@@ -89,7 +58,7 @@ test('Laboratorio exige las etapas en orden y la potencia mejora también en com
       assert.equal(attackPower(type,{tech:[]}),defs[type].hit)
     }
     assert.equal(attackPower('hq',t),defs.hq.hit)
-    assert.equal(attackPower('truck',t),0)
+    assert.equal(attackPower('worker',t),0)
   }
   // Aislamos un disparo real lejos de la base, sin otros aliados en alcance.
   const target=first(g,'tank',1)
@@ -280,21 +249,19 @@ test('El clima cambia, depende de la semilla y afecta la energía',()=>{
   assert.ok(wind.mw>0)
 })
 
-test('El artillero pega lejos, más a los edificios, y viaja en camión',()=>{
-  const g=createGame(),hq=first(g,'hq'),f=first(g,'factory')
+test('El artillero pega lejos, y más a los edificios',()=>{
+  const g=createGame(),hq=first(g,'hq')
   assert.equal(g.train(hq.id,'gunner'),undefined)
-  g.train(f.id,'truck')
-  until(g,()=>first(g,'gunner')&&first(g,'truck'),40)
-  const u=first(g,'gunner'),truck=first(g,'truck'),v=first(g,'house',1)
+  until(g,()=>first(g,'gunner'),40)
+  const u=first(g,'gunner'),v=first(g,'house',1)
   assert.ok(infantry.includes('gunner')&&defs.gunner.range>defs.tank.range)
-  g.order([u.id],truck.x,truck.z,truck.id)
-  until(g,()=>truck.cargo.length===1,20)
-  assert.equal(g.unload(truck.id),undefined)
   g.entities.filter(e=>e.team===1&&(defs[e.type].unit||e.type==='hq')).forEach(e=>{e.x=5;e.z=115})
   Object.assign(u,{x:v.x+9,z:v.z,cool:0})
   const before=v.hp
   g.order([u.id],v.x,v.z,v.id)
-  g.step(.05)
+  g.step(1)
+  assert.ok(u.setup>0&&u.setup<1&&v.hp===before,'Primero despliega el mortero')
+  until(g,()=>v.hp<before,4)
   assert.ok(Math.abs(before-v.hp-defs.gunner.hit*1.4)<1e-6)
 })
 

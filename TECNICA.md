@@ -20,6 +20,26 @@ El juego usa JavaScript modular, Three.js y WebGL 2 para la escena y HTML/CSS pa
 
 La partida avanza en pasos de 50 ms, independiente del dibujo. El bucle limita a 200 ms la recuperación por cuadro para evitar que una demora larga bloquee la interfaz. La pestaña oculta se pausa. La introducción usa una trayectoria de cámara en tiempo real que se aproxima a la capital durante ocho segundos y luego orbita suavemente. La simulación empieza al pulsar Iniciar partida.
 
+## Dificultad
+
+`levels` en sim.js reúne los valores de cada nivel y `g.setLevel()` lo elige antes del primer paso. Solo la IA rival los lee, en `manage()`. `node balance.mjs dificil` mide un nivel con las seis estrategias.
+
+Los morteros rivales siguen `mortars:[desde, intervalo, máximo]`. Van aparte del cupo del ejército y del tamaño de la oleada: al ocupar el lugar de un blindado, debilitaban a los rivales.
+
+## Reacciones de la IA
+
+En sim.js, `review()` sigue la oleada en curso (`team.raid`) y decide el repliegue, `weakSpot()` elige el blanco tras un rechazo (`team.repelled`) y `seize()` detecta la caída del ejército de Austral respecto de su máximo reciente (`team.seen`). `team.fell` marca cuándo cayó la capital. Todo se guarda con la partida.
+
+La luz del día en view.js depende solo de la hora. `g.day` sigue siendo la generación solar, que termina a las 18: cambiar el aspecto no altera el balance.
+
+## Seguridad
+
+build.mjs agrega una política CSP: solo se ejecuta el código cuyo SHA-256 coincide y se bloquea toda conexión externa. `clean()` en main.js descarta partidas guardadas con marcas HTML o claves de prototipo. seguridad-check.mjs lo prueba con guardados manipulados sobre `publicar/`.
+
+## Partidas guardadas
+
+`g.save()` copia equipos, entidades y el estado interno de sim.js (clima, semilla, IA, revisión de la grilla). `g.load()` lo aplica sobre una partida recién creada y devuelve false sin modificarla si la versión, el mapa o los datos no sirven. La grilla no se guarda: se rehace a partir de los edificios y los puentes en pie. main.js guarda el resultado como texto en localStorage, con la clave `austral-partida-` y el mapa, junto con la cámara y los grupos. Todo dato nuevo de una entidad o equipo se guarda solo si es JSON simple. Las variables nuevas de createGame hay que sumarlas a `inner`. Si un cambio de reglas vuelve incompatibles las partidas anteriores, subir `saveVersion`.
+
 ## Simulación y decisiones
 
 - El plano XZ mide 120 por 120 unidades. X crece hacia el este, Z hacia el sur. El terreno usa una semilla fija. El mapa táctico dibuja las mismas coordenadas y proyecta las cuatro esquinas de la cámara sobre el suelo.
@@ -45,6 +65,8 @@ El terreno, los modelos, los materiales procedurales y el sonido se generan en c
 La consola del navegador expone window.render_game_to_text() para obtener estado JSON y window.advanceTime(ms) para avanzar la simulación en pruebas. La segunda función no detiene el reloj normal. Las pruebas de navegador aceleran esperas y utilizan acciones de usuario para construir, producir y seleccionar.
 
 ### Audio espacial
+weapons, en audio.js, asigna a cada arma una muestra y un volumen. audio-check.mjs exige que las ocho se distingan por espectro y se oigan por encima de 700 Hz, porque un parlante de celular casi no da graves.
+
 En audio.js se sintetizan muestras mono reutilizables. Cada fuente pasa por un filtro pasabajos, un PannerNode HRTF y una ganancia dependiente de la distancia. El oído virtual gira con la cámara y se acerca al punto de mira para mejorar la separación estéreo. Las alertas de interfaz se mantienen centradas. La mezcla final usa compresión dinámica.
 
 Se actualizan posiciones a un máximo de 20 Hz. Se eligen los ocho ambientes o motores más cercanos y se admiten hasta 18 efectos breves simultáneos. El río se aproxima por un punto sobre su eje a la altura del foco. El motor del blindado responde a la orden de marcha o ataque. La síntesis es ilustrativa.
@@ -60,10 +82,20 @@ Las 34 frases originales se generaron con tres voces ficticias de Sound. La fras
 
 radio.js usa un canal con filtros de 290 a 3650 Hz, compresión y ráfagas breves de estática. audio.js atenúa el mapa durante cada intervención. La radio prioriza el resultado de partida y las alertas de ataque sobre las órdenes y confirmaciones. Mientras el canal está ocupado, conserva una sola respuesta u orden pendiente, que vence a los 2,2 segundos. Una urgencia puede interrumpir un mensaje rutinario. Pausar o silenciar vacía la cola. El identificador del atacante permite asociar las respuestas de los defensores con disparos reales. La prueba dialogo-check.mjs verifica la secuencia central y piloto en Chrome offline. Las notificaciones escritas se mantienen. Ejecutar node radio-check.mjs tras npm run build.
 
-## Transporte y combate
-La IA recluta infantería, investiga armamento y reserva soldados para las oleadas. Solo el jugador utiliza transportes. El camión reserva plazas con la orden de embarque. Los pasajeros pasan a cargo y salen del mapa hasta que una búsqueda de casillas adyacentes transitables encuentra lugar para todo el grupo. Los obreros pueden reparar camiones. Materiales avanzados mejora vehículos, incluido el transporte, y excluye infantería. attackPower calcula el daño base con el nivel de armas de la facción. La bonificación de los blindados contra edificios se aplica después.
+## Mineros, lanchas y combate
+La IA recluta infantería, investiga armamento y reserva soldados para las oleadas. Un minero propio libre elige yacimiento en seekOre: uno en cristal cada tres en metal. Si se agota el recurso, pasa al otro. Solo el jugador utiliza lanchas, y solo en el Delta. La lancha reserva plazas con la orden de embarque. Los pasajeros pasan a cargo y salen del mapa hasta que una búsqueda de casillas adyacentes transitables encuentra lugar para todo el grupo. Las partidas guardadas con camiones se convierten al cargar (retire en sim.js): cada camión pasa a minero y su tropa baja al lado. Materiales avanzados mejora vehículos y excluye infantería. attackPower calcula el daño base con el nivel de armas de la facción. La bonificación de los blindados contra edificios se aplica después.
 
-El panel distingue salud y progreso. Las barras en pantalla reutilizan elementos por entidad y se apilan cuando coinciden. Las voces de soldados y transporte reutilizan respuestas argentinas de tierra. El motor del camión y los disparos de infantería usan muestras procedurales propias.
+El panel distingue salud y progreso. Las barras en pantalla reutilizan elementos por entidad y se apilan cuando coinciden. Las voces de soldados y lanchas reutilizan respuestas argentinas de tierra. Los disparos de infantería usan muestras procedurales propias.
+
+## Morteros y caídos
+
+En sim.js, `e.setup` va de 0 a 1 mientras el artillero despliega y vuelve a 0 al caminar. `round()` agrega el proyectil a `g.shells`, `lead()` adelanta la puntería sobre el camino del blanco y `land()` reparte el daño al caer. Los proyectiles en vuelo se guardan con la partida.
+
+mortar.js dibuja proyectil, estela y explosión en un solo lote de puntos. fallen.js conserva hasta 16 caídos durante 7,5 segundos: se desploman por disparos y salen despedidos por explosiones. Ninguno de los dos interviene en la simulación.
+
+## Nitidez adaptable
+
+`pace()` en view.js mide los cuadros reales. Si más del 16 % del tiempo se va en cuadros lentos durante dos ventanas de 0,7 s, baja la resolución un escalón (1, 0,86, 0,74, 0,64) y prueba subirla más tarde. La interfaz no pierde definición. fps.mjs mide calma y batalla.
 
 ## Restos en llamas
 El evento destroy incluye tipo, orientación y tiempo de la baja. view.js entrega el evento y el reloj de escena a wrecks.js. Cada vehículo destruido pasa a una representación visual con material quemado. Los helicópteros caen durante 0,85 s y los drones durante 0,58 s. Un único conjunto de partículas genera el destello, las chispas, las llamas y el humo. El fuego visual se extingue en 5,7 s, el crepitar en 6,8 s y los restos desaparecen a los 7 s o antes si se superan 12 simultáneos. Las tres fuentes de fuego más cercanas siguen la cámara. El audio admite hasta 22 efectos breves al incluir explosiones frente a los 18 habituales.

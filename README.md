@@ -2,7 +2,7 @@
 
 ## Empezar a jugar
 
-La música de presentación está activada por defecto. Usá **Silenciar música** arriba a la derecha para apagarla. La elección se conserva al cambiar de escenario en esa pestaña. Si el navegador exige interacción, la melodía empieza con un clic en la portada, una tecla o el botón **Iniciar partida**. En este último caso suena unos segundos a volumen reducido. Al entrar en combate quedan los efectos y la radio, con su propio control de sonido.
+El juego abre directamente en el inicio, con la dificultad y los escenarios. La música suena siempre ahí y no se puede apagar. Si el navegador bloquea el sonido al abrir, empieza con el primer clic, toque o tecla. Al comenzar la partida se apaga. Después quedan los efectos y la radio, con su propio control de sonido.
 
 Abrí **Jugar.html** con doble clic en Chrome o Edge de escritorio, con WebGL 2 y aceleración gráfica. Incluye el juego, las fuentes y las licencias. Funciona sin instalar Node, iniciar un servidor o conectarse a internet. Se juega con teclado y mouse o con los dedos. La cámara inicial recorre el escenario elegido mientras elegís si iniciar o consultar la ayuda.
 
@@ -15,7 +15,7 @@ Abrí [el comparador local](comparativa/index.html) para contrastar las imágene
 La pantalla se adapta a tablet y a celular, vertical u horizontal. En horizontal se ve más mapa. Hay dos maneras de abrirlo:
 
 - **Por wifi.** En la computadora ejecutá `npm run compartir` y abrí en el celular la dirección que muestra. Ambos tienen que estar en la misma red. Si Windows pregunta, permití el acceso en redes privadas.
-- **En internet.** Subí `Jugar.html` a cualquier alojamiento de páginas y abrí el enlace.
+- **En internet.** Subí el contenido de `publicar/` a cualquier alojamiento de páginas y abrí el enlace. `npm run build` la actualiza.
 
 | Gesto | Acción |
 |---|---|
@@ -40,13 +40,45 @@ En Cordillera y el Delta, seleccioná tropas terrestres o un camión. Pulsá **R
 3. Al llegar, pulsá **U** o **Desembarcar**. Los soldados quedan seleccionados. Para volver a embarcar, acercalos a la costa y elegí la lancha otra vez. **K** alterna entre lanchas. Si no queda ninguna, pide una nueva, al igual que el botón de compra del centro cívico. Cada una cuesta 90 de metal, 10 de cristal y una plaza.
 4. Para destruir uno de los tres puentes, seleccioná tropas armadas y hacé clic en la calzada. **Las unidades terrestres que estén cruzando caen con el puente.** Una cruz naranja indica el corte permanente. Para cruzar sin atacar, marcá terreno al otro lado. Si caen los tres, usá lanchas o aviación. Los rivales aún pueden atacar por aire.
 
+## Dificultad
+
+El botón **Dificultad** de la portada alterna entre tres niveles. Vale para la próxima partida nueva y se recuerda. Una partida guardada conserva la suya.
+
+| Nivel | Primera oleada en el Valle | Pausa entre oleadas de cada rival | Máximo por oleada |
+|---|---:|---:|---:|
+| Tranquila | 3 min 25 s | 200 s | 4 |
+| Normal | 1 min 55 s | 145 s | 7 |
+| Difícil | 1 min 30 s | 110 s | 10 |
+
+También cambia cuántas tropas puede reunir cada rival. En Difícil salen de a tres desde el principio y vuelven a atacar 50 segundos después de replegarse.
+
+Cada rival suma artilleros con mortero, que acompañan a las oleadas: uno desde los 8 minutos en Tranquila, hasta dos desde los 5 min 30 s en Normal y hasta tres desde los 3 min 50 s en Difícil. Apuntan mejor a los edificios y a las tropas quietas. Los helicópteros y drones los alcanzan sin riesgo de recibir sus proyectiles.
+
+Costos, daño, vida y extracción son iguales en los tres niveles.
+
+## Rivales que se adaptan
+
+- **Se repliegan.** Una oleada que perdió la mitad de su vida frente a tropas o torres más fuertes vuelve a su base a repararse. Podés perseguirla: mientras huye no dispara.
+- **Buscan tu punto débil.** Si rechazaste una oleada, la siguiente va al edificio con menos defensa cerca. Después vuelven a insistir con la capital.
+- **Contraatacan.** En Normal y Difícil, si perdés de golpe más de la mitad de un ejército importante, adelantan el próximo ataque. Tenés unos 15 segundos antes de que salgan.
+- **Se reagrupan al tomar tu capital.** Unos segundos después salen a buscar al ingeniero y las fuentes. Conviene tener al ingeniero lejos del combate.
+
+## Guardar y continuar
+
+No hace falta guardar a mano. El juego guarda cada 20 segundos, al pausar y al cerrar o recargar la pestaña. Al volver, la portada muestra **Continuar partida** y los minutos jugados en cada escenario.
+
+- Hay una partida por escenario. Se recuperan recursos, tropas, obras, clima, cámara y grupos de Ctrl + 1 a 9.
+- **Nueva partida** reemplaza la guardada de ese escenario recién a los 30 segundos de juego. Si la elegiste sin querer, recargá antes.
+- Al ganar o perder, la partida guardada se borra.
+- Queda en ese navegador y ese equipo. Si borrás los datos del navegador o jugás en modo incógnito, se pierde.
+
 ## Objetivo de los tres escenarios
 
-Dirigís Austral, la ciudad turquesa. Carmín e Índigo se expanden al otro lado del río. Para ganar, eliminá los dos centros cívicos rivales. Austral puede seguir peleando si cae su capital. El mapa está visible desde el inicio y la partida se juega en una sesión. Recargar o elegir Nueva partida reinicia el escenario.
+Dirigís Austral, la ciudad turquesa. Carmín e Índigo se expanden al otro lado del río. Para ganar, eliminá los dos centros cívicos rivales. Austral puede seguir peleando si cae su capital. El mapa está visible desde el inicio. La partida se guarda sola y podés seguirla otro día.
 
 **Si cae tu centro cívico**, necesitás al menos un ingeniero vivo y una fuente de energía terminada. Una solar cuenta aun de noche. Pulsá **Sin capital · Reconstruir gratis** o elegí un ingeniero con **G** y pulsá **Reconstruir**. Marcá terreno libre lejos del fuego. La obra requiere 18 segundos de trabajo y no consume metal ni cristal. Defendé al ingeniero y la fuente hasta que se complete. Si se destruye la obra, podés volver a intentarlo mientras cumplas esas dos condiciones. Si falta alguna antes de completar el centro, perdés y la pantalla explica el motivo. La regla de recuperación se aplica solo a Austral.
 
-1. Tus tres mineros ya extraen metal y cristal. Encargá dos más en el centro cívico. Seleccionalos al salir y hacé clic derecho en un yacimiento.
+1. Tus tres mineros ya extraen metal y cristal. Encargá dos más en el centro cívico o con **R**. Al salir van solos a un yacimiento.
 2. Con **B** elegís al arquitecto y con **G** al ingeniero, que arma torres y torretas. Seleccioná un edificio y buscá un terreno donde su silueta se vea verde. Hacé clic para iniciar la obra. Si recibe otra orden, la construcción se interrumpe. Podés reanudarla con clic derecho o sumar varios especialistas a la misma obra.
 3. Expandí la población con residencias y protegé el acceso a la ciudad. Revisá el rayo de la barra superior. El primer número es el consumo y el segundo, la generación. Cada día dura cuatro minutos. Reservá energía para la noche.
 4. Construí un laboratorio para mejorar el suministro, automatizar la extracción o investigar armamento. Pasá el puntero por los botones para conocer costos, duración y requisitos.
@@ -68,14 +100,18 @@ La torreta cubre accesos cercanos y la torre protege una zona más amplia. Ambas
 
 | Oficio | Tecla | Qué hace |
 |---|---|---|
-| Minero (55 de metal) | N | Extrae metal y cristal. Es quien paga todo lo demás |
+| Minero (55 de metal) | N | Extrae metal y cristal. Libre, elige solo el yacimiento: uno en cristal cada tres en metal. Es quien paga todo lo demás |
 | Arquitecto (70 de metal) | B | Levanta edificios y repara estructuras a martillazos |
-| Ingeniero (80 de metal) | G | Reconstruye la capital, construye torres y torretas. En la fábrica arma blindados, camiones, drones y helicópteros. También repara vehículos |
+| Ingeniero (80 de metal) | G | Reconstruye la capital, construye torres y torretas. En la fábrica arma blindados, drones y helicópteros. También repara vehículos |
 
 - **Reparar lleva tiempo.** Cada martillazo devuelve 9 puntos de vida y cuesta metal. Recuperar media capital lleva algo más de un minuto. Nadie repara bajo fuego: la estructura tiene que pasar 15 segundos sin impactos.
 - **Sin ingeniero no hay vehículos.** El pedido espera hasta que haya uno en la fábrica. Con dos o tres, se arma más rápido.
 - Los especialistas libres buscan trabajo solos. Si los mandás a un lugar o los detenés, se quedan ahí hasta la próxima orden.
 - Los rivales siguen las mismas reglas, pero no reparan sus fuentes de energía ni trabajan durante un apagón.
+
+## Día y noche
+
+Un día completo dura cuatro minutos y la partida empieza a las 9. El mediodía llega a los 30 segundos, el atardecer a 1 min 20 s, la noche a 1 min 50 s y el amanecer a los 3 min 30 s. Cada momento tiene su luz, y de noche se encienden ventanas y faroles.
 
 ## Clima
 
@@ -105,19 +141,24 @@ Las tropas van a ese blanco y no cambian por los defensores. Un círculo rojo lo
 
 ## Reclutar para el ataque
 
-Pulsá **R** o el cohete de la derecha para abrir **Personal de guerra** desde cualquier lugar del mapa.
+Pulsá **R** o el cohete de la derecha para abrir **Mineros y tropas** desde cualquier lugar del mapa.
 
 1. Elegí con **Pedir de a** si cada clic encarga 1, 3 o 5 unidades.
-2. Hacé clic en la unidad. Soldados y artilleros salen del centro cívico. Blindados, transportes, drones y helicópteros salen de la fábrica y necesitan un ingeniero.
+2. Hacé clic en la unidad. Mineros, soldados y artilleros salen del centro cívico. Blindados, drones y helicópteros salen de la fábrica y necesitan un ingeniero.
 3. Mirá el texto debajo de cada botón. En verde dice para cuántas alcanza. En rojo marca lo que falta: metal, cristal, plazas, fábrica o investigación. En amarillo, el pedido entra pero espera, por ejemplo por falta de ingeniero. Pasá el puntero para ver cómo resolver cada faltante.
 
-El **artillero** (75 de metal y 10 de cristal) dispara lento y desde lejos: 26 de daño a 9,5 de alcance, y un 40 % más contra edificios. Tiene poca vida, así que conviene llevar soldados o blindados adelante. Cada edificio admite hasta cinco pedidos en cola.
+El **artillero** (75 de metal y 10 de cristal) pelea con mortero. Al llegar a distancia se arrodilla, lo apoya en 1,5 segundos y dispara en arco cada 3 segundos:
 
-## Infantería y transporte
+- **Alcance:** 12, por encima de un blindado. No puede tirar a menos de 3 ni contra aeronaves.
+- **Daño:** 34 en el centro, y menos hacia el borde de una zona de 2,3. Contra edificios suma un 40 %.
+- **Puntería:** el proyectil tarda más de un segundo en caer. Apunta adonde va el blanco, así que quien cambia de rumbo lo esquiva.
+- Si se mueve, pliega el mortero y debe volver a apoyarlo. Tiene poca vida: conviene llevar soldados o blindados adelante.
 
-Reclutá soldados en el centro cívico (45 de metal cada uno) y encargá un camión en la fábrica (90 de metal y 5 de cristal). Seleccioná hasta cuatro soldados y hacé clic derecho sobre el camión propio. Esperá a que aparezcan sus cuatro plazas ocupadas antes de moverlo si querés llevar el grupo completo. Los pasajeros conservan sus puntos de vida y ocupan población. No disparan desde el camión y se pierden si lo destruyen. Un ingeniero puede reparar el vehículo.
+Cada edificio admite hasta cinco pedidos en cola.
 
-Con el camión seleccionado, hacé clic derecho en el destino y, al llegar, pulsá **U**. Los soldados bajan en terreno libre y quedan seleccionados. Si no hay espacio, mové el vehículo y volvé a intentar.
+## Infantería y armamento
+
+Reclutá soldados en el centro cívico (45 de metal cada uno). Van a pie. En el Delta cruzan el río en lancha.
 
 En el laboratorio, **Armamento I** mejora el daño un 20 % y **Armamento II** eleva el beneficio total al 40 %. Se aplican a soldados, vehículos armados, aeronaves y torres, incluidos los existentes. Un soldado pasa de 8 a 9,6 y luego a 11,2 de daño por ráfaga.
 
@@ -138,7 +179,7 @@ Las barras sobre las unidades y edificios muestran vida en el color de cada equi
 | Espacio / M | Centro cívico / ejército |
 | B / G / N | Recorrer arquitectos / ingenieros / mineros |
 | R / X | Reclutar / lista de objetivos |
-| I / T / U | Seleccionar infantería a pie / recorrer camiones / desembarcar |
+| I / U | Seleccionar infantería a pie / desembarcar de la lancha |
 | K | Alternar lanchas en el Delta o comprar si no quedan |
 | L | Alternar todas las barras de vida o solo selección y daños |
 | Ctrl + 1 a 9 / 1 a 9 | Guardar o recuperar un grupo |
@@ -156,6 +197,12 @@ npm.cmd run dev
 npm.cmd test
 node delta-check.mjs
 node recuperacion-check.mjs
+node guardado-check.mjs
+node dificultad-check.mjs
+node ciclo-check.mjs
+node seguridad-check.mjs
+node mortero-check.mjs
+node fps.mjs valle realista
 node dialogo-check.mjs
 npm.cmd run build
 npm.cmd run check
@@ -167,6 +214,8 @@ El servidor de desarrollo muestra la dirección en la terminal. Usá otra termin
 Consultá [la documentación técnica](TECNICA.md) y [el informe de pruebas](PRUEBAS.md).
 
 ### Sonido 3D
+Cada arma suena distinto: fusil, ametralladora del centro cívico, torreta, torre, cañón del blindado, mortero con silbido de caída, helicóptero y dron.
+
 Con auriculares estéreo, iniciá la partida y dejá el helicóptero a un costado de la pantalla. Girá con Q o E hasta que pase al otro lado y escuchá cómo se desplaza el rotor. Acercá y alejá con la rueda para comparar volumen y claridad. Hacé clic en el río en el minimapa para escuchar la corriente. El parlante silencia toda la mezcla. La pausa detiene los sonidos del mapa.
 
 Para escuchar la actividad industrial, acercate a la fábrica y encargá un blindado. La prensa se oye mientras haya unidades en producción. En campo abierto se distinguen las ráfagas, las aves de día y los grillos de noche. Las fachadas producen reflejos breves y en la montaña los sonidos tardan más en apagarse.

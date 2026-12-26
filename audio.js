@@ -90,7 +90,7 @@ export function createAudio(ctx,createRadio){
  // Muestras mono originales. Los ciclos enteros permiten repetir los motores sin saltos.
  function sample(kind){
   if(buffers.has(kind))return buffers.get(kind)
-  const duration={boom:2.25,fire:3.7,cannon:.65,shot:.28,rifle:.19,impact:.33,work:.42,bird:.66,cricket:.95}[kind]||2
+  const duration={boom:2.25,fire:3.7,cannon:.65,shot:.28,rifle:.24,turret:.22,tower:1.05,gun120:1.25,mortar:.55,whistle:.8,chain:.17,pulse:.2,impact:.33,work:.42,bird:.66,cricket:.95}[kind]||2
   const b=ctx.createBuffer(1,Math.round(ctx.sampleRate*duration),ctx.sampleRate)
   const data=b.getChannelData(0)
   let bass=0,mid=0,rumble=0,pop=0,ring=0
@@ -100,6 +100,8 @@ export function createAudio(ctx,createRadio){
    bass+=(n-bass)*(1-Math.exp(-850/ctx.sampleRate))
    mid+=(n-mid)*(1-Math.exp(-9000/ctx.sampleRate))
    const low=bass*4,air=mid-bass,s=Math.sin
+   // Fase de un tono que cae de una frecuencia a otra.
+   const drop=(from,to,k)=>2*Math.PI*(to*t+(from-to)*(1-Math.exp(-k*t))/k)
    let y
    switch(kind){
     case 'boom':{
@@ -119,8 +121,29 @@ export function createAudio(ctx,createRadio){
      break
     }
     case 'boat':y=.23*s(84*w+.7*s(7*w))+.11*s(168*w)+.34*low+.26*air;break
-    case 'truck':y=.25*s(67*w+.54*s(8*w))+.16*s(134*w)+.35*low+.12*air;break
-    case 'rifle':y=(2*air+.6*low+.35*s(178*w))*Math.exp(-36*t);break
+    // Cada arma tiene su timbre. Los medios se oyen también en el parlante de un celular.
+    case 'rifle':y=(2.6*air+.35*n)*Math.exp(-62*t)+.5*s(drop(1500,420,60))*Math.exp(-48*t)+.55*air*Math.exp(-15*t);break
+    case 'shot':y=(2.2*air+low)*Math.exp(-34*t)+.75*s(drop(620,170,45))*Math.exp(-24*t);break
+    case 'turret':y=2.1*air*Math.exp(-70*t)+(.6*s(1460*w)+.42*s(2230*w))*Math.exp(-34*t)+.8*low*Math.exp(-26*t);break
+    case 'tower':y=(3*air+.5*n)*Math.exp(-46*t)+1.05*s(drop(1250,130,19))*Math.exp(-8*t)+.7*air*Math.exp(-5.5*t);break
+    case 'gun120':{
+     // Estampido, cuerpo grave con armónicos y cierre metálico de la recámara.
+     const u=t-.5,shut=u>0?Math.exp(-30*u):0
+     y=(2.8*air+low)*Math.exp(-26*t)+1.1*s(drop(260,46,16))*Math.exp(-6*t)+.55*s(drop(700,190,22))*Math.exp(-11*t)
+       +(.75*air+.8*low)*Math.exp(-4.2*t)+shut*(.3*s(910*w)+.2*s(1570*w)+.4*air)
+     break
+    }
+    case 'mortar':
+     // Golpe hueco del tubo y soplido corto.
+     y=1.15*s(drop(520,215,24))*Math.exp(-13*t)+.55*s(drop(1380,640,24))*Math.exp(-21*t)+1.5*air*Math.exp(-28*t)+.5*air*Math.exp(-8*t)
+     break
+    case 'whistle':{
+     const u=t/duration
+     y=u*u*(.62*s(2*Math.PI*(1950*t-690*t*t)+.5*s(31*w))+.3*air)
+     break
+    }
+    case 'chain':y=(2.3*air+.9*low)*(.35+.65*(.5+.5*s(88*w))**2)*Math.exp(-15*t)+.7*s(860*w)*Math.exp(-26*t)+.9*air*Math.exp(-40*t);break
+    case 'pulse':y=.85*s(drop(3100,620,20))*Math.exp(-17*t)+.8*air*Math.exp(-60*t);break
     case 'bird':{
      const u=t%.22
      y=Math.sin(Math.PI*u/.22)**4*s(2*Math.PI*((2100+170*Math.floor(t/.22))*u+430*u*u+48*u*s(32*u)))
@@ -143,8 +166,7 @@ export function createAudio(ctx,createRadio){
     case 'work':y=(air+.35*s(830*w)+.17*s(1365*w))*Math.exp(-15*t);break
     case 'impact':y=(1.8*air+.45*s(370*w)+low)*Math.exp(-21*t);break
     default:{
-     const freq=kind==='cannon'?51:95
-     y=(low+.65*s(freq*w+21*(1-Math.exp(-32*t))))*Math.exp(-6*t/duration)
+     y=(low+.65*s(51*w+21*(1-Math.exp(-32*t))))*Math.exp(-6*t/duration)
        +2*air*Math.exp(-56*t)
     }
    }
@@ -188,7 +210,9 @@ export function createAudio(ctx,createRadio){
   ramp(v.gain.gain,0,.025)
   v.src.stop(now()+.15)
  }
- const levels={heli:.052,tank:.055,truck:.047,boat:.05,drone:.032,river:.068,wind:.043,hydro:.052,nuclear:.035,factory:.026,press:.078}
+ const levels={heli:.052,tank:.055,boat:.05,drone:.032,river:.068,wind:.043,hydro:.052,nuclear:.035,factory:.026,press:.078}
+ // Sonido y volumen de cada arma. Los cañones pesan más que las ametralladoras.
+ const weapons={soldier:['rifle',.9],hq:['shot',.6],turret:['turret',.95],tower:['tower',.6],tank:['gun120',.66],gunner:['mortar',.6],heli:['chain',1.1],drone:['pulse',.6]}
  const structures=new Set(['hq','factory','house','lab','tower','turret','hydro','nuclear'])
  function update(f,entities,riverX,env={},mountain,fires=[],elapsed=0){
   focus=f
@@ -214,7 +238,7 @@ export function createAudio(ctx,createRadio){
    if(e.progress<1)continue
    if(structures.has(e.type))urban+=Math.max(0,1-Math.hypot(e.x-f.x,e.z-f.z)/19)*.32
    if(e.type==='factory'||e.type==='wind'||e.type==='hydro'||e.type==='nuclear')add(e)
-   if(e.type==='heli'||e.type==='drone'||((e.type==='truck'||e.type==='boat')&&e.task==='move')||(e.type==='tank'&&(e.task==='move'||e.task==='attack')))add(e)
+   if(e.type==='heli'||e.type==='drone'||(e.type==='boat'&&e.task==='move')||(e.type==='tank'&&(e.task==='move'||e.task==='attack')))add(e)
   }
   ambience(env,Math.min(1,urban),relief,water)
   nearby.sort((a,b)=>a.dist-b.dist)
@@ -268,12 +292,15 @@ export function createAudio(ctx,createRadio){
    return
   }
   if(hits.size>=18)return
+  if(e.type==='blast'){play('boom',e,.5,false,.02).src.playbackRate.value=1.3;return}
   if(e.type==='build')play('work',e,.16)
   if(e.type==='hammer'&&hits.size<12)play('work',e,.11)
   if(e.type==='shot'){
-   const heavy=['tank','tower','gunner'].includes(e.weapon)
    // La energía sonora de la ráfaga se reparte entre sus disparos, con un solo impacto.
-   play(heavy?'cannon':e.weapon==='soldier'?'rifle':'shot',e,(heavy ? .31 : .21)/Math.sqrt(e.rounds||1))
+   const [kind,level]=weapons[e.weapon]||['shot',.3]
+   play(kind,e,level/Math.sqrt(e.rounds||1))
+   // La granada del mortero silba al caer; el estallido llega con su propio evento.
+   if(e.flight){if(hits.size<12)play('whistle',{x:e.tx,z:e.tz},.13,false,Math.max(0,e.flight-.8)).src.playbackRate.value=1;return}
    if(!e.round&&Number.isFinite(e.tx)&&Number.isFinite(e.tz)&&hits.size<18)
     play('impact',{x:e.tx,z:e.tz},.15,false,.08)
   }
@@ -296,6 +323,7 @@ export function createAudio(ctx,createRadio){
   nextScan=0
  }
  return {update,effect,tone,
+  wake(){if(ctx.state!=='running')ctx.resume().catch(()=>{})},
   select(type){if(!muted&&!paused)radio?.select(type)},
   say(key,priority){if(!muted&&(!paused||priority===5))radio?.say(key,priority)},
   mute(value){muted=value;ramp(master.gain,value?0:1,.008);if(value)clear()},

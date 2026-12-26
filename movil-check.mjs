@@ -3,7 +3,7 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 await mkdir('output/movil',{recursive:true})
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+const browser=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required','--enable-unsafe-swiftshader']})
 const open=async(name,width,height)=>{
  const context=await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:true,offline:true})
  const page=await context.newPage(),errors=[]
@@ -22,6 +22,7 @@ const open=async(name,width,height)=>{
  const own=async type=>(await state()).entities.filter(e=>!e.team&&e.type===type)
  // Ningún mando visible puede quedar fuera de la pantalla ni pisar a otro panel.
  const layout=async when=>{
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
   const bad=await page.evaluate(()=>{
    const box=e=>e.getBoundingClientRect(),shown=[...document.querySelectorAll('#hud>header,#goal,#tools,#map,#commands,#quick')].filter(e=>box(e).width)
    const out=[]
@@ -55,6 +56,12 @@ const recruit=async s=>{
 }
 // Sin nada elegido desaparece el panel, y se ataca tocando el edificio.
 const strike=async s=>{
+ // En vertical el panel deja ver el mapa: un renglón para una unidad y sin textos cortados.
+ if(s.name==='vertical')for(const [act,limit] of [['miner',60],['home',104],['builder',126]]){
+  await s.page.tap('#quick [data-act='+act+']');await s.step(100)
+  const [height,cut]=await s.page.evaluate(()=>[document.querySelector('#commands').offsetHeight,[...document.querySelectorAll('#commands .actions button')].filter(b=>b.scrollHeight>b.clientHeight+1).length])
+  assert.ok(height<=limit,act+' ocupa '+height+' px');assert.equal(cut,0)
+ }
  await s.page.keyboard.press('Escape');await s.step(100)
  assert.equal(await s.page.locator('#commands').isVisible(),false)
  await s.layout('despejada');await s.shot('despejada')

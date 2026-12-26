@@ -3,7 +3,7 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 
-const browser=await chromium.launch({channel:'chrome'})
+const browser=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required']})
 try{
  const page=await browser.newPage()
  const source=await readFile(new URL('./audio.js',import.meta.url),'utf8')
@@ -72,6 +72,38 @@ try{
  assert.ok(wind.total>quiet.total+1e-6,'El viento debe producir señal incluso en el instante cero')
  assert.ok(active.total>idle.total+1e-6,'La producción debe aumentar la señal de la fábrica')
  assert.ok(mountain.after400ms>plain.after400ms+1e-7,'La reverberación de montaña debe persistir más que en la llanura')
+ // Cada arma se distingue de las demás y se oye en un parlante de celular, que casi no da graves.
+ const arms=await page.evaluate(async()=>{
+  const {createAudio}=await import('/audio.js'),out={}
+  for(const weapon of ['soldier','hq','turret','tower','tank','gunner','heli','drone']){
+   let seed=741
+   Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+   const ctx=new OfflineAudioContext(2,48000,48000),audio=createAudio(ctx),camera={x:60,z:60,a:0,d:39}
+   audio.update(camera,[])
+   audio.effect({type:'shot',weapon,x:62,z:60,rounds:1})
+   const src=ctx.startRendering().then(async b=>{
+    const bands=[]
+    for(const hz of [120,300,700,1500,3000,6000]){
+     const o=new OfflineAudioContext(1,48000,48000),s=o.createBufferSource(),f=o.createBiquadFilter()
+     f.type='bandpass';f.frequency.value=hz;f.Q.value=1.4
+     s.buffer=b;s.connect(f).connect(o.destination);s.start()
+     const d=(await o.startRendering()).getChannelData(0)
+     bands.push(Math.sqrt(d.reduce((a,v)=>a+v*v,0)/d.length))
+    }
+    const d=b.getChannelData(0),energy=d.reduce((a,v)=>a+v*v,0),late=d.subarray(9600).reduce((a,v)=>a+v*v,0)
+    return {phone:Math.hypot(...bands.slice(2)),shape:[...bands.map(v=>v/Math.hypot(...bands)),late/energy]}
+   })
+   out[weapon]=await src
+  }
+  return out
+ })
+ for(const [name,{phone}] of Object.entries(arms))assert.ok(phone>.004,name+' debe oírse en un celular: '+phone)
+ const list=Object.entries(arms)
+ list.forEach(([a,p],i)=>list.slice(i+1).forEach(([b,q])=>{
+  const gap=Math.hypot(...p.shape.map((v,k)=>v-q.shape[k]))
+  assert.ok(gap>.12,a+' y '+b+' suenan demasiado parecido: '+gap.toFixed(3))
+ }))
+ console.log('armas',Object.fromEntries(list.map(([k,v])=>[k,+v.phone.toFixed(4)])))
 }finally{
  await browser.close()
 }

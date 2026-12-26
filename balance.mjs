@@ -1,12 +1,15 @@
 import {createGame,defs,isSource} from './sim.js'
+// Uso: node balance.mjs [tranquila|normal|dificil]
+const level=process.argv[2]||'normal'
 // Estrategias deterministas. Las órdenes se revisan cada segundo y la partida avanza a 20 Hz.
 for(const policy of ['pasivo','torre','ataque-inicial','asalto-temprano','asalto-preparado','asalto-energia']){
  const g=createGame()
+ if(!g.setLevel(level))throw Error('Dificultad desconocida: '+level)
  const list=(type,team=0)=>g.entities.filter(e=>e.team===team&&e.type===type)
  const unit=(type,team=0)=>list(type,team)[0]
  const army=()=>g.entities.filter(b=>!b.team&&defs[b.type].unit&&defs[b.type].hit)
  const w=unit('architect'),smith=unit('engineer'),m=unit('metal',-1),home=unit('hq')
- const info={policy,attacks:[],firstAlert:null,firstDamage:null,capitalLost:[]}
+ const info={level,policy,attacks:[],firstAlert:null,firstDamage:null,capitalLost:[]}
  let teams=3
  for(let i=0;i<900&&g.winner===null;i++){
   if(policy==='torre'&&i===0)g.build(smith.id,'tower',35,62)

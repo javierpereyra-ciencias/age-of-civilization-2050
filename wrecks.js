@@ -3,7 +3,7 @@ import {model} from './models.js'
 import {mountain,river,bridge,delta,water} from './world.js'
 
 const limit=12,lifetime=7
-const sizes={tank:1,truck:1.1,worker:.85,heli:1.3,drone:.55}
+const sizes={tank:1,worker:.85,heli:1.3,drone:.55}
 const fade=(a,b,x)=>T.MathUtils.smoothstep(x,a,b)
 
 // Sólo visual. Las geometrías siguen perteneciendo al catálogo de modelos.

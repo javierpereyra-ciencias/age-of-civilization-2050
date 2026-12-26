@@ -60,9 +60,6 @@ article button{margin:4px}
 @media(max-width:880px){.tree .actions button{width:124px}.actions button{font-size:11px}#time{padding:0}#tools button{padding:5px}}
 @keyframes appear{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:none}}
 #intro section{animation:appear 1.2s ease-out both}
-#introMusic{position:absolute;top:calc(6vh - 10px);right:6vw;padding:10px 14px;gap:8px;font-size:14px}
-#introMusic[aria-pressed=true] svg{color:var(--mint)}
-@media(max-width:560px){#introMusic{font-size:0;gap:0;padding:11px}}
 .vitals{display:flex;align-items:center;gap:8px;font-size:12px;font-variant-numeric:tabular-nums;margin:6px 0}
 .vitals .track{flex:1;height:6px;margin:0;border-radius:3px;overflow:hidden}
 .seats{display:flex;gap:5px;margin:6px 0;color:var(--mint)}
@@ -116,14 +113,14 @@ body:not(.touch) #quick [data-act=area]{display:none}
 }
 /* Celular vertical */
 @media(max-width:600px) and (orientation:portrait){
- body{--gap:8px;--map:118px;--dock:176px}
+ body{--gap:8px;--map:100px}
  header,#tools{height:44px;padding:0 10px;top:max(8px,env(safe-area-inset-top))}
  header{right:8px;justify-content:center}header .logo,header b{display:none}
  #stats{margin:0;flex:1;justify-content:space-between}#stats span{padding:0 4px;font-size:14px;gap:5px;border:0}
  #tools{top:calc(max(8px,env(safe-area-inset-top)) + 50px)}#time{font-size:13px;padding:0 6px}#time small{font-size:9px;letter-spacing:.5px}
  #tools button{padding:11px 9px}
  #goal{top:calc(max(8px,env(safe-area-inset-top)) + 100px);padding:8px 10px;font-size:12px}#goal .grid{margin-left:6px}
- #commands{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));max-width:none;height:var(--dock);flex-direction:column;align-items:stretch;justify-content:space-between;gap:4px;padding:8px}
+ #commands{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));max-width:none;flex-direction:column;align-items:stretch;justify-content:space-between;gap:4px;padding:8px}
  .info{width:auto}.info strong{font-size:20px;margin:1px 0}.sub{font-size:12px;line-height:1.25;max-height:30px;overflow:hidden}.vitals{margin:2px 0}
  .actions,.tree .actions{display:flex;flex-wrap:nowrap;overflow-x:auto;touch-action:pan-x;scrollbar-width:none}
  .actions button{flex:none;width:84px;min-height:76px}.tree .actions button{width:138px;min-height:60px}
@@ -150,9 +147,22 @@ body:not(.touch) #quick [data-act=area]{display:none}
 .clean #toast{top:calc(var(--gap) + 64px);padding:6px 13px;font-size:13px;background:#071823cc}
 @media(max-height:560px){.clean #quick button{padding:7px;min-height:41px;min-width:42px}.clean #toast{top:52px}}
 @media(max-width:600px) and (orientation:portrait){
- body.clean{--dock:136px}
+ /* Nombre y vida en un renglón. Con una o dos órdenes, los botones van al costado. */
+ .clean #commands,.clean #commands:not(:has(.actions button)){padding:6px 8px}
+ .clean .info{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;padding:0 2px}
+ .clean .info small{font-size:9px;letter-spacing:.8px}
+ .clean .info strong{font-size:18px;margin:0;white-space:nowrap}
+ .clean .info .vitals{flex:1;min-width:104px;margin:0;font-size:11px;white-space:nowrap}
+ .clean .info>.track{flex:0 0 100%;margin:3px 0 0}
+ .clean .info .seats{flex:0 0 100%;margin:3px 0 0}
+ .clean #commands:not(:has(.actions button:nth-child(3))){flex-direction:row;align-items:center}
+ .clean #commands:not(:has(.actions button:nth-child(3))) .info{flex:1;min-width:0}
+ .clean #commands:not(:has(.actions button:nth-child(3))) .actions{flex:none;max-width:55%}
+ .clean #commands:not(:has(.actions button:nth-child(3))) .actions button{flex-direction:row;width:auto;min-height:40px;padding:4px 10px}
  .clean #quick button{padding:10px}
- .clean .actions button{min-height:72px}
+ .clean .actions button{width:80px;min-height:54px;padding:5px 2px;gap:2px}.actions svg{width:19px;height:19px}
+ .clean .tree .actions button{width:132px;min-height:44px}
+ .clean #quick{bottom:calc(max(var(--dock),98px) + max(8px,env(safe-area-inset-bottom)) + 8px)}
  .clean #commands.idle~#quick{bottom:max(8px,env(safe-area-inset-bottom))}
  .clean #map:has(+#commands.idle){bottom:max(8px,env(safe-area-inset-bottom))}
  .clean #toast{top:calc(max(8px,env(safe-area-inset-top)) + 144px)}
@@ -165,7 +175,7 @@ body:not(.touch) #quick [data-act=area]{display:none}
 [data-map][aria-pressed=true]{background:#093938e8;border-color:var(--mint)}
 [data-map][aria-pressed=true] b{color:var(--mint)}
 @media(max-width:470px){[data-map]{padding:7px;gap:2px 6px;font-size:13px;flex:1}}
-@media(max-height:450px){#intro{padding-block:4vh}#intro h1{font-size:11vh}#introMusic{top:2vh}[data-map]{padding-block:4px}}
+@media(max-height:450px){#intro{padding-block:4vh}#intro h1{font-size:11vh}[data-map]{padding-block:4px}}
 
 #map [data-act=boat]{width:100%;color:var(--mint);font-size:13px;padding:5px;gap:6px;margin-bottom:5px}
 #map [data-act=boat] svg{width:18px;height:18px}

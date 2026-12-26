@@ -137,7 +137,8 @@ test('Los dos rivales investigan y alcanzan Austral por los tres pasos en sucesi
   g.step(step)
   for(const e of g.entities){
    if(e.team<=0||e.target!==hq.id||defs[e.type].air||Math.abs(e.x-river(e.z))>=1)continue
-   const crossing=crossings.find(z=>Math.abs(z-e.z)<=3)
+   // Medio paso de margen: la separación entre unidades se redondea a la casilla del tablero.
+   const crossing=crossings.find(z=>Math.abs(z-e.z)<=3.5)
    assert.ok(crossing,'Un atacante terrestre cruzó fuera de un puente')
    routes.add(crossing)
   }
