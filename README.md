@@ -2,7 +2,7 @@
 
 ## Empezar a jugar
 
-El juego abre directamente en el inicio, con la dificultad y los escenarios. La música suena siempre ahí y no se puede apagar. Si el navegador bloquea el sonido al abrir, empieza con el primer clic, toque o tecla. Al comenzar la partida se apaga. Después quedan los efectos y la radio, con su propio control de sonido.
+La música suena únicamente en la portada. Si el navegador bloquea el inicio automático, tocá **Escuchar intro** arriba a la derecha antes de jugar. También se habilita al consultar la ayuda o cambiar la dificultad. **Silenciar música** conserva tu elección al cambiar de mapa en la misma pestaña. Al iniciar o continuar una partida la música se detiene de inmediato. El parlante de la partida controla los efectos y la radio.
 
 Abrí **Jugar.html** con doble clic en Chrome o Edge de escritorio, con WebGL 2 y aceleración gráfica. Incluye el juego, las fuentes y las licencias. Funciona sin instalar Node, iniciar un servidor o conectarse a internet. Se juega con teclado y mouse o con los dedos. La cámara inicial recorre el escenario elegido mientras elegís si iniciar o consultar la ayuda.
 

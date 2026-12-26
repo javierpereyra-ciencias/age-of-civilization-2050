@@ -5,7 +5,13 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 **Abrir [Jugar.html](Jugar.html) en Chrome o Edge de escritorio.** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
-### Versión local · Caída de la capital
+### Versión local · Música exclusiva de la portada
+
+Se conserva music/intro_menu.mp3 en bucle. La portada intenta reproducirla al abrir. Antes se ignoraba el bloqueo del navegador. Ahora el botón Escuchar intro permite activar la música con un gesto, sin pantalla intermedia. El volumen de portada pasó de 0,32 a 0,58. Silenciar música conserva la elección al cambiar de mapa en esa pestaña. Iniciar y Continuar detienen la melodía inmediatamente. Se quitó el fundido de 900 ms que invadía la partida.
+
+Se midió la señal en Chrome sin conexión con reproducción automática permitida y bloqueada. No se verificó la salida de los parlantes físicos. Jugar.html y publicar/index.html locales tienen SHA-256 6F32EFF246137E5C375AA2A2E015206572F2433510B0E3D406AFBD2E0F62490B. Sin publicación remota.
+
+### Etapa anterior · Caída de la capital
 
 Se registró la versión local anterior en 5bca77e. La partida seguía avanzando durante la oportunidad de reconstruir. Ahora, al perder el centro cívico, se detiene en el mismo paso de simulación. Si no se cumplen las condiciones de recuperación se muestra la derrota y el motivo. Con al menos un ingeniero y una fuente terminada, el panel en pausa muestra cuántos quedan. Elegir ubicación mantiene el reloj detenido mientras se explora el mapa. Colocar la obra, cancelar o elegir Seguir al mando reanuda la simulación. La recuperación sigue siendo exclusiva de Austral.
 

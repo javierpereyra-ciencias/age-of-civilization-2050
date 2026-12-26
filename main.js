@@ -35,38 +35,47 @@ names.turret='Torreta'
 Object.assign(names,{gunner:'Artillero',tank:'Blindado',heli:'Helicóptero',drone:'Dron',soldier:'Soldado'})
 const canvas=$('#world'),mini=$('#mini'),keys=new Set(),groups={},mouse={x:0,y:0}
 let mode='intro',modal='',selected=[1],build=null,drag=null,sound=true,mixer,elapsed=0,acc=0,lastUI='',timer
-// La música acompaña siempre la portada: no hay control para apagarla y termina al empezar la partida.
-const music=new Audio(introTrack)
+// La música solo existe en la portada. El audio del combate usa otro canal.
+const music=new Audio(introTrack),musicButton=$('#introMusic')
+let silent=false,introClosed=false
+try{silent=sessionStorage.getItem('austral-portada-silencio')==='1'}catch{}
 music.preload='auto'
 music.loop=true
-music.volume=.32
-music.autoplay=!document.hidden
-function playMusic(){
- if(mode!=='intro'||document.hidden||!music.paused)return
- music.play().catch(()=>{})
+music.volume=.58
+function showMusic(){
+ const playing=!music.paused
+ const label=playing?'Silenciar música':music.error?'Reintentar audio':'Escuchar intro'
+ musicButton.innerHTML=icon(playing?Volume2:VolumeX)+label
+ musicButton.setAttribute('aria-pressed',String(playing))
 }
-// Algunos navegadores no dejan sonar una página hasta el primer gesto. Cualquiera sirve,
-// salvo el que ya inicia la partida.
-for(const kind of ['pointerdown','pointerup','keydown'])document.addEventListener(kind,e=>{
- if(!e.target.closest?.('#start,#resume'))playMusic()
+function playMusic(){
+ if(introClosed||document.hidden||silent||!music.paused)return
+ music.play().catch(showMusic)
+}
+music.onplaying=music.onpause=music.onerror=showMusic
+musicButton.onclick=()=>{
+ silent=!music.paused
+ try{sessionStorage.setItem('austral-portada-silencio',silent?'1':'0')}catch{}
+ if(silent)music.pause()
+ else{
+  if(music.error)music.load()
+  playMusic()
+ }
+ showMusic()
+}
+for(const kind of ['pointerdown','pointerup','keydown','click'])document.addEventListener(kind,e=>{
+ if(!e.target.closest?.('#start,#resume,#introMusic'))playMusic()
 },true)
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){music.autoplay=false;music.pause()}
+ if(document.hidden)music.pause()
  else playMusic()
 })
 function finishIntro(){
- // Al empezar la partida se apaga con un fundido corto.
- music.autoplay=false
- if(music.paused)return
- const start=performance.now(),high=music.volume
- function fade(){
-  const t=clamp((performance.now()-start)/900,0,1)
-  music.volume=high*(1-t)
-  if(t<1&&!music.paused)requestAnimationFrame(fade)
-  else music.pause()
- }
- fade()
+ introClosed=true
+ music.pause()
+ music.volume=0
 }
+showMusic()
 playMusic()
 // Una partida guardada por escenario, solo en este navegador.
 const slot=id=>'austral-partida-'+id
