@@ -5,7 +5,15 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 **Abrir [Jugar.html](Jugar.html) en Chrome o Edge de escritorio.** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
-### Versión local · Incendios tras la destrucción
+### Versión local · Geólogos y yacimientos
+
+El centro cívico forma geólogos por 90 de metal. Exploran al salir o al llegar a la zona marcada, fuera de los barrios iniciales. Excavan con pico durante 12 s, alternan metal (600) y cristal (350) y descansan 120 s. Hay hasta tres vetas nuevas activas por ciudad. Son neutrales, se agotan y se extraen con mineros. La orden Detener cancela la tarea y otra de movimiento la reactiva.
+
+Pasaron 81 pruebas, incluyendo guardado, extracción, interrupción y reposición. geologia-check.mjs verificó en Chrome sin conexión los tres escenarios, la formación, el avance visible, el primer hallazgo y el tiempo de espera. SHA-256 de Jugar.html y publicar/index.html 7973A6909F2351E03C7208C4501D6BD6B9FE06E8C7E3954FC4C3CD90196CAD90. Sin publicación remota.
+
+Queda evaluar el equilibrio en partidas largas. La IA puede extraer las reservas neutrales y todavía no recluta geólogos.
+
+### Versión anterior · Incendios tras la destrucción
 
 Las torres, torretas, edificios y lanchas ahora dejan restos carbonizados, llamas y humo. Las construcciones se desploman según su avance y las lanchas se hunden. Al caer un puente estalla el tablero y arden los estribos. El artillero conserva la caída y el mortero desplegado arde por separado. El impacto en tierra deja fuego breve. Sin cambios de daño ni de navegación.
 

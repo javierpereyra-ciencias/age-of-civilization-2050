@@ -452,3 +452,64 @@ test('Dañar estructuras rivales no dispara una alerta propia',()=>{
  }
  assert.deepEqual(alerts(g),[])
 })
+
+test('El geólogo excava, conserva el avance guardado y deja reservas que los mineros pueden explotar',()=>{
+ const g=createGame()
+ const finds=()=>g.entities.filter(e=>e.foundBy===0)
+ const geo=()=>first(g,'geologist')
+ assert.equal(g.train(first(g,'hq').id,'geologist'),undefined)
+ until(g,()=>geo()?.dug>4)
+ assert.equal(finds().length,0)
+ const copy=g.save(),progress=geo().dug
+ assert.ok(g.load(copy))
+ assert.equal(geo().dug,progress)
+ until(g,()=>finds().length===1,10)
+ const ore=finds()[0],w=first(g,'worker')
+ assert.equal(ore.type,'metal')
+ assert.equal(ore.amount,600)
+ assert.equal(ore.team,-1)
+ g.order([w.id],ore.x,ore.z,ore.id)
+ until(g,()=>ore.amount<600)
+ assert.equal(w.task,'gather')
+ assert.ok(geo().nextSurvey>g.time)
+ until(g,()=>finds().length===2,155)
+ assert.equal(finds()[1].type,'crystal')
+ assert.equal(finds()[1].amount,350)
+})
+
+test('Detener cancela la excavación y una orden de movimiento reanuda la búsqueda en destino',()=>{
+ const g=createGame()
+ g.train(first(g,'hq').id,'geologist')
+ until(g,()=>first(g,'geologist')?.dug>1)
+ const u=first(g,'geologist')
+ g.order([u.id],null,null)
+ for(let i=0;i<300;i++)g.step(.05)
+ assert.equal(u.dug,0)
+ assert.equal(g.entities.some(v=>v.foundBy===0),false)
+ g.order([u.id],35,65)
+ until(g,()=>u.dug>0)
+ assert.ok(Math.hypot(u.camp.x-35,u.camp.z-65)<2)
+ u.hp=0
+ for(let i=0;i<300;i++)g.step(.05)
+ assert.equal(g.entities.some(v=>v.foundBy===0),false)
+})
+
+test('Tres vetas activas frenan la búsqueda y agotar una habilita otra',()=>{
+ const g=createGame(),hq=first(g,'hq')
+ const finds=()=>g.entities.filter(v=>v.foundBy===0)
+ assert.equal(g.train(hq.id,'geologist'),undefined)
+ const geo=()=>first(g,'geologist')
+ for(let n=1;n<=3;n++){
+  until(g,()=>finds().length===n)
+  geo().nextSurvey=g.time
+ }
+ for(let i=0;i<350;i++)g.step(.05)
+ assert.equal(finds().length,3)
+ assert.equal(geo().task,'idle')
+ const ore=finds()[0]
+ ore.amount=.1
+ g.order([first(g,'worker').id],ore.x,ore.z,ore.id)
+ until(g,()=>!g.entities.includes(ore))
+ until(g,()=>finds().length===3)
+ assert.equal(finds().at(-1).type,'crystal')
+})

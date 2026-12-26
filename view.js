@@ -44,7 +44,7 @@ export function createView(g){
  const items=new Map(),ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0)
  const layer=document.querySelector('#bars'),visibleBars=[],placed=[],anchor=new T.Vector3()
  const heights={hq:10.8,factory:4,lab:4,house:3,solar:1.3,wind:7.7,hydro:2.4,nuclear:3.5,tower:4.5,turret:1.49,
-  worker:1.15,tank:1.4,heli:1.2,drone:.55,boat:2.36,bridge:1.5,soldier:1.32,gunner:1.5,architect:1.36,engineer:1.36}
+  worker:1.15,tank:1.4,heli:1.2,drone:.55,boat:2.36,bridge:1.5,soldier:1.32,gunner:1.5,architect:1.36,engineer:1.36,geologist:1.36}
  let allBars=false
  function toggleBars(on=!allBars){return allBars=on}
  function healthBar(item,active,d){
@@ -121,6 +121,7 @@ export function createView(g){
   coverage.scale.setScalar(defs[type].range)
   coverage.material.color.set(color)
  }
+ const soil=new T.DodecahedronGeometry(1),earth=new T.MeshStandardMaterial({color:0x945b36,flatShading:true})
  const effects=[],holo=new T.MeshBasicMaterial({color:0x55ffbc,transparent:true,opacity:.55})
  let ghost,shadowTime=-1,clock=0
  const sparks=new T.BufferGeometry()
@@ -297,7 +298,7 @@ export function createView(g){
  }
  // Fase del martillazo entre 0 y 1, o -1 si no está golpeando.
  function working(e){
-  return e.swing>0&&!e.path.length&&(e.task==='build'||e.task==='repair'||e.task==='assemble')?Math.min(1,e.swing/hammerTime):-1
+  return e.swing>0&&!e.path.length&&(e.task==='build'||e.task==='repair'||e.task==='assemble'||e.task==='dig')?Math.min(1,e.swing/hammerTime):-1
  }
  function draw(t,intro,selected,build,mouse,photo=false){
   clock=t
@@ -363,6 +364,7 @@ export function createView(g){
   if(delta)update.setBridges(g.entities.filter(e=>e.type==='bridge').map(e=>e.z))
   update(t,g.entities,l,air.wind);urban(g.entities,l,t,g.teams,air.wind);steam(t,l,g.entities,canvas.height)
   for(const [id,i] of items)if(!g.entities.includes(i.e)){
+   if(i.mound)scene.remove(i.mound)
    i.bar?.remove()
    scene.remove(i.mesh,i.ring);i.ring.material.dispose();items.delete(id)
   }
@@ -378,6 +380,15 @@ export function createView(g){
    }
    const {mesh,ring:r}=i,def=defs[e.type]
    const flying=def.air?3.4+.25*Math.sin(2*t+e.id)+mountain(e.x,e.z):0
+   if(e.type==='geologist'){
+    if(e.task==='dig'&&e.dug>0){
+     if(!i.mound){i.mound=new T.Mesh(soil,earth);scene.add(i.mound)}
+     const k=e.dug/def.digTime
+     i.mound.visible=true
+     i.mound.position.set(e.dest.x,0,e.dest.z)
+     i.mound.scale.set(.65+k,.12+.65*k,.62+.8*k)
+    }else if(i.mound)i.mound.visible=false
+   }
    if(e.type==='worker'&&e.target&&!intro){
     const dest=g.entities.find(b=>b.id===e.target)
     if(dest&&Math.hypot(e.x-dest.x,e.z-dest.z)<=defs[dest.type].radius+2){

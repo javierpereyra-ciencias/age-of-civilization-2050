@@ -119,7 +119,7 @@ function batch(parent){
 }
 
 const radii = {hq:4, factory:3, lab:2.5, house:2, solar:2, wind:2, hydro:2, nuclear:2, tower:2, turret:1.45,
-  worker:.8,tank:.85,drone:.8,heli:1.6,metal:1.6,crystal:1.6,soldier:.85,gunner:.85,boat:1,architect:.85,engineer:.85}
+  worker:.8,tank:.85,drone:.8,heli:1.6,metal:1.6,crystal:1.6,soldier:.85,gunner:.85,boat:1,architect:.85,engineer:.85,geologist:.85}
 function build(type,team){
   const root = new T.Group()
   const teamColor = teamPaint[team] ?? steel
@@ -640,11 +640,12 @@ function build(type,team){
       break
     }
     case 'architect':
+    case 'geologist':
     case 'engineer': {
       // Especialistas con casco, chaleco reflectante y martillo. El color del casco
       // distingue el oficio y las bandas, la ciudad.
-      const plans=type==='architect'
-      const cloth=plans?0x3d5878:0x6a4c33,vest=plans?0xe9e4d2:0xf08a24,helmet=plans?0xf6f5ee:0xf5b81f
+      const plans=type==='architect',geo=type==='geologist'
+      const cloth=plans?0x3d5878:0x6a4c33,vest=geo?0x76b13b:plans?0xe9e4d2:0xf08a24,helmet=geo?0x4098e9:plans?0xf6f5ee:0xf5b81f
       plinth(ink,0,.70,0,.335,.12,.219,.048)
       loft(cloth,[[.81,.32,.22,.046],[1.17,.404,.255,.066,0,.03],[1.24,.25,.19,.042,0,.04]])
       plinth(vest,0,.86,.01,.40,.33,.30,.07)
@@ -678,8 +679,13 @@ function build(type,team){
       limb.beam(cloth,[0,0,0],[.05,-.2,.09],.068,8)
       limb.beam(0xc79a76,[.05,-.2,.09],[.03,-.24,.31],.052,8)
       limb.beam(0x8b5a2f,[.03,-.36,.31],[.03,.12,.37],.024,8)
-      limb.b(ink,.03,.13,.38,.1,.11,.25)
-      limb.b(steel,.03,.13,.51,.11,.12,.035)
+      if(geo){
+        for(const side of [-1,1])limb.beam(steel,[.03,.14,.38],[.03,.05,.38+side*.29],.036,6)
+        limb.b(ink,.03,.14,.38,.1,.11,.14)
+      }else{
+        limb.b(ink,.03,.13,.38,.1,.11,.25)
+        limb.b(steel,.03,.13,.51,.11,.12,.035)
+      }
       limb.finish()
       root.add(arm)
       cyl(0xc79a76,0,1.325,.05,.105,.2,12)
@@ -1059,7 +1065,7 @@ export function model(type,team=0){
     const head=root.getObjectByName('turretHead')
     root.userData.aim=yaw=>{head.rotation.y=yaw}
   }
-  if(type==='soldier'||type==='gunner'||type==='architect'||type==='engineer'){
+  if(type==='soldier'||type==='gunner'||type==='architect'||type==='engineer'||type==='geologist'){
     const arm=root.children.find(o=>o.userData.hammer)
     const legs=root.children.filter(o=>o.userData.leg)
     root.userData.animate=(time,moving,swing=-1)=>{

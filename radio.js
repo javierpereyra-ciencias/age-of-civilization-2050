@@ -80,7 +80,7 @@ export function createRadio(ctx,master,duck){
    count=0;jokeAt=t
    say(type==='heli'||type==='drone'?'hey':'che',3)
   }else if(type==='soldier'||type==='gunner'||type==='boat')say('tank2')
-  else if(type==='architect'||type==='engineer')say('worker')
+  else if(type==='architect'||type==='engineer'||type==='geologist')say('worker')
   else say(type)
  }
  return {say,select,stop,state:()=>({ready:!!buffer,last,playing:!!current,queued:queued?.key??null})}

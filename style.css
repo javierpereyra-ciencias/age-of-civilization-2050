@@ -139,6 +139,7 @@ body:not(.touch) #quick [data-act=area]{display:none}
 .clean #commands{min-height:0;padding:8px 10px}
 .clean #commands:not(:has(.actions button)){padding:6px 10px}
 .clean .info .sub{display:none}
+.clean .info.survey .sub{display:block;flex-basis:100%;font-size:12px}
 .clean #commands.idle{display:none}
 .clean header,.clean #tools,.clean #commands,.clean #quick,.clean #map{background:#071823cc;box-shadow:none}
 .clean header .logo,.clean header b{display:none}.clean #stats{margin-left:0}.clean #stats span:first-child{border-left:0;padding-left:0}

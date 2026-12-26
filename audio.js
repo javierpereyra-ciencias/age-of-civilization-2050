@@ -285,7 +285,7 @@ export function createAudio(ctx,createRadio){
   // Reservar margen para las explosiones aun durante una descarga de disparos.
   if(e.type==='destroy'){
    if(hits.size>=22)return
-   if(['soldier','gunner','architect','engineer'].includes(e.kind)){play('impact',e,.1);return}
+   if(['soldier','gunner','architect','engineer','geologist'].includes(e.kind)){play('impact',e,.1);return}
    play('boom',e,e.kind==='drone' ? .35 : .59)
    if((e.kind==='heli'||e.kind==='drone')&&hits.size<22)
     play('cannon',e,.38,false,e.kind==='heli' ? .85 : .58)

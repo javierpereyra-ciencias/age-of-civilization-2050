@@ -37,7 +37,8 @@ const design = (name, metal, crystal, time, radius, hp, power, desc, extra={}) =
   ({name,metal,crystal,time,radius,hp,power,desc,...extra})
 
 export const defs = {
-  hq:design('Centro cívico',0,0,18,4,1500,20,'Forma personal y aporta 10 plazas. Si cae, un ingeniero puede reconstruirlo gratis mientras quede una fuente terminada.',{options:['worker','architect','engineer','soldier','gunner'],cap:10,range:12.5,hit:15,delay:1.2,burst:3,gap:.15}),
+  hq:design('Centro cívico',0,0,18,4,1500,20,'Forma personal y aporta 10 plazas. Si cae, un ingeniero puede reconstruirlo gratis mientras quede una fuente terminada.',{options:['worker','architect','engineer','geologist','soldier','gunner'],cap:10,range:12.5,hit:15,delay:1.2,burst:3,gap:.15}),
+  geologist:design('Geólogo',90,0,10,.55,75,0,'Mandalo a terreno libre. Excava durante 12 s y descubre metal o cristal. Vuelve a explorar a los 2 min. Hasta 3 yacimientos nuevos activos por ciudad.',{unit:true,speed:3.4,digTime:12}),
   house:design('Residencia',85,0,8,2,340,-3,'Suma 8 plazas de población.',{cap:8}),
   factory:design('Fábrica',180,30,14,3,660,-18,'Taller de vehículos terrestres y aéreos. Necesita un ingeniero para armarlos.',{options:['tank','drone','heli']}),
   lab:design('Laboratorio',145,55,12,2.5,460,-16,'Investiga mejoras permanentes para toda tu ciudad.'),
@@ -296,7 +297,10 @@ export function createGame(seed=0) {
     }else if(!defs[e?.type]?.unit||!defs[e.type].options?.includes(type)) return defense(type)?'Las defensas las arma un ingeniero':'Seleccioná un arquitecto'
     const err=check(e,d)
     if(err) return err
-    const r=d.radius
+    return siteError(e,type,x,z)
+  }
+  function siteError(e,type,x,z) {
+    const r=defs[type].radius
     if(!within(x,z,r+1)) return 'Fuera del mapa'
     if(bridge(z)&&Math.abs(x-river(z))<(delta?halfWidth(z)+2:7)+r) return 'Dejá libre el puente'
     if(type==='hydro'&&(delta?shore(x,z)>6:Math.abs(x-river(z))>10||Math.abs(x-river(z))<6)) return 'La hidroeléctrica debe estar en la orilla'
@@ -452,6 +456,7 @@ export function createGame(seed=0) {
     return route(grid,u,p,air)
   }
   function assign(u,task='idle',target=null,dest=null) {
+    if(u.type==='geologist'){u.dug=0;u.surveyStatus='';u.look=0}
     u.task=task
     u.swing=0
     u.target=target?.id??null
@@ -561,7 +566,8 @@ export function createGame(seed=0) {
         const clamp=v=>Math.min(size-1,Math.max(1,v))
         const p={x:clamp(x+2*(n%cols)-(cols-1)),z:clamp(z+2*Math.floor(n/cols)-(Math.ceil(units.length/cols)-1))}
         assign(u,'move',null,defs[u.type].air?p:u.type==='boat'?sailingGoal(p):nearestOpen(grid,p))
-        u.hold=true
+        u.hold=u.type!=='geologist'
+        if(u.type==='geologist')u.camp=null
         n++
       }
       if(viaZ!=null&&(u.task==='move'||u.task==='attack')) crossingOrder(u,viaZ,u.dest||target)
@@ -715,6 +721,60 @@ export function createGame(seed=0) {
       if(e.task==='gather') return
     }
   }
+  // Cada salida parte del último destino indicado. No deriva por todo el mapa.
+  const fullSurvey=team=>entities.filter(v=>v.foundBy===team&&v.amount>0).length>=3
+  function survey(e,dt) {
+    const t=teams[e.team]
+    if(e.hold||g.time<(e.nextSurvey||0))return
+    if(e.task==='idle'){
+      e.look=(e.look||0)-dt
+      if(e.look>0)return
+      e.look=3
+      if(fullSurvey(e.team)){
+        e.surveyStatus='Hay 3 vetas activas'
+        return
+      }
+      e.camp??={x:e.x,z:e.z}
+      for(let i=0;i<48;i++){
+        const a=(i+e.id)*Math.PI/6,r=5+3*Math.floor(i/12)
+        const x=Math.round(e.camp.x+r*Math.cos(a)),z=Math.round(e.camp.z+r*Math.sin(a))
+        // Reservar las calles de los barrios iniciales para la circulación.
+        if(bases.some(b=>Math.max(Math.abs(x-b.x),Math.abs(z-b.z))<13))continue
+        if(siteError(e,'metal',x,z)||detached(e,{x,z}))continue
+        if(entities.some(u=>u.task==='dig'&&dist(u.dest,{x,z})<4))continue
+        const path=plan(e,{x,z},3),d=dist(path.at(-1)||e,{x,z})
+        if(d<2.7||d>3.7)continue
+        assign(e,'dig',null,{x,z})
+        e.path=path;e.revision=revision;e.repath=15
+        return
+      }
+      e.surveyStatus='Buscá terreno libre'
+      return
+    }
+    const p=e.dest
+    if(dist(e,p)>3.7){
+      navigate(e,p,3,dt)
+      if(!e.path.length&&dist(e,p)>3.7)assign(e)
+      return
+    }
+    e.path=[]
+    e.yaw=Math.atan2(p.x-e.x,p.z-e.z)
+    strike(e,p,dt)
+    e.dug+=dt
+    if(e.dug+1e-9<defs.geologist.digTime)return
+    // Revalidar después de excavar por si llegó una unidad o se inició una obra.
+    if(!siteError(e,'metal',p.x,p.z)&&!fullSurvey(e.team)){
+      const kind=t.lastFind==='metal'?'crystal':'metal'
+      const node=spawn(kind,-1,p.x,p.z)
+      node.amount=kind==='metal'?600:350
+      node.foundBy=e.team
+      t.lastFind=kind
+      refreshGrid()
+      emit('complete',e,{text:'Nuevo yacimiento de '+defs[kind].name.toLowerCase()+' · '+node.amount+' disponibles'})
+      e.nextSurvey=g.time+120
+    }
+    assign(e)
+  }
   function tick(e,dt) {
     if(e.hp<=0||e.team<0||e.progress<1) return
     const t=teams[e.team],d=defs[e.type]
@@ -749,6 +809,7 @@ export function createGame(seed=0) {
       navigate(e,e.dest,0,dt)
       return
     }
+    if(e.type==='geologist')return survey(e,dt)
     if(e.task==='board'){
       if(v.task==='move')return assign(e)
       if(dist(e,v)>boardReach)return navigate(e,v,0,dt)
