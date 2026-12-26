@@ -42,8 +42,8 @@ export const defs = {
   house:design('Residencia',85,0,8,2,340,-3,'Suma 8 plazas de población.',{cap:8}),
   factory:design('Fábrica',180,30,14,3,660,-18,'Taller de vehículos terrestres y aéreos. Necesita un ingeniero para armarlos.',{options:['tank','drone','heli']}),
   lab:design('Laboratorio',145,55,12,2.5,460,-16,'Investiga mejoras permanentes para toda tu ciudad.'),
-  tower:design('Torre antiaérea',125,25,9,2,550,-9,'Protege un radio de 13. Apunta primero a aviones, helicópteros, drones y paracaidistas en el aire, con un 75 % más de daño. También tira a tierra. Fuera de su alcance no ve nada.',{range:13,hit:27,delay:1.25,burst:2,gap:.2}),
-  turret:design('Torreta automática',75,10,6,1.45,310,-5,'Defensa cercana. Alcanza 8 y dispara ráfagas de tres tiros. Necesita electricidad.',{range:8,hit:12,delay:.7,burst:3,gap:.09}),
+  tower:design('Torre antiaérea',125,25,9,2,550,-9,'Protege un radio de 13. Solo les tira a aviones, helicópteros, drones y paracaidistas que estén a su alcance, con un 75 % más de daño mientras vuelan. No frena tropas ni blindados: para eso está la torreta.',{flak:true,range:13,hit:27,delay:1.25,burst:2,gap:.2}),
+  turret:design('Torreta automática',75,10,6,1.45,310,-5,'Defensa cercana contra tropas, blindados y aeronaves. Alcanza 8 y dispara ráfagas de tres tiros. Necesita electricidad.',{range:8,hit:12,delay:.7,burst:3,gap:.09}),
   mine:design('Mina antitanque',40,10,3,.6,40,0,'Queda enterrada y detona solo bajo el peso de un blindado enemigo. No frena el paso. Hasta 12 por ciudad.'),
   solar:design('Parque solar',65,0,6,2,240,34,'Genera hasta 34 MW durante el día. Las nubes reducen su aporte.'),
   wind:design('Parque eólico',90,10,8,2,285,24,'Entrega entre 14 y 24 MW, y hasta 35 con temporal.'),
@@ -60,7 +60,7 @@ export const defs = {
   plane:design('Avión de transporte',0,0,0,1.4,420,0,'Lleva paracaidistas rivales. Si cae antes de llegar, no salta nadie más.',{unit:true,air:true,raid:true,speed:9}),
   boat:design('Lancha de desembarco',90,10,0,1.2,240,0,'Transporta 4 soldados o artilleros. Acercala a la costa para embarcar y desembarcar.',{unit:true,naval:true,speed:7.5,capacity:4}),
   bridge:design('Puente',0,0,0,1.75,240,0,'Atacalo para cortar el paso. Al caer se pierde toda unidad terrestre que esté cruzando.'),
-  tank:design('Blindado',105,10,10,.8,260,-4,'Resistente. Bonificación contra edificios.',{unit:true,speed:3.45,range:8,hit:24,delay:1.6}),
+  tank:design('Blindado',105,10,10,.8,260,-4,'Resistente. Bonificación contra edificios. Lanza una cortina de humo cada 45 s (C).',{unit:true,speed:3.45,range:8,hit:24,delay:1.6}),
   heli:design('Helicóptero',145,55,13,.8,175,-7,'Unidad aérea rápida de largo alcance.',{unit:true,air:true,speed:6,range:10,hit:19,delay:1,burst:4,gap:.1,requires:'flight'}),
   drone:design('Dron',65,25,7,.8,92,-3,'Cruza obstáculos y responde con rapidez.',{unit:true,air:true,speed:7,range:6.5,hit:8,delay:.6,burst:2,gap:.1,requires:'auto'}),
   metal:design('Metal',0,0,0,1.6,1,0,'Asigná obreros para extraer metal.'),
@@ -96,6 +96,20 @@ export const cleanup={rate:2,suit:.5,alarm:.3}
 export const airborne={fall:6,rockets:8,siege:1.4,soft:.5,flak:1.75}
 // Está en el aire: una aeronave o un paracaidista que todavía no tocó tierra.
 export const aloft=e=>!!defs[e.type].air||e.fall>0
+// Fuerza de cada explosión, para que la vista haga volar a los caídos. Los disparos no tienen.
+export const blasts={mortar:.7,rocket:.6,mine:1,missile:1.6}
+// Cortina de humo del blindado. radius y time: tamaño y duración. grow: segundos hasta cubrir.
+// charge: recarga. near: distancia a la que se ve igual. sight: hasta dónde mira una tropa.
+// ember: radio y duración del humo de un vehículo quemado, que solo estorba la puntería.
+export const smokeRules={radius:4.2,time:12,grow:1,fade:1.5,charge:45,near:3,ahead:2.4,sight:16,ember:{radius:1.3,time:8}}
+// Radio que tapa en este momento: crece al salir y se achica al disiparse.
+export const cover=(c,time)=>c.r*Math.max(0,Math.min(1,(time-c.start)/smokeRules.grow,(c.until-time)/smokeRules.fade))
+// Neblina: un día sí y uno no, desde el segundo. hours: empieza, cerrada, aclara y termina.
+// Con la neblina cerrada, reach y radar son la parte del alcance que conservan las armas y las
+// que tienen radar (antiaérea y centro cívico), guard la que conserva la vigilancia rival y sight la distancia a la que aparece
+// una tropa rival para Austral.
+export const fogRules={hours:[7,8.5,13,14.5],reach:.67,radar:.85,guard:.67,sight:13}
+export const reach=(type,fog)=>defs[type].range*(1-(1-(defs[type].flak||type==='hq'?fogRules.radar:fogRules.reach))*(fog||0))
 // Un rival tarda powerDelay segundos en poder reponer una fuente destruida.
 export const sourceDamage=3,darkDamage=3,powerDelay=90
 export const isSource=type=>type!=='hq'&&defs[type].power>0
@@ -210,7 +224,7 @@ export function createGame(seed=0) {
   }
   const openBridges=new Set(crossings)
   const mapFor=u=>u.type==='boat'?channels:grid
-  const entities=[], events=[], shells=[], missiles=[], zones=[], byId=new Map()
+  const entities=[], events=[], shells=[], missiles=[], zones=[], clouds=[], byId=new Map()
   const teams=bases.map((b,i)=>({
     metal:365,crystal:125,power:0,demand:0,pop:0,cap:0,tech:[],alive:true,
     wave:(i===1?115:185)-(cordillera?10:0), nextBuild:15+i*9, reserved:0
@@ -219,8 +233,8 @@ export function createGame(seed=0) {
   // llaman las mismas reglas de costo, proximidad y tiempo desde manage().
   const local=action=>(id,...args)=>byId.get(id)?.team===0?action(id,...args):'Seleccioná una entidad propia'
   teams[0].recovering=false
-  const g={level:'normal',setLevel,entities,teams,events,shells,missiles,zones,time:0,hour:9,day:1,winner:null,lossReason:'',step,order,hot:p=>hot(p),blow,buyBoat,save,load,
-    weather:{kind:'despejado',cloud:0,rain:0,wind:.35},
+  const g={level:'normal',setLevel,entities,teams,events,shells,missiles,zones,clouds,time:0,hour:9,day:1,winner:null,lossReason:'',step,order,hot:p=>hot(p),blow,buyBoat,save,load,smoke,concealed,
+    weather:{kind:'despejado',cloud:0,rain:0,wind:.35,fog:0,misty:false,phase:Math.abs(Math.round(seed))%2},
     build:local(build),canBuild:local(canBuild),train:local(train),research:local(research),unload:local(unload),launch:local(strikeAt),
     needs:(key,id)=>needs(0,key,id),recruit:(key,n,id)=>recruit(0,key,n,id)}
   // Rumbo inicial según la semilla, sin gastar el azar que decide el cielo.
@@ -275,6 +289,13 @@ export function createGame(seed=0) {
     // Gira de a poco alrededor del rumbo de la partida: 0 es el este y crece hacia el sur.
     w.heading=w.turn+.6*Math.sin(g.time/60)
     for(const p of ['cloud','rain','wind']) w[p]=skies[before][p]+(skies[sky][p]-skies[before][p])*k
+    const hours=9+g.time/10,h=hours%24,[a,b,c,d]=fogRules.hours
+    const ease=(from,to)=>{const v=Math.min(1,Math.max(0,(h-from)/(to-from)));return v*v*(3-2*v)}
+    w.fog=hours>=24&&(Math.floor(hours/24)+w.phase)%2===1?ease(a,b)*(1-ease(c,d)):0
+    if(w.misty!==w.fog>.5) {
+      w.misty=!w.misty
+      emit('fog',{x:size/2,z:size/2,team:-1,id:0},{on:w.misty})
+    }
     if(w.rain>.8&&g.time>=boltAt) {
       if(boltAt) emit('lightning',{x:20+(size-40)*random(),z:20+(size-40)*random(),team:-1,id:0})
       boltAt=g.time+7+8*random()
@@ -721,7 +742,7 @@ export function createGame(seed=0) {
   function round(e) {
     const b=e.burst,d=defs[e.type],v=byId.get(b.target)
     // La ráfaga se corta si el blanco cae o se aleja.
-    if(!v||v.hp<=0||dist(e,aimPoint(e,v))>d.range+radius(v)+1.5) {
+    if(!v||v.hp<=0||dist(e,aimPoint(e,v))>reach(e.type,g.weather.fog)+radius(v)+1.5||veil(e,v)) {
       e.burst=null
       return
     }
@@ -731,7 +752,7 @@ export function createGame(seed=0) {
     emit('shot',e,{weapon:e.type,toId:v.id,tx:p.x,tz:p.z,round:n-b.left,rounds:n,...(flight?{flight}:{})})
     const power=attackPower(e.type,teams[e.team])/n
     if(flight) shells.push({x:e.x,z:e.z,tx:p.x,tz:p.z,at:g.time+flight,power,team:e.team,from:e.id,target:v.id})
-    else harm(v,power*edge(e,v),e.id,{x:e.x,z:e.z,heavy:e.type==='tank'||e.type==='tower'||e.type==='para'})
+    else harm(v,power*edge(e,v),e.id,{x:e.x,z:e.z,heavy:e.type==='tank'||e.type==='tower'||e.type==='para',...(e.type==='para'?{blast:blasts.rocket}:{})})
     b.wait+=d.gap||0
     if(!--b.left) e.burst=null
   }
@@ -740,6 +761,69 @@ export function createGame(seed=0) {
     if(e.type==='tower') return aloft(v)?airborne.flak:1
     if(e.type==='para') return defs[v.type].unit?airborne.soft:airborne.siege/exposed(v)
     return e.type==='tank'&&!defs[v.type].unit?1.4:1
+  }
+  // Hay humo entre a y b. Muy de cerca se ven igual. El avión y quien baja en paracaídas pasan por encima.
+  function veil(a,b) {
+    if(!clouds.length||b.type==='plane'||b.fall>0) return false
+    const p=aimPoint(a,b),dx=p.x-a.x,dz=p.z-a.z,d=Math.hypot(dx,dz)
+    if(d-(p===b?radius(b):0)<=smokeRules.near) return false
+    return clouds.some(c=>{
+      const k=Math.max(0,Math.min(1,((c.x-a.x)*dx+(c.z-a.z)*dz)/(d*d)))
+      return Math.hypot(a.x+k*dx-c.x,a.z+k*dz-c.z)<cover(c,g.time)
+    })
+  }
+  // Una tropa rival que Austral no ve: está dentro del humo, detrás de él para todos los que miran,
+  // o lejos de todos en la neblina. El avión y los paracaídas se ven siempre.
+  function concealed(e) {
+    if(!(e.team>0)||!defs[e.type].unit||e.type==='plane'||e.fall>0) return false
+    const {fog}=g.weather,limit=fog>.05?fogRules.sight/fog:Infinity
+    if(limit===Infinity&&!clouds.some(c=>!c.ember)) return false
+    const inside=clouds.some(c=>!c.ember&&dist(c,e)<cover(c,g.time))
+    let watched=false,near=false
+    for(const u of entities) {
+      if(u.team!==0||u.hp<=0) continue
+      const gap=dist(u,e)-radius(u)
+      if(gap>limit) continue
+      near=true
+      if(gap>smokeRules.sight) continue
+      if(!veil(u,e)) return false
+      watched=true
+    }
+    return !near||inside||watched
+  }
+  function puff(e,x,z) {
+    clouds.push({x,z,r:smokeRules.radius,start:g.time,until:g.time+smokeRules.time,team:e.team})
+    e.smokeAt=g.time+smokeRules.charge
+    emit('smoke',{...e,x,z})
+  }
+  // Los que ya quedan cubiertos por otra cortina guardan su carga.
+  const covered=p=>clouds.some(c=>!c.ember&&c.until-g.time>smokeRules.time/3&&dist(c,p)<c.r*.8)
+  function smoke(ids) {
+    if(g.winner!==null) return 'Partida terminada'
+    const tanks=ids.map(id=>byId.get(id)).filter(u=>u?.type==='tank'&&u.team===0&&u.hp>0)
+    if(!tanks.length) return 'Seleccioná un blindado'
+    const ready=tanks.filter(u=>g.time>=(u.smokeAt||0))
+    if(!ready.length) return 'Humo recargando · '+Math.ceil(Math.min(...tanks.map(u=>u.smokeAt))-g.time)+' s'
+    let n=0
+    for(const u of ready) {
+      const p={x:u.x+smokeRules.ahead*Math.sin(u.yaw),z:u.z+smokeRules.ahead*Math.cos(u.yaw)}
+      if(covered(p)) continue
+      puff(u,p.x,p.z)
+      n++
+    }
+    if(!n) return 'Ya hay una cortina en ese lugar'
+  }
+  function thin(dt) {
+    if(!clouds.length) return
+    const step=blow(dt)
+    for(let i=clouds.length-1;i>=0;i--) {
+      const c=clouds[i]
+      if(g.time>=c.until) clouds.splice(i,1)
+      else if(!c.ember) {
+        c.x+=step.x
+        c.z+=step.z
+      }
+    }
   }
   // El artillero apunta adonde llegará el blanco si sigue su camino.
   function lead(v,p,flight) {
@@ -761,7 +845,7 @@ export function createGame(seed=0) {
     for(const v of entities) {
       if(v.hp<=0||v.team===s.team||aloft(v)||(v.team<0&&!(v.type==='bridge'&&v.id===s.target))) continue
       const d=v.type==='bridge'?0:Math.max(0,Math.hypot(v.x-s.tx,v.z-s.tz)-radius(v))
-      if(d<reach) harm(v,s.power*(1-.5*d/reach)*(defs[v.type].unit?1:1.4),s.from,{x:s.tx,z:s.tz,heavy:true})
+      if(d<reach) harm(v,s.power*(1-.5*d/reach)*(defs[v.type].unit?1:1.4),s.from,{x:s.tx,z:s.tz,heavy:true,blast:blasts.mortar})
     }
   }
   function harm(v,amount,attacker,from) {
@@ -806,7 +890,7 @@ export function createGame(seed=0) {
       if(d>=reach) continue
       let amount=damage*(1-.6*d/reach)
       if(v.type==='hq') amount=Math.max(0,Math.min(amount,v.maxHp*capital,v.hp-1))
-      harm(v,amount/exposed(v),m.from,{...p,heavy:true})
+      harm(v,amount/exposed(v),m.from,{...p,heavy:true,blast:blasts.missile})
     }
     contaminate(p,fallout.strike)
   }
@@ -825,7 +909,7 @@ export function createGame(seed=0) {
       const first=heavy.find(u=>dist(u,m)<=mineRules.trigger)
       if(!first) continue
       m.hp=0
-      for(const u of heavy) harm(u,mineRules.damage*(u===first?1:.5),m.id,{x:m.x,z:m.z,heavy:true})
+      for(const u of heavy) harm(u,mineRules.damage*(u===first?1:.5),m.id,{x:m.x,z:m.z,heavy:true,blast:blasts.mine})
       emit('mine',m,{victim:first.team})
     }
   }
@@ -899,8 +983,8 @@ export function createGame(seed=0) {
   }
   // Nadie dispara por su cuenta a una mina: hay que ordenarlo.
   const rival=(e,b)=>b.team>=0&&b.team!==e.team&&b.type!=='mine'
-  // El mortero necesita distancia y un blanco en tierra.
-  const suits=(d,e,b)=>d.rocket?!aloft(b):!d.splash||!aloft(b)&&dist(e,b)-radius(b)>=d.near
+  // El mortero necesita distancia y un blanco en tierra. La antiaérea solo ve aeronaves y paracaidistas.
+  const suits=(d,e,b)=>d.flak?aloft(b)||b.type==='para':d.rocket?!aloft(b):!d.splash||!aloft(b)&&dist(e,b)-radius(b)>=d.near
   function gatherAgain(e) {
     const node=nearest(e,v=>v.type===e.resource&&v.amount>0&&!hot(v)&&!detached(e,v))
     if(node) assign(e,'gather',node)
@@ -1068,7 +1152,7 @@ export function createGame(seed=0) {
       const v=quarry(e)
       if(v) assign(e,'attack',v)
     }
-    const t=teams[e.team],d=defs[e.type]
+    const t=teams[e.team],d=defs[e.type],range=d.hit?reach(e.type,g.weather.fog):0
     if(e.queue.length) produce(e,dt)
     if(e.burst) {
       e.burst.wait-=dt
@@ -1145,23 +1229,27 @@ export function createGame(seed=0) {
     if(!d.hit||(!d.unit&&!rateOf(e))) return
     // Los vehículos consumen de la red: sin ella recargan a la mitad. La infantería no depende de ella.
     e.cool=Math.max(0,e.cool-dt*(!d.unit?rateOf(e):t.dark&&d.power<0?.5:1))
+    // Cerca de la capital responde primero a quien la defiende, también si la neblina obliga a acercarse.
     if(e.team>0&&v?.type==='hq'&&dist(e,v)<18) {
-      const guard=nearest(e,b=>b.team===0&&defs[b.type].hit&&b.type!=='hq'&&dist(e,b)<=d.range+radius(b)&&suits(d,e,b))
+      const guard=nearest(e,b=>b.team===0&&defs[b.type].hit&&b.type!=='hq'&&(d.air||!defs[b.type].flak)&&dist(e,b)<=d.range+radius(b)&&suits(d,e,b)&&!veil(e,b))
       if(guard) v=guard
     }
-    if(!v||dist(e,aimPoint(e,v))>d.range+radius(v)) {
-      if(v) navigate(e,aimPoint(e,v),d.range*.7+radius(v),dt)
+    const far=v&&dist(e,aimPoint(e,v))>range+radius(v),blind=v&&!far&&veil(e,v)
+    if(!v||far||blind) {
+      // Con humo de por medio se acerca hasta ver el blanco. El mortero espera a que se disipe.
+      if(far) navigate(e,aimPoint(e,v),range*.7+radius(v),dt)
+      else if(blind&&!d.splash) navigate(e,aimPoint(e,v),smokeRules.near*.7+radius(v),dt)
       if(e.cool>0) return
-      v=nearest(e,b=>rival(e,b)&&dist(e,b)<=d.range+radius(b)&&suits(d,e,b))
+      v=nearest(e,b=>rival(e,b)&&dist(e,b)<=range+radius(b)&&suits(d,e,b)&&!veil(e,b))
       if(!v) return
     }
-    // La antiaérea deja lo que esté haciendo si aparece algo en el aire a su alcance.
-    if(e.type==='tower'&&e.cool<=0&&!aloft(v)) v=nearest(e,b=>rival(e,b)&&aloft(b)&&dist(e,b)<=d.range+radius(b))||v
+    // Entre los que ya tocaron tierra y algo que vuela, elige lo que vuela.
+    if(d.flak&&e.cool<=0&&!aloft(v)) v=nearest(e,b=>rival(e,b)&&aloft(b)&&dist(e,b)<=range+radius(b)&&!veil(e,b))||v
     if(!suits(d,e,v)) {
-      v=nearest(e,b=>rival(e,b)&&dist(e,b)<=d.range+radius(b)&&suits(d,e,b))
+      v=nearest(e,b=>rival(e,b)&&dist(e,b)<=range+radius(b)&&suits(d,e,b)&&!veil(e,b))
       if(!v) return
     }
-    if(d.unit||e.type==='turret'){
+    if(d.unit||e.type==='turret'||d.flak){
       const aim=aimPoint(e,v)
       e.yaw=Math.atan2(aim.x-e.x,aim.z-e.z)
     }
@@ -1196,7 +1284,8 @@ export function createGame(seed=0) {
   }
   // Fuerza aproximada: vida por daño sostenido.
   const force=list=>list.reduce((n,e)=>n+e.hp*(defs[e.type].hit||0)/(defs[e.type].delay||1),0)
-  const guards=(p,reach)=>entities.filter(b=>b.team===0&&b.hp>0&&b.progress===1&&defs[b.type].hit&&dist(b,p)<reach)
+  // La antiaérea no cuenta: no frena un ataque por tierra.
+  const guards=(p,reach)=>entities.filter(b=>b.team===0&&b.hp>0&&b.progress===1&&defs[b.type].hit&&!defs[b.type].flak&&dist(b,p)<reach)
   // El edificio de Austral con menos defensa alrededor. A igual defensa, el más cercano.
   function weakSpot(from){
     let best=null,min=Infinity
@@ -1226,6 +1315,17 @@ export function createGame(seed=0) {
     const back=fighting.filter(u=>!detached(u,home))
     if(!back.length)return
     for(const u of back)assign(u,'move',null,defs[u.type].air?{...base.post}:{...home})
+    // Hasta dos blindados cubren la retirada con humo, del lado de quien los persigue.
+    let cloaks=0
+    for(const u of back) {
+      if(cloaks>1||u.type!=='tank'||g.time<(u.smokeAt||0)) continue
+      const foe=nearest(u,b=>b.team===0&&defs[b.type].hit&&!defs[b.type].flak&&dist(u,b)<smokeRules.sight)
+      if(!foe) continue
+      const d=dist(u,foe)||1,k=Math.min(smokeRules.ahead,d/2)/d,spot={x:u.x+(foe.x-u.x)*k,z:u.z+(foe.z-u.z)*k}
+      if(covered(spot)) continue
+      puff(u,spot.x,spot.z)
+      cloaks++
+    }
     t.repelled=true
     t.raid=null
     t.wave=Math.min(t.wave,g.time+(levels[g.level].regroup??Infinity))
@@ -1258,8 +1358,8 @@ export function createGame(seed=0) {
     }
     // Sin red no hay obras nuevas: el apagón rival no se revierte.
     const need=t.dark?null:t.cap-t.pop-t.reserved<=2?'house':!of('factory').length?'factory':
-      t.demand+12>t.power&&g.time>=(t.noPower||0)?'wind':!lab?'lab':!of('tower').length?'tower':null
-    const w=need==='tower'?engineer:architect
+      t.demand+12>t.power&&g.time>=(t.noPower||0)?'wind':!lab?'lab':!of('turret').length?'turret':!of('tower').length?'tower':null
+    const w=defense(need)?engineer:architect
     if(need&&g.time>=t.nextBuild&&w&&!all.some(b=>b.progress<1)) {
       for(let j=0;j<32;j++){
         const a=j*2.4+2.8,r=9+j*.25
@@ -1306,7 +1406,9 @@ export function createGame(seed=0) {
     airdrop(i,t,base)
     review(i,t,base,army)
     if(counter)seize(i,t,base,every)
-    const threat=nearest(base,b=>b.team>=0&&b.team!==i&&b.type!=='mine'&&dist(b,base)<22)
+    // En la neblina ven venir los ataques más tarde, salvo que ya les estén pegando.
+    const alarm=22*(all.some(b=>g.time-(b.hitAt??-9)<3)?1:1-(1-fogRules.guard)*g.weather.fog)
+    const threat=nearest(base,b=>b.team>=0&&b.team!==i&&b.type!=='mine'&&dist(b,base)<alarm)
     // Los rivales solo usan 'move' para ir a su puesto, así que siguen disponibles.
     // Las muy dañadas solo defienden: esperan reparación antes de volver a salir.
     const ready=army.filter(b=>(b.task==='idle'||b.task==='move')&&(!isolated||threat||defs[b.type].air)&&(threat||b.hp>=b.maxHp*.4))
@@ -1410,6 +1512,7 @@ export function createGame(seed=0) {
     for(let i=shells.length-1;i>=0;i--) if(g.time>=shells[i].at) land(shells.splice(i,1)[0])
     for(let i=missiles.length-1;i>=0;i--) if(g.time>=missiles[i].at) detonate(missiles.splice(i,1)[0])
     irradiate(dt)
+    thin(dt)
     checkMines()
     separate(dt)
     if(delta)for(const e of entities)if(e.type==='bridge'&&e.hp<=0)collapse(e)
@@ -1448,6 +1551,7 @@ export function createGame(seed=0) {
         emit('leak',e)
       }
       if(!e.gone&&(e.team>=0||e.type==='bridge')) emit('destroy',e,{kind:e.type,...(e.fall>0?{fall:e.fall}:{}),yaw:e.yaw,time:g.time,from:e.from,progress:e.progress,setup:e.setup})
+      if(e.type==='tank'||e.type==='worker') clouds.push({x:e.x,z:e.z,r:smokeRules.ember.radius,start:g.time,until:g.time+smokeRules.ember.time,ember:true})
       entities.splice(i,1)
       byId.delete(e.id)
     }
@@ -1460,7 +1564,7 @@ export function createGame(seed=0) {
   // sigue exactamente igual que si nunca se hubiera interrumpido.
   function save(){
     const {time,hour,day,weather}=g
-    return structuredClone({version:saveVersion,map:mapName,level:g.level,time,hour,day,weather,teams,entities,shells,missiles,zones,
+    return structuredClone({version:saveVersion,map:mapName,level:g.level,time,hour,day,weather,teams,entities,shells,missiles,zones,clouds,
       bridges:[...openBridges],inner:{sky,before,skyAt,boltAt,noise,counter,revision,nextAI,alertTime}})
   }
   // Las partidas anteriores podían tener camiones: cada uno pasa a ser un minero.
@@ -1502,6 +1606,7 @@ export function createGame(seed=0) {
     const valid=(list,keys)=>(Array.isArray(list)?list:[]).filter(o=>o&&keys.every(k=>Number.isFinite(o[k])))
     missiles.splice(0,Infinity,...valid(copy.missiles,['x','z','tx','tz','start','at','team','from']))
     zones.splice(0,Infinity,...valid(copy.zones,['x','z','r','start','until']))
+    clouds.splice(0,Infinity,...valid(copy.clouds,['x','z','r','start','until']))
     byId.clear()
     for(const e of entities)byId.set(e.id,e)
     events.length=0

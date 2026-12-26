@@ -51,10 +51,10 @@ try{
  await test(types.map((k,i)=>[k,40+8*(i%4),59+9*Math.floor(i/4)]),52,64,38)
  assert.deepEqual((await step(1100)).slice(-types.length),types)
  await shot('edificios')
- assert.deepEqual(await step(7100),[])
+ assert.deepEqual(await step(14100),[])
  await test(Array.from({length:25},(_,i)=>[i?'tank':'tower',40+i%5*4,60+Math.floor(i/5)*4]),48,68,38)
  assert.deepEqual(await step(300),Array(24).fill('tank'))
- assert.deepEqual(await step(7100),[])
+ assert.deepEqual(await step(14100),[])
  assert.deepEqual(errors,[])
  console.log('Incendios, mortero desplegado y retirada de restos verificados')
 }finally{

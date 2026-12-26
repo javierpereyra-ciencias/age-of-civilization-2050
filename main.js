@@ -7,9 +7,9 @@ import {createAudio} from './audio.js'
 import {createRadio} from './radio.js'
 import introTrack from './music/intro_menu.mp3?inline'
 import {river,mountain,size,cordillera,delta,crossings,halfWidth} from './world.js'
-import {createGame,levels,defs,techs,attackPower,isSource,infantry,strikeRules,hidden,cleanup} from './sim.js'
+import {createGame,levels,defs,techs,attackPower,isSource,infantry,strikeRules,hidden,cleanup,smokeRules} from './sim.js'
 import {armed,targets} from './targets.js'
-import {CircleDot,Bomb,Radiation,Ship,BoxSelect,ZapOff,Rocket,Layers,DraftingCompass,Wrench,Cloud,CloudRain,CloudLightning,ShieldUser,Crosshair,ChevronsUp,LogOut} from 'lucide'
+import {CloudFog,CircleDot,Bomb,Radiation,Ship,BoxSelect,ZapOff,Rocket,Layers,DraftingCompass,Wrench,Cloud,CloudRain,CloudLightning,ShieldUser,Crosshair,ChevronsUp,LogOut} from 'lucide'
 import {createView,colors,clamp} from './view.js'
 // Cada partida nueva cambia la secuencia del clima.
 let season=0
@@ -114,6 +114,13 @@ const coarse=matchMedia('(pointer:coarse)').matches
 document.body.classList.toggle('touch',coarse)
 const byTouch=()=>document.body.classList.contains('touch')
 const fighters=()=>selected.map(byId).filter(u=>u?.team===0&&armed(u))
+// Botón de humo: blindados elegidos con la carga lista o segundos hasta la próxima.
+function smokeLabel(){
+ const tanks=selected.map(byId).filter(u=>u?.team===0&&u.type==='tank')
+ if(!tanks.length)return ''
+ const ready=tanks.filter(u=>g.time>=(u.smokeAt||0)).length
+ return ready?tanks.length>1?'Humo ×'+ready:'Humo':'Humo '+Math.ceil(Math.min(...tanks.map(u=>u.smokeAt))-g.time)+' s'
+}
 function squadTargets(){
  const squad=fighters()
  if(!squad.length)return []
@@ -192,10 +199,12 @@ function popup(kind){
  <p><b>Elegir qué atacar (X).</b> Todo se hace con el <b>clic izquierdo</b>: uno sobre tus tropas y otro sobre lo que querés destruir, sea una unidad o un edificio como la eólica. El puntero dice qué vas a atacar y un círculo rojo marca el blanco. Con <b>X</b> aparece la lista de objetivos.</p>
  <p><b>Celular y tablet.</b> Tocá para elegir y para mandar. Arrastrá con un dedo para recorrer, con dos para acercar o girar. «Varias» permite rodear un grupo. Mantené apretado para mover o reparar sin cambiar la selección.</p>
  <p><b>Arquitecto (B)</b> levanta edificios y repara estructuras a martillazos. Elegí un edificio y hacé clic en suelo libre. Nadie repara bajo fuego: hay que esperar 15 segundos sin impactos.</p>
- <p><b>Ingeniero (G)</b> construye torretas rápidas de alcance 8 y torres antiaéreas de alcance 13. Sin un ingeniero en la fábrica, los vehículos esperan. <b>Minero (N)</b> extrae metal y cristal. Al salir va solo al yacimiento que más falta hace. Con clic derecho elegís otro.</p>
+ <p><b>Ingeniero (G)</b> construye torretas de alcance 8 contra cualquier atacante y torres antiaéreas de alcance 13, que solo les tiran a aeronaves y paracaidistas. Sin un ingeniero en la fábrica, los vehículos esperan. <b>Minero (N)</b> extrae metal y cristal. Al salir va solo al yacimiento que más falta hace. Con clic derecho elegís otro.</p>
  <p><b>Minas antitanque.</b> El ingeniero entierra hasta 12. Solo detonan bajo un blindado enemigo. En Normal y Difícil los rivales también las usan si juntás cinco blindados o más. Un soldado, un dron o cualquier otra unidad las descubre a 6 pasos; después podés atacarlas.</p>
  <p><b>Paracaidistas.</b> Los rivales con Aeronáutica mandan aviones. Los soldados caen en distintos puntos, fuera del alcance de tus defensas si encuentran un hueco, y atacan edificios con RPG. La torre antiaérea les tira a ellos y al avión mientras estén a su alcance. Si caen lejos, no los ve: mandá tropas. En el minimapa llevan un aro blanco.</p>
+ <p><b>Cortina de humo (C).</b> Seleccioná un blindado y pulsá <b>Humo</b>. Tapa la visión 12 segundos: nadie ve ni apunta a lo que está adentro o detrás, ni vos ni los rivales. A 3 pasos se ven igual. Sirve para cruzar un puente, acercarte a las torretas o retirarte. Tarda 45 segundos en recargar y el viento la corre.</p>
  <p><b>Clima.</b> Las nubes reducen la energía solar, el viento aumenta la eólica y la lluvia frena a las unidades terrestres.</p>
+ <p><b>Neblina.</b> Un día sí y uno no, a la mañana, hasta pasado el mediodía. Las tropas rivales aparecen recién a 13 pasos de tus unidades o edificios, y todas las armas pierden un tercio del alcance. La antiaérea y el centro cívico pierden menos, porque tienen radar. Los rivales también tardan más en verte: es buen momento para sorprenderlos.</p>
  <p><b>Geólogo.</b> Formá uno en el centro cívico y marcá una zona libre. Excava solo y descubre metal o cristal. Cada geólogo espera dos minutos después de un hallazgo. Podés tener tres vetas nuevas activas.</p>
  <p><b>Reclutar (R).</b> Pedí mineros, soldados, artilleros, blindados y aeronaves desde cualquier lugar. «Pedir de a» cambia la cantidad por clic: 1, 3 o 5. Debajo de cada unidad, en rojo, está lo que te falta.</p>
  <p><b>Infantería.</b> Seleccioná soldados y artilleros (I para todos) y hacé clic en el destino o en un rival. Con L alternás entre todas las barras de vida y solo selección o daños.</p>
@@ -348,6 +357,12 @@ function action(a){
   const w=ws[(turns[trade]=(turns[trade]??-1)+1)%ws.length];select([w.id]);center(w)
  }
  if(a==='stop'&&!g.order(selected,null,null))mixer?.say(defs[speaker().type].air?'hover':'stop',2)
+ if(a==='smoke'){
+  const err=g.smoke(selected)
+  notify(err||'Cortina de humo · Nadie ve ni apunta a través de ella')
+  if(err)tone(125);else mixer?.say('move',2)
+  hud()
+ }
  if(a==='nuke'){
   const silo=byId(selected[0])
   if(silo?.type!=='silo'||silo.team!==0||!silo.armed)return
@@ -458,7 +473,8 @@ function hud(){
   }
   if(f.viaZ!=null&&!intact(f.viaZ))f.viaZ=undefined
  }
- selected=selected.filter(byId)
+ // Una tropa rival que se mete en el humo deja de estar seleccionada.
+ selected=selected.filter(id=>{const u=byId(id);return u&&!g.concealed(u)})
  const e=byId(selected[0]),q=e?.queue[0]
  if(!e)build=null
  if(nuke&&!(e?.type==='silo'&&e.armed))nuke=false
@@ -472,7 +488,7 @@ function hud(){
   if(recover.textContent!==msg)recover.textContent=msg
   recover.title='Protegé al último ingeniero y mantené una fuente de energía en pie'
  }
- const signature=[team.recovering,rebuilding?.id,delta&&crossings.some(intact),f.viaZ,selected.join(),build,nuke,e?.armed,team.tech.join(),e?.progress===1,q?.key,e?.cargo?.length,war,batch,aim&&squadTargets().map(o=>o.key+o.count).join(),fighters().length>0].join('/')
+ const signature=[team.recovering,rebuilding?.id,delta&&crossings.some(intact),f.viaZ,selected.join(),build,nuke,e?.armed,team.tech.join(),e?.progress===1,q?.key,e?.cargo?.length,war,batch,aim&&squadTargets().map(o=>o.key+o.count).join(),fighters().length>0,smokeLabel()].join('/')
  $('#commands').classList.toggle('idle',!e&&!war&&!aim&&!build)
  if(signature!==lastUI){
   lastUI=signature
@@ -493,7 +509,7 @@ function hud(){
    const d=content(k),done=team.tech.includes(k),lock=d.requires&&!team.tech.includes(d.requires)
    const name=k==='hq'?'Reconstruir':techs[k]?d.name:names[k]||d.name
    return (techs[k]&&d.requires&&k!=='ballistic'?icon(ArrowRight):'')+'<button data-key="'+k+'" class="'+(done||lock?'locked':'')+'">'+icon(icons[k])+(done?'✓ ':q?.key===k?'… ':'')+name+(defs[k]?'<span class="need" data-for="'+k+'"></span>':'')+'</button>'
-  }).join('')+(foes?foes.map(o=>'<button data-foe="'+o.key+'" style="border-color:'+colors[o.team]+'">'+icon(icons[o.type]||Building2)+(names[o.type]||defs[o.type].name)+(o.count>1?' ×'+o.count:'')+'<span class="foe" style="color:'+colors[o.team]+'">'+factions[o.team]+(o.source?' ⚡':'')+'</span></button>').join('')+'<button data-act="aim">'+icon(Square)+'Volver</button>':'')+(!build&&opts.some(k=>defs[k]?.unit)?'<button data-act="batch" title="Cantidad por clic">'+icon(Layers)+'Pedir de a '+batch+'</button>':'')+(e?.team===0&&e.armed?'<button data-act="nuke" title="Elegir el blanco del misil">'+icon(Radiation)+'Lanzar</button>':'')+route+unload+naval+(!foes&&e?.team===0&&defs[e.type].unit?'<button data-act="stop">'+icon(Square)+'Detener</button>':''))+'</div>'
+  }).join('')+(foes?foes.map(o=>'<button data-foe="'+o.key+'" style="border-color:'+colors[o.team]+'">'+icon(icons[o.type]||Building2)+(names[o.type]||defs[o.type].name)+(o.count>1?' ×'+o.count:'')+'<span class="foe" style="color:'+colors[o.team]+'">'+factions[o.team]+(o.source?' ⚡':'')+'</span></button>').join('')+'<button data-act="aim">'+icon(Square)+'Volver</button>':'')+(!build&&opts.some(k=>defs[k]?.unit)?'<button data-act="batch" title="Cantidad por clic">'+icon(Layers)+'Pedir de a '+batch+'</button>':'')+(e?.team===0&&e.armed?'<button data-act="nuke" title="Elegir el blanco del misil">'+icon(Radiation)+'Lanzar</button>':'')+(!foes&&!war&&!build&&smokeLabel()?'<button data-act="smoke" title="Cortina de humo: tapa la visión de todos por '+smokeRules.time+' s (C)"'+(/ s$/.test(smokeLabel())?' class="locked"':'')+'>'+icon(CloudFog)+smokeLabel()+'</button>':'')+route+unload+naval+(!foes&&e?.team===0&&defs[e.type].unit?'<button data-act="stop">'+icon(Square)+'Detener</button>':''))+'</div>'
  }
  let title=e?defs[e.type].name:'Sin selección',sub=byTouch()?'Tocá una unidad o un edificio':'Clic para seleccionar',bar='',label=e?factions[e.team]||'Yacimiento':'Mando'
  if(e){
@@ -559,7 +575,7 @@ function hud(){
  $('.info').innerHTML='<small style="color:'+(colors[e?.team]||'white')+'">'+label+'</small><strong>'+title+'</strong>'+bar+'<div class="sub">'+sub+'</div>'
  $('#stats').innerHTML=[[Pickaxe,Math.floor(team.metal),'Metal','#ffbb78'],[Gem,Math.floor(team.crystal),'Cristal','#70dfff'],[Zap,team.demand+' / '+team.power,'Consumo / generación en MW · Producción al '+pct(team.rate),team.rate<1?'#ff6051':'#ffdc62'],[Users,team.pop+' / '+team.cap,'Población / plazas','#79fbd6']].map(([i,n,t,c])=>'<span title="'+t+'"><i style="color:'+c+'">'+icon(i)+'</i>'+n+'</span>').join('')
  const pad=n=>String(Math.floor(n)).padStart(2,'0')
- const [climate,mark]=climates[g.weather.kind]
+ const [climate,mark]=g.weather.misty?['Neblina',CloudFog]:climates[g.weather.kind]
  $('#time').innerHTML=icon(mark||(g.hour>=6&&g.hour<20?Sun:Moon))+pad(g.hour)+':'+pad(g.hour%1*60)+'<small>'+moment(g.hour)+' · '+climate+'</small>'
  $('#time').title='Las nubes reducen la energía solar, el viento aumenta la eólica y la lluvia frena a las unidades terrestres. Sopla hacia el '+downwind()
  $('#goal').innerHTML=icon(Target)+' Destruí las capitales rivales &nbsp; '+g.teams.slice(1).filter(t=>!t.alive).length+' / 2'+g.teams.map((t,i)=>!i||!t.alive?'':'<span class="grid" data-dark="'+t.dark+'" style="color:'+colors[i]+'" title="'+factions[i]+(t.dark?' · Sin energía, no puede recuperarse':' · Fuentes de energía por destruir')+'">'+icon(t.dark?ZapOff:Zap)+(t.dark?'Apagón':t.sources)+'</span>').join('')+(team.dark?' · Sin energía · Construí una fuente':team.rate<1?' · Déficit eléctrico · Producción al '+pct(team.rate):'')+
@@ -779,7 +795,7 @@ function onMap(e){
  const b=mini.getBoundingClientRect(),p={x:(e.clientX-b.left)*size/b.width,z:(e.clientY-b.top)*size/b.height}
  if(e.button===2){
   if(nuke)return fire(p)
-  const target=g.entities.find(u=>u.team!==0&&!hidden(u)&&(u.type==='bridge'?Math.abs(p.z-u.z)<3&&Math.abs(p.x-u.x)<halfWidth(u.z):Math.hypot(u.x-p.x,u.z-p.z)<defs[u.type].radius+1))
+  const target=g.entities.find(u=>u.team!==0&&!hidden(u)&&!g.concealed(u)&&(u.type==='bridge'?Math.abs(p.z-u.z)<3&&Math.abs(p.x-u.x)<halfWidth(u.z):Math.hypot(u.x-p.x,u.z-p.z)<defs[u.type].radius+1))
   command(p,target)
  }
  else center(p)
@@ -803,7 +819,7 @@ window.onkeydown=e=>{
   if(e.ctrlKey)groups[k]=selected.slice()
   else if(groups[k])select(groups[k].filter(byId))
  }
- const a={p:'pause',' ':'home',b:'builder',g:'engineer',n:'miner',r:'war',x:'aim',m:'army',j:'route',k:'boat',u:'unload',i:'infantry'}[k]
+ const a={p:'pause',' ':'home',b:'builder',g:'engineer',n:'miner',r:'war',x:'aim',m:'army',j:'route',k:'boat',u:'unload',i:'infantry',c:'smoke'}[k]
  if(a){e.preventDefault();action(a)}
 }
 window.onkeyup=e=>keys.delete(e.key.toLowerCase())
@@ -876,7 +892,7 @@ function tick(dt){
   if(g.missiles.length&&elapsed>=sirenAt){tone(430,.95,.035,760);sirenAt=elapsed+1.15}
   const events=g.events.splice(0)
   for(const e of events){
-   if(['shot','destroy','hammer','lightning','blast','launch','nuke'].includes(e.type))mixer?.effect(e)
+   if(['shot','destroy','hammer','lightning','blast','launch','nuke','smoke'].includes(e.type))mixer?.effect(e)
    if(e.type==='lightning'){v.effect(e,elapsed);continue}
    if(e.type==='nuke'){v.effect(e,elapsed);notify('Impacto · El viento lleva la radiación al '+downwind());continue}
    if(e.type==='launch'){notify('Misil en vuelo · Impacto en '+strikeRules.flight+' s · Alejá tus tropas');continue}
@@ -896,6 +912,15 @@ function tick(dt){
     continue
    }
    if(e.type==='jump')continue
+   if(e.type==='fog'){
+    notify(e.on?'Neblina · Todos ven y disparan más cerca hasta pasado el mediodía':'La neblina se levantó')
+    tone(e.on?300:620,.5)
+    continue
+   }
+   if(e.type==='smoke'){
+    if(e.team)notify(factions[e.team]+' se cubre con humo para retirarse')
+    continue
+   }
    if(e.type==='landed'){
     // Un solo aviso por salto, con el edificio que atacan primero.
     if(elapsed-landedAt>8){
@@ -967,8 +992,9 @@ let hoverAt=0
 function tags(){
  const foe=byId(marked),busy=foe&&g.entities.some(u=>u.team===0&&u.task==='attack'&&u.target===foe.id)
  if(!busy)marked=foe&&foe.hp>0?marked:null
- aimTag.hidden=!busy||photo
- if(busy){
+ const lost=busy&&g.concealed(foe)
+ aimTag.hidden=!busy||lost||photo
+ if(busy&&!lost){
   const p=v.project(foe,1)
   aimTag.style.transform='translate('+p.x+'px,'+p.y+'px)'
   const text=defs[foe.type].name+' '+Math.ceil(foe.hp/foe.maxHp*100)+' %'
@@ -1001,8 +1027,8 @@ window.advanceTime=ms=>{
 }
 window.render_game_to_text=()=>JSON.stringify({
  defenseRange:v.rangeRadius,sharpness:v.sharpness,bodies:v.bodies,shells:v.shells,
- wrecks:v.fires.map(({id,x,z,kind,start})=>({id,x,z,kind,age:elapsed-start})),
- mode:modal||mode,level:g.level,audio:mixer?.state(),profile:v.profile,seconds:g.time,hour:g.hour,weather:g.weather,winner:g.winner,lossReason:g.lossReason,selected,build,nuke,missiles:g.missiles,zones:g.zones,mushrooms:v.mushrooms,war,batch,aim,marked,touchMode:document.body.classList.contains('touch'),camera:f,teams:g.teams,
+ wrecks:v.fires.map(({id,x,z,kind,start,lit})=>({id,x,z,kind,lit:lit-start,age:elapsed-start})),
+ mode:modal||mode,level:g.level,audio:mixer?.state(),profile:v.profile,seconds:g.time,hour:g.hour,weather:g.weather,winner:g.winner,lossReason:g.lossReason,selected,build,nuke,missiles:g.missiles,zones:g.zones,clouds:g.clouds,concealed:g.entities.filter(g.concealed).map(e=>e.id),mushrooms:v.mushrooms,war,batch,aim,marked,touchMode:document.body.classList.contains('touch'),camera:f,teams:g.teams,
  map:{id:mapId,size,crossings,viaZ:f.viaZ??null},
  coordinates:`x este, z sur, 0..${size}. Río por x≈${size/2}, puentes en z ${crossings.join()}. screen en píxeles.`,
  entities:g.entities.map(({id,type,team,x,z,hp,maxHp,task,target,via,setup,dug,nextSurvey,foundBy,queue,progress,amount,cargo,armed,seen,fall,rockets})=>({armed,seen,fall,rockets,id,type,team,x,z,hp,maxHp,task,target,via,setup,dug,nextSurvey,foundBy,queue,progress,amount,cargo:cargo?.map(s=>s.id),damage:defs[type].hit?attackPower(type,g.teams[team]):undefined,screen:v.project({id,x,z},.6)}))

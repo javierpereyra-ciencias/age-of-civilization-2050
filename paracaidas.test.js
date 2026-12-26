@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createGame,defs,levels,airborne,aloft,attackPower} from './sim.js'
+import {blasts,createGame,defs,levels,airborne,aloft,attackPower} from './sim.js'
 
 const list=(g,type,team=0)=>g.entities.filter(e=>e.team===team&&e.type===type)
 const first=(g,type,team=0)=>list(g,type,team)[0]
@@ -71,6 +71,20 @@ test('Una torre no ve ni daña a los que caen lejos y sí a los que caen cerca',
   const shot=g.events.some(e=>e.type==='shot'&&e.fromId===tower.id)
   assert.equal(shot,hurt)
   assert.equal(p.hp<p.maxHp,hurt)
+ }
+})
+
+test('La antiaérea ignora blindados y soldados, y tira a helicópteros, drones y paracaidistas a su alcance',()=>{
+ for(const [type,gap,hits] of [['tank',6,false],['soldier',6,false],['gunner',6,false],['heli',6,true],['drone',6,true],['para',6,true],['heli',defs.tower.range+4,false],['para',defs.tower.range+4,false]]){
+  const g=ready()
+  g.teams[1].nextDrop=1e9
+  const tower=add(g,'tower',0,50,36)
+  // Inmóvil y sin tirar: un blanco quieto a esa distancia.
+  const u=add(g,type,1,50+gap,36,{cool:1e9,rockets:8})
+  for(let i=0;i<60;i++){Object.assign(u,{x:50+gap,z:36,path:[]});g.step(.05)}
+  const shots=g.events.filter(e=>e.type==='shot'&&e.fromId===tower.id)
+  assert.equal(shots.length>0,hits,type+' a '+gap)
+  assert.ok(shots.every(s=>s.toId===u.id))
  }
 })
 
@@ -149,4 +163,21 @@ test('No ocupan plazas rivales y la partida se guarda en pleno salto',()=>{
  assert.ok(g.teams[1].pop<=64&&pop>=0)
  const units=g.entities.filter(e=>e.team===1&&defs[e.type].unit&&!defs[e.type].raid).length
  assert.equal(g.teams[1].pop,units)
+})
+
+test('Solo las explosiones llevan fuerza para hacer volar a los caídos',()=>{
+ const cause=(killer,victim,extra={})=>{
+  const g=ready()
+  g.teams[1].nextDrop=1e9
+  add(g,killer,0,50,36,extra)
+  const u=add(g,victim,1,56,36,{hp:1,cool:1e9})
+  for(let i=0;i<400;i++){
+   g.step(.05)
+   const e=g.events.find(e=>e.type==='destroy'&&e.fromId===u.id)
+   if(e)return e.from
+  }
+ }
+ assert.equal(cause('tank','tank').blast,undefined)
+ assert.equal(cause('gunner','soldier').blast,blasts.mortar)
+ assert.ok(blasts.missile>blasts.mine&&blasts.mine>blasts.mortar)
 })

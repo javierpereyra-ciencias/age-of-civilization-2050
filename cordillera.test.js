@@ -136,6 +136,8 @@ test('Los dos rivales investigan y alcanzan Austral por los tres pasos en sucesi
  // Mide las oleadas por tierra. Los saltos sobre una ciudad sin jugador se prueban aparte.
  for(const t of g.teams)t.nextDrop=1e9
  for(let i=0;i<18000&&g.winner===null;i++){
+  // La capital resiste hasta que llegue la tercera oleada; después puede caer.
+  if(routes.size<3)hq.hp=hq.maxHp
   g.step(step)
   for(const e of g.entities){
    if(e.team<=0||e.target!==hq.id||defs[e.type].air||Math.abs(e.x-river(e.z))>=1)continue
@@ -158,25 +160,25 @@ test('Los dos rivales investigan y alcanzan Austral por los tres pasos en sucesi
 })
 
 test('Austral puede ganar en Cordillera mediante órdenes públicas',()=>{
- const g=createGame(),hq=first(g,'hq'),architect=first(g,'architect'),mine=first(g,'metal',-1)
- // Invertimos primero en la economía. Se enfrentan ambos bandos a 20 pasos por segundo.
+ const g=createGame(),architect=first(g,'architect')
+ const count=type=>g.entities.filter(e=>e.team===0&&e.type===type).length
+ // Economía, tres torretas contra los blindados y ataques de a diez, que también rinden con neblina. La antiaérea no frena tropas.
  for(let i=0;i<600&&g.winner===null;i++){
-  if(i===0)assert.equal(g.build(first(g,'engineer').id,'tower',36,82),undefined)
   if(i===15)assert.equal(g.build(architect.id,'house',29,68),undefined)
   if(i===34)assert.equal(g.build(architect.id,'wind',24,68),undefined)
   if(i===54)assert.equal(g.build(architect.id,'lab',35,68),undefined)
-  const lab=first(g,'lab'),factory=first(g,'factory')
+  const hq=first(g,'hq'),engineer=first(g,'engineer'),lab=first(g,'lab'),factory=first(g,'factory')
+  if(engineer&&engineer.task!=='build'&&count('turret')<Math.min(3,1+Math.floor(i/50)))
+   [[36,82],[36,76],[37,87]].some(([x,z])=>!g.build(engineer.id,'turret',x,z))
   const upgrade=['weapons','advanced'].find(key=>!g.teams[0].tech.includes(key))
   if(upgrade&&lab?.progress===1&&!lab.queue.length)g.research(lab.id,upgrade)
-  if(i<=1)assert.equal(g.train(hq.id,'worker'),undefined)
-  for(const e of g.entities){
-   if(e.team===0&&e.type==='worker'&&e.task==='idle')g.order([e.id],mine.x,mine.z,mine.id)
-  }
+  if(hq&&!hq.queue.length&&count('worker')<7)g.train(hq.id,'worker')
+  if(hq&&!hq.queue.length&&!engineer)g.train(hq.id,'engineer')
   if(i>45&&factory&&!factory.queue.length)g.train(factory.id,'tank')
   if(i>=172&&i%4===0){
    const target=first(g,'hq',1)??first(g,'hq',2)
    const army=g.entities.filter(e=>e.team===0&&defs[e.type].unit&&defs[e.type].hit)
-   assert.equal(g.order(army.map(e=>e.id),target.x,target.z,target.id),undefined)
+   if(army.length>=10)assert.equal(g.order(army.map(e=>e.id),target.x,target.z,target.id),undefined)
   }
   for(let j=0;j<20;j++)g.step(step)
  }

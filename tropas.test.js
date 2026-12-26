@@ -141,7 +141,7 @@ test('Sin fuentes el rival queda a oscuras y no se recupera; Austral puede recon
 test('Una torre sin energía no dispara',()=>{
   const g=createGame()
   until(g,()=>first(g,'tower',1)?.progress===1,150)
-  const tower=first(g,'tower',1),u=first(g,'tank')
+  const tower=first(g,'tower',1),u=first(g,'heli')
   g.entities.filter(e=>e.team===1&&(isSource(e.type)||defs[e.type].unit)).forEach(e=>{e.hp=0})
   g.step(.05);g.step(.05);g.events.length=0
   Object.assign(u,{x:tower.x+6,z:tower.z+6})

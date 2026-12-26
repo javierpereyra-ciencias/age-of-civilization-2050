@@ -675,13 +675,37 @@ function build(type,team){
       cyl(curtain,0,1.406,0,.423,.256,16,.448)
       cyl(white,0,1.565,0,.5,.092,16)
       ring(light,0,1.264,0,.449,.013,undefined,true)
-      spin(0,1.625,0,'y',1.45,({b,cyl,lamp,beam})=>{
-        cyl(steel,0,.126,0,.135,.256)
-        b(teamColor,0,.369,0,.714,.428,.146,[-.24,0,0])
-        b(dark,0,.39,.076,.681,.391,.034,[-.24,0,0])
-        for(let i=-2;i<=2;i++)b(steel,i*.113,.393,.092,.012,.379,.017,[-.24,0,0])
-        for(const s of [-1,1])beam(ice,[0,.126,0],[s*.264,.31,-.093],.026)
-        lamp(light,0,.412,.104,.573,.021,.017)
+      // Afuste giratorio con dos cañones dobles que se elevan. El radar chico gira aparte.
+      const head=new T.Group(),mount=batch(head),guns=new T.Group(),arms=batch(guns)
+      head.name='afuste';guns.name='canones'
+      head.position.y=1.61
+      guns.position.y=.27
+      mount.cyl(ink,0,.03,0,.4,.06,20)
+      mount.cyl(teamColor,0,.085,0,.35,.06,20,.32)
+      mount.loft(0x425451,[[.11,.44,.6,.09,0,-.05],[.42,.34,.46,.08,0,-.08]])
+      mount.b(teamColor,0,.435,-.08,.3,.03,.4)
+      mount.cyl(steel,0,.5,-.1,.03,.14,8)
+      for(const s of [-1,1])mount.b(dark,s*.23,.25,-.02,.05,.24,.24)
+      arms.cyl(steel,0,0,0,.06,.86,12,.06,[0,0,P/2])
+      for(const s of [-1,1]){
+        const x=s*.36
+        arms.loft(teamColor,[[-.1,.17,.46,.04,x,-.06],[.1,.15,.42,.04,x,-.06]])
+        arms.b(dark,x,.115,-.1,.11,.03,.26)
+        for(const k of [-1,1]){
+          const y=k*.05
+          arms.cyl(ink,x,y,.24,.042,.2,10,.042,[P/2,0,0])
+          arms.cyl(steel,x,y,.6,.024,.62,10,.024,[P/2,0,0])
+          arms.cyl(dark,x,y,.92,.038,.09,10,.038,[P/2,0,0])
+        }
+        arms.lamp(light,x,0,-.3,.09,.04,.02)
+      }
+      arms.finish();mount.finish()
+      head.add(guns);root.add(head)
+      spin(0,2.17,0,'y',1.9,({b,cyl,lamp})=>{
+        cyl(steel,0,.02,0,.04,.05)
+        b(teamColor,0,.12,-.02,.42,.16,.04,[-.2,0,0])
+        b(dark,0,.125,.006,.39,.13,.015,[-.2,0,0])
+        lamp(light,0,.13,.02,.3,.014,.01)
       })
       break
     }
@@ -1160,6 +1184,11 @@ export function model(type,team=0){
       missile.visible=k>.05
       missile.position.y=.95*(k-1)
     }
+  }
+  if(type==='tower'){
+    const head=root.getObjectByName('afuste'),guns=root.getObjectByName('canones')
+    root.userData.aim=(yaw,pitch)=>{head.rotation.y=yaw;guns.rotation.x=-pitch}
+    root.userData.aim(0,.35)
   }
   if(type==='turret'){
     const head=root.getObjectByName('turretHead')

@@ -91,7 +91,7 @@ El panel distingue salud y progreso. Las barras en pantalla reutilizan elementos
 
 En sim.js, `e.setup` va de 0 a 1 mientras el artillero despliega y vuelve a 0 al caminar. `round()` agrega el proyectil a `g.shells`, `lead()` adelanta la puntería sobre el camino del blanco y `land()` reparte el daño al caer. Los proyectiles en vuelo se guardan con la partida.
 
-mortar.js dibuja proyectil, estela y explosión en un solo lote de puntos. fallen.js conserva hasta 16 caídos durante 7,5 segundos: se desploman por disparos y salen despedidos por explosiones. Ninguno de los dos interviene en la simulación.
+mortar.js dibuja proyectil, estela y explosión en un solo lote de puntos. fallen.js conserva hasta 16 caídos durante 7,5 segundos: se desploman por disparos y salen despedidos por explosiones, más lejos y más alto según `from.blast`. Ninguno de los dos interviene en la simulación.
 
 ## Minas
 
@@ -99,7 +99,7 @@ mortar.js dibuja proyectil, estela y explosión en un solo lote de puntos. falle
 
 ## Paracaidistas
 
-`airborne` en sim.js reúne los valores y `drops` en `levels` fija primer salto, intervalo y cantidad. `airdrop()` crea el avión (`plane`) con los puntos que elige `landings()`: prueba 48 posiciones por edificio y prefiere las que ninguna defensa con energía alcanza. `fly()` recorre los puntos y suelta un `para` en cada uno; `fall` son los segundos que le faltan para tocar tierra. `aloft()` es la única consulta de «está en el aire»: la usan la antiaérea, el mortero y el RPG. `edge()` reúne las ventajas de cada arma según el blanco. El RPG no aprovecha la fragilidad de las fuentes de energía. Sin `rockets`, `withdraw()` los devuelve a su ciudad.
+`airborne` en sim.js reúne los valores y `drops` en `levels` fija primer salto, intervalo y cantidad. `airdrop()` crea el avión (`plane`) con los puntos que elige `landings()`: prueba 48 posiciones por edificio y prefiere las que ninguna defensa con energía alcanza. `fly()` recorre los puntos y suelta un `para` en cada uno; `fall` son los segundos que le faltan para tocar tierra. `aloft()` es la única consulta de «está en el aire»: la usan la antiaérea, el mortero y el RPG. `suits()` decide qué blancos acepta cada arma: con `flak`, la torre solo admite lo que vuela y a los `para`. Por eso `guards()` no la cuenta como defensa contra un ataque por tierra. La vista gira el afuste (`afuste`) y eleva los cañones (`canones`) hacia el último blanco. `edge()` reúne las ventajas de cada arma según el blanco. El RPG no aprovecha la fragilidad de las fuentes de energía. Sin `rockets`, `withdraw()` los devuelve a su ciudad.
 
 Las unidades con `raid` no ocupan plazas ni entran en el ejército que administra `manage()`. El avión y los que caen quedan fuera de la separación entre unidades. Todo se guarda con la partida.
 
@@ -115,9 +115,17 @@ Las unidades con `raid` no ocupan plazas ni entran en el ejército que administr
 
 missile.js dibuja el cohete, el hongo, el chorro de limpieza, las zonas y los círculos de puntería. Usa un único lote de partículas y no participa en la simulación ni en pick().
 
+## Neblina
+
+`g.weather.fog` va de 0 a 1 y depende solo de la hora y de `phase`, la paridad de la semilla. No usa el azar del clima, así que no altera la secuencia de lluvia y viento. `reach(tipo,fog)` da el alcance vigente para la simulación y para el círculo de la vista. `concealed()` suma la distancia `fogRules.sight`. `manage()` achica el radio de vigilancia rival, salvo que la ciudad haya recibido un impacto en los últimos 3 s. La vista usa la niebla de la escena, sin partículas.
+
+## Cortinas de humo
+
+`clouds` guarda las cortinas y los restos humeantes (`ember`). `cover()` da el radio que tapan en cada momento y `veil(a,b)` indica si el segmento entre dos entidades los cruza. La puntería usa `veil()` en todos los equipos. `concealed(e)` responde si Austral no ve a una tropa rival, y la vista la usa para no dibujarla, no elegirla y no marcarla en el minimapa. smoke.js solo dibuja. `review()` lanza hasta dos cortinas por repliegue. Se guardan con la partida; las copias anteriores se cargan sin cortinas.
+
 ## Nitidez adaptable
 
 `pace()` en view.js mide los cuadros reales. Si más del 16 % del tiempo se va en cuadros lentos durante dos ventanas de 0,7 s, baja la resolución un escalón (1, 0,86, 0,74, 0,64) y prueba subirla más tarde. La interfaz no pierde definición. fps.mjs mide calma y batalla.
 
 ## Restos en llamas
-El evento destroy incluye tipo, orientación y tiempo de la baja. view.js entrega el evento y el reloj de escena a wrecks.js. Cada vehículo destruido pasa a una representación visual con material quemado. Los helicópteros caen durante 0,85 s y los drones durante 0,58 s. Un único conjunto de partículas genera el destello, las chispas, las llamas y el humo. El fuego visual se extingue en 5,7 s, el crepitar en 6,8 s y los restos desaparecen a los 7 s o antes si se superan 12 simultáneos. Las tres fuentes de fuego más cercanas siguen la cámara. El audio admite hasta 22 efectos breves al incluir explosiones frente a los 18 habituales.
+El evento destroy incluye tipo, orientación y tiempo de la baja. view.js entrega el evento y el reloj de escena a wrecks.js. Cada vehículo destruido pasa a una representación visual con material quemado. Los helicópteros caen durante 0,85 s y los drones durante 0,58 s. Un único conjunto de partículas genera el destello, las chispas, las llamas y el humo. `blasts` en sim.js fija la fuerza de mortero, RPG, mina y misil, y viaja en `from.blast`. Con ella, `launch()` calcula la parábola, el giro y el punto de caída de blindados y camiones, según el peso de `flyers`. Es solo visual: la baja ya ocurrió. Desde que tocan el suelo, el fuego se extingue en 5,7 s, el crepitar en 6,8 s, el humo pasa de negro a gris entre 6,6 y 9,4 s y los restos desaparecen a los 14 s o antes si se superan 12 simultáneos. Las tres fuentes de fuego más cercanas siguen la cámara. El audio admite hasta 22 efectos breves al incluir explosiones frente a los 18 habituales.

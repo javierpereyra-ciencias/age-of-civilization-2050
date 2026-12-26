@@ -96,7 +96,7 @@ Pulsá **G**, elegí la defensa y hacé clic en terreno libre. El círculo de al
 | Torreta automática | 75 | 10 | 6 s | 5 MW | 310 | 8 | 12 en 3 tiros |
 | Torre antiaérea | 125 | 25 | 9 s | 9 MW | 550 | 13 | 27 en 2 tiros |
 
-La torreta cubre accesos cercanos y la torre protege una zona más amplia. **La torre es antiaérea:** apunta primero a aviones, helicópteros, drones y paracaidistas en el aire, y les hace un 75 % más de daño. También tira a tierra. Ambas aprovechan las mejoras de armamento y dejan de disparar durante un apagón.
+**La torreta frena todo lo que se acerque:** tropas, blindados y aeronaves. **La antiaérea solo les tira a aviones, helicópteros, drones y paracaidistas que estén a su alcance,** con un 75 % más de daño mientras vuelan. No responde a tropas ni blindados, así que no reemplaza a la torreta. Los rivales construyen una de cada una. Ambas aprovechan las mejoras de armamento y dejan de disparar durante un apagón.
 
 ## Paracaidistas rivales
 
@@ -146,6 +146,14 @@ El cielo cambia cada 55 segundos entre despejado, nublado, viento, lluvia y torm
 - El viento fuerte lleva cada parque eólico hasta unos 35 MW.
 - La lluvia frena hasta un 15 % a las unidades terrestres.
 - El viento arrastra la radiación. Cada partida tiene un rumbo dominante; pasá el cursor por el reloj para verlo.
+
+### Neblina
+
+Un día sí y uno no, desde las 7 hasta pasado el mediodía: se cierra de a poco y dura cerca de un minuto. En algunas partidas empieza el segundo día y en otras, el tercero. Un cartel avisa cuando se cierra y cuando se levanta.
+
+- **Las tropas rivales aparecen recién a 13** de tus unidades o edificios. Los edificios, el avión y los paracaidistas que caen se ven siempre.
+- **Todas las armas pierden un tercio del alcance,** las tuyas y las rivales. La antiaérea y el centro cívico pierden solo un 15 %, porque tienen radar. El círculo de alcance se achica.
+- **Los rivales tardan más en ver tus ataques.** Es buen momento para sorprenderlos, aunque hay que acercarse más para tirar.
 
 ## Cortar la energía
 
@@ -225,9 +233,22 @@ Los tiempos incluyen la llegada desde el borde y suponen vida completa. Un ingen
 
 Sin central no se puede armar otro misil y durante un apagón no se puede lanzar. Por ahora los rivales no construyen silos.
 
+## Cortinas de humo
+
+Seleccioná uno o más blindados y pulsá **Humo** (C). Sale una nube de 4,2 de radio delante de cada uno.
+
+- **Nadie ve ni apunta a través del humo,** ni vos ni los rivales. Las tropas rivales que quedan adentro o detrás desaparecen de la pantalla y del minimapa. Los edificios se siguen viendo, pero no se les puede tirar.
+- **A 3 de distancia se ven igual.** Quien ataca a través del humo se acerca hasta ver el blanco. El mortero espera a que se disipe.
+- **Dura 12 segundos y se recarga en 45.** El viento la corre. Si varios blindados están juntos, sale una sola cortina y los demás guardan su carga: «Humo ×2» indica cuántas quedan.
+- **Los rivales la usan para replegarse.**
+- El avión y los paracaidistas que todavía caen pasan por encima. El misil balístico se puede lanzar igual.
+- Un camión o blindado quemado también estorba un poco la puntería durante 8 segundos, pero no oculta a nadie.
+
 ## Explosiones y restos
 
-Cuando se destruyen vehículos, defensas o edificios, quedan restos en llamas y humo durante unos segundos. Las lanchas se hunden y los puentes dejan escombros en ambas orillas. Si cae un artillero con el mortero desplegado, arde el arma. Los impactos de mortero en tierra también dejan una llamarada breve. El fuego es visual, sin daño adicional ni obstáculos para las unidades.
+**Los morteros, RPG, minas y misiles hacen volar a los que matan:** los soldados salen despedidos, los camiones giran en el aire y los blindados apenas se levantan y se dan vuelta. Un disparo común no los mueve.
+
+Cuando se destruyen vehículos, defensas o edificios, arden, largan humo negro, después un hilo gris, y queda el casco quemado hasta desaparecer a los 14 segundos. Las lanchas se hunden y los puentes dejan escombros en ambas orillas. Si cae un artillero con el mortero desplegado, arde el arma. Los impactos de mortero en tierra también dejan una llamarada breve. El fuego es visual, sin daño adicional ni obstáculos para las unidades.
 
 ## Controles
 
@@ -244,6 +265,7 @@ Cuando se destruyen vehículos, defensas o edificios, quedan restos en llamas y 
 | Espacio / M | Centro cívico / ejército |
 | B / G / N | Recorrer arquitectos / ingenieros / mineros |
 | R / X | Reclutar / lista de objetivos |
+| C | Lanzar una cortina de humo con los blindados elegidos |
 | I / U | Seleccionar infantería a pie / desembarcar de la lancha |
 | K | Alternar lanchas en el Delta o comprar si no quedan |
 | L | Alternar todas las barras de vida o solo selección y daños |

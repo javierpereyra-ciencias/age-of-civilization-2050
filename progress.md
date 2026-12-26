@@ -5,6 +5,22 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 **Para iniciar con música automática en Windows, abrir [Jugar.cmd](Jugar.cmd) junto a [Jugar.html](Jugar.html).** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
+### Versión local · Neblina
+
+Tercera y última parte acordada. Un día sí y uno no, de 7 a 14.30: acorta un tercio el alcance de todos y oculta a las tropas rivales a más de 13. Mediciones en PRUEBAS.md. SHA-256 de Jugar.html 99DF6B89EF7F5F08B2A86A64987159E9098A775798ECD70D6A5387FA39FA18DA. Publicada el 26 de diciembre de 2026 junto con las explosiones y el humo: origin/main 08a95b1.
+
+### Versión local · Cortinas de humo
+
+Segunda de tres partes; faltan los días de neblina. El blindado lanza humo (C) y nadie ve ni apunta a través de él. Los rivales lo usan al replegarse. Mediciones en PRUEBAS.md. SHA-256 de Jugar.html 015DCBA8277F8E17AFA15B8BF2FC5A25BBFFA589F6C740B834FFB1A6291F5CE5. Sin publicación remota.
+
+### Versión local · Explosiones con vuelo, fuego y humo
+
+Primera de tres partes acordadas; faltan cortinas de humo y días de neblina. Morteros, RPG, minas y misiles despiden a soldados, camiones y blindados según su peso. Los restos arden, humean en negro y en gris, y se desvanecen a los 14 s. No cambia daño ni reglas. SHA-256 de Jugar.html 4E1C512A0C30E477EB377DF6F3234237C91524375C636D75F08CE92DD6B03811. Sin publicación remota.
+
+### Versión local · Antiaérea solo contra lo que vuela
+
+La torre tiene cañones que apuntan y solo les tira a aeronaves y paracaidistas a su alcance. La torreta queda como defensa contra tropas y blindados, y los rivales construyen una de cada una. Mediciones en PRUEBAS.md. Pasaron las 123 pruebas de npm test y los recorridos de navegador, incluido antiaerea-check.mjs. SHA-256 de Jugar.html AB17FFD85FD0860554DCEEB82D742A725E9912F48CE633A0F94D091E91AD9AFB. Sin publicación remota.
+
 ### Versión publicada · Antiaérea, paracaidistas y portada sin botón
 
 La torre pasó a ser antiaérea y los rivales con Aeronáutica mandan aviones con paracaidistas que atacan edificios con RPG desde fuera del alcance de las defensas. La portada ya no tiene botón de música: suena sola o con el primer gesto, según el navegador, y se corta al empezar. Detalles en README.md, TECNICA.md y PRUEBAS.md. Pasaron las 122 pruebas de npm test y los recorridos de navegador, incluido paracaidas-check.mjs. SHA-256 de Jugar.html EA131B861823FDBCE33A224FD03181EF72538C5E89FDB38E0F62AE16A8E39404. Publicada en origin/main 11df9eb.

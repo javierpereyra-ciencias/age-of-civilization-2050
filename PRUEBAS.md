@@ -134,6 +134,60 @@ El plan automático de misil-balance.mjs, sin misil, se jugó en el Valle con y 
 
 paracaidas.test.js cubre recorrido, puntos fuera de alcance, prioridad y daño antiaéreo, derribo, requisitos, RPG, repliegue y guardado. paracaidas-check.mjs lo recorre en Chrome.
 
+## Antiaérea solo contra lo que vuela · 26 de diciembre de 2026
+
+La torre dejó de tirarles a tropas y blindados. Reemplaza las mediciones de la sección anterior. El mismo plan automático en el Valle, con saltos y seis semillas por nivel, comparó defenderse casi solo con torres o combinarlas con torretas:
+
+| Nivel | Siete torres y una torreta | Seis torretas y dos torres |
+|---|---:|---:|
+| Normal, con asalto | 6 de 6 | 6 de 6 |
+| Difícil, con asalto | 1 de 6 | 5 de 6 |
+| Solo defender, ambos niveles | 0 de 12 | 0 de 12 |
+
+- Las torres ya no sostienen una ciudad por tierra: hacen falta torretas o tropas.
+- Los rivales levantan ahora una torreta y una antiaérea, en ese orden.
+- El plan de Cordillera de cordillera.test.js se defendía de blindados con una torre y dejó de ganar. Ahora usa siete mineros, tres torretas y ataques de a ocho: ganó 6 de 6 partidas, tres semillas con y sin saltos.
+- La prueba de los tres accesos mantiene en pie la capital hasta la tercera oleada, porque la ciudad sin jugador caía segundos antes.
+
+antiaerea-check.mjs comprueba en Chrome que apunta, derriba un helicóptero, no toca a un blindado cercano y no ve a otro helicóptero fuera de su alcance.
+
+## Vehículos que vuelan, fuego y humo · 26 de diciembre de 2026
+
+explosiones-check.mjs dispara en Chrome cuatro explosiones y un cañonazo común. El camión voló 2,8 con un RPG y 5,8 con un misil; el blindado, 1,95 con un mortero y 2,35 con una mina; con el cañonazo no se movió. A los 12,8 s seguían los cinco cascos y a los 17 s no quedaba nada.
+
+La batalla de fps.mjs en 1080p, perfil realista, se midió seis veces por versión en la misma computadora. Antes: 46,1 cuadros por segundo de promedio. Ahora: 45,2, con una medición aislada de 39,4; las otras cinco promedian 46,4. No se midió en un celular real.
+
+## Cortinas de humo · 26 de diciembre de 2026
+
+El plan automático con torretas y antiaéreas, seis semillas por nivel, antes y después de sumar el humo:
+
+| Nivel | Antes | Con humo |
+|---|---:|---:|
+| Normal, con asalto | 6 de 6 | 6 de 6 |
+| Difícil, con asalto | 5 de 6 | 6 de 6 |
+| Solo defender, ambos niveles | 0 de 12 | 0 de 12 |
+
+El plan automático no lanza cortinas propias: la medición muestra el efecto del humo rival y de los restos. En seis partidas de diez minutos como máximo, los rivales se replegaron 26 veces y lanzaron 29 cortinas.
+
+humo.test.js cubre puntería, visión, recarga, guardado y repliegue. humo-check.mjs recorre el botón y la tecla C en computadora y en 844 × 390. fps.mjs, con seis cortinas fijas en la batalla de 1080p: 57,7 cuadros por segundo, contra 57,4 sin ellas (tres mediciones de cada una). No se midió en un celular real.
+
+## Neblina · 26 de diciembre de 2026
+
+Los mismos planes automáticos, antes y después de sumar la neblina:
+
+| Mapa y nivel | Antes | Con neblina |
+|---|---:|---:|
+| Valle, Normal, con asalto | 6 de 6 | 6 de 6 |
+| Valle, Difícil, con asalto | 6 de 6 | 6 de 6 |
+| Valle, solo defender, ambos niveles | 0 de 12 | 0 de 12 |
+| Cordillera, Normal, grupos de 6 a 10, semillas 0, 2 y 4 | 12 de 15 | 9 de 15 |
+
+Cordillera quedó algo más difícil. Las tres semillas tienen neblina el segundo día. No hay un patrón por tamaño: con neblina ganaron siempre los grupos de seis y de diez, y una de tres veces los de siete, ocho y nueve. cordillera.test.js pasó a ataques de a diez.
+
+Un principiante que casi no se defiende pierde la capital a la misma hora que antes: cerca de 435 s en Normal y 304 s en Difícil. La primera versión, con neblina desde las 5, la adelantaba hasta 90 s en Difícil porque coincidía con el primer ataque. Por eso empieza a las 7 y el centro cívico conserva más alcance.
+
+neblina.test.js cubre horario, alcance, visión, reacción rival y guardado. neblina-check.mjs la recorre en computadora y en 844 × 390. fps.mjs, con la batalla de 1080p a las 11 h del segundo día: 58,1 cuadros por segundo con neblina y 58,8 en la versión anterior (dos mediciones de cada una). No se midió en un celular real.
+
 ## Recursos y licencias
 
 Se cotejaron los textos LICENSE instalados con [LICENCIAS.txt](LICENCIAS.txt). Three.js usa MIT, Lucide ISC con avisos MIT de Feather y Barlow y Barlow Condensed SIL OFL 1.1. Los avisos se distribuyen también dentro de Jugar.html. Las mallas, panorámicas, texturas y efectos nuevos se construyen por código. Los dos conceptos generados para este proyecto sólo se distribuyen como referencias en el visor. No se incorporaron recursos de Afterlight ni de otros videojuegos. No se instalaron herramientas adicionales en esta etapa.

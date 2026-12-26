@@ -255,8 +255,8 @@ export function createAudio(ctx,createRadio){
   const keep=new Set()
   const burning=[]
   for(const fire of fires){
-   const age=elapsed-fire.start,dist=Math.hypot(fire.x-f.x,fire.z-f.z)
-   if(age<6.8&&dist<30)burning.push({fire,age,dist})
+   const age=elapsed-(fire.lit??fire.start),dist=Math.hypot(fire.x-f.x,fire.z-f.z)
+   if(age>=0&&age<6.8&&dist<30)burning.push({fire,age,dist})
   }
   burning.sort((a,b)=>a.dist-b.dist)
   for(const {fire,age} of burning.slice(0,3)){
@@ -309,6 +309,7 @@ export function createAudio(ctx,createRadio){
    return
   }
   if(hits.size>=18)return
+  if(e.type==='smoke'){play('mortar',e,.3).src.playbackRate.value=.6;return}
   if(e.type==='blast'){play('boom',e,.5,false,.02).src.playbackRate.value=1.3;return}
   if(e.type==='build')play('work',e,.16)
   if(e.type==='hammer'&&hits.size<12)play('work',e,.11)

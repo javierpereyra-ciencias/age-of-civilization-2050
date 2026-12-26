@@ -3,6 +3,7 @@ import * as T from 'three'
 import {probeField} from './probes.js'
 import {industry} from './industry.js'
 import {wrecks} from './wrecks.js'
+import {smokes} from './smoke.js'
 import {weather} from './weather.js'
 import {mortars} from './mortar.js'
 import {missiles} from './missile.js'
@@ -11,7 +12,7 @@ import {district} from './district.js'
 import {terrain} from './terrain.js'
 import {model,modelLight} from './models.js'
 import {environment,optics,profiles} from './optics.js'
-import {defs,hidden,isSource,hammerTime,strikeRules,fallout,airborne} from './sim.js'
+import {defs,hidden,cover,reach as weaponReach,isSource,hammerTime,strikeRules,fallout,airborne} from './sim.js'
 import {river,mountain,bridge,halfWidth,size,bases,cordillera,delta,water,crossings} from './world.js'
 
 export const colors=['#56ffd1','#ff554d','#cc83ff']
@@ -28,7 +29,9 @@ export function createView(g){
  renderer.shadowMap.type=T.PCFShadowMap
  renderer.shadowMap.autoUpdate=false
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(39,1,.3,240)
- const debris=wrecks(scene),climate=weather(scene),shells=mortars(scene),bodies=fallen(scene),nukes=missiles(scene)
+ const debris=wrecks(scene),climate=weather(scene),shells=mortars(scene),bodies=fallen(scene),nukes=missiles(scene),screens=smokes(scene)
+ // Minas sin descubrir y tropas rivales tapadas por el humo: no se dibujan ni se pueden elegir.
+ const unseen=e=>hidden(e)||g.concealed(e)
  const reach={blast:strikeRules.radius,fallout:fallout.strike.radius,time:fallout.strike.time}
  let striking=false
  const sky=new T.HemisphereLight(0xe5f7ff,0xffefce,1.8),sun=new T.DirectionalLight(0xffedcf,2.1)
@@ -46,7 +49,7 @@ export function createView(g){
  const focus={x:29,z:bases[0].z,a:.55,d:39}
  const items=new Map(),ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0)
  const layer=document.querySelector('#bars'),visibleBars=[],placed=[],anchor=new T.Vector3()
- const heights={hq:10.8,factory:4,lab:4,house:3,solar:1.3,wind:7.7,hydro:2.4,nuclear:3.5,silo:3.7,mine:.3,tower:4.5,turret:1.49,
+ const heights={hq:10.8,factory:4,lab:4,house:3,solar:1.3,wind:7.7,hydro:2.4,nuclear:3.5,silo:3.7,mine:.3,tower:5,turret:1.49,
   worker:1.15,tank:1.4,heli:1.2,plane:1.5,para:1.32,drone:.55,boat:2.36,bridge:1.5,soldier:1.32,gunner:1.5,architect:1.36,engineer:1.36,geologist:1.36}
  let allBars=false
  function toggleBars(on=!allBars){return allBars=on}
@@ -121,7 +124,7 @@ export function createView(g){
   if(type!=='turret'&&type!=='tower'&&type!=='gunner')return
   coverage.visible=true
   coverage.position.set(x,.145,z)
-  coverage.scale.setScalar(defs[type].range)
+  coverage.scale.setScalar(weaponReach(type,g.weather.fog))
   coverage.material.color.set(color)
  }
  const soil=new T.DodecahedronGeometry(1),earth=new T.MeshStandardMaterial({color:0x945b36,flatShading:true})
@@ -179,7 +182,14 @@ export function createView(g){
     from.x+=defs.turret.radius*(1.085*Math.sin(a)+side*Math.cos(a))
     from.z+=defs.turret.radius*(1.085*Math.cos(a)-side*Math.sin(a))
     from.y=defs.turret.radius*.621
-   }else if(e.weapon==='tower')from.y=3.65
+   }else if(e.weapon==='tower'){
+    // Boca de los cañones: alterna de lado y sigue la elevación hacia el blanco.
+    const i=items.get(e.fromId),a=Math.atan2(e.tx-e.x,e.tz-e.z),side=e.round%2?.72:-.72
+    const pitch=Math.max(-.15,Math.min(1.25,Math.atan2(to.y-3.76,Math.max(.1,Math.hypot(e.tx-e.x,e.tz-e.z)))))
+    if(i){i.lift=pitch;i.shotAt=start}
+    const reach=1.9*Math.cos(pitch)
+    from.set(e.x+reach*Math.sin(a)+side*Math.cos(a),3.76+1.9*Math.sin(pitch),e.z+reach*Math.cos(a)-side*Math.sin(a))
+   }
    for(const k of ['x','y','z'])to[k]+=(Math.random()-.5)*spread
    // Cada bala es un trazo corto que viaja. Los cañones usan uno más largo y otro fogonazo.
    const heavy=['tank','tower'].includes(e.weapon)
@@ -262,7 +272,7 @@ export function createView(g){
   while(o&&!o.userData.entity)o=o.parent
   if(o)return o.userData.entity
   const p=ground(x,y)
-  return g.entities.find(e=>e.type!=='bridge'&&!hidden(e)&&Math.hypot(e.x-p.x,e.z-p.z)<=defs[e.type].radius)||
+  return g.entities.find(e=>e.type!=='bridge'&&!unseen(e)&&Math.hypot(e.x-p.x,e.z-p.z)<=defs[e.type].radius)||
     (delta?g.entities.find(e=>e.type==='bridge'&&Math.abs(e.z-p.z)<3&&Math.abs(e.x-p.x)<21):undefined)
  }
  function project(e,offset=0){
@@ -295,6 +305,9 @@ export function createView(g){
    const way=g.blow(z.until-g.time)
    m.beginPath();m.moveTo(2*z.x,2*z.z);m.lineTo(2*(z.x+way.x),2*(z.z+way.z));m.stroke()
   }
+  for(const c of g.clouds)if(!c.ember){
+   m.fillStyle='#d5dde088';m.beginPath();m.arc(2*c.x,2*c.z,2*cover(c,g.time),0,7);m.fill()
+  }
   for(const o of g.missiles){
    const u=clamp((g.time-o.start)/(o.at-o.start),0,1)
    m.strokeStyle='#ff5a3c';m.lineWidth=2
@@ -306,7 +319,7 @@ export function createView(g){
    m.beginPath();m.arc(2*river(focus.viaZ),2*focus.viaZ,12,0,7);m.stroke();m.restore()
   }
   for(const e of g.entities){
-   if(e.type==='bridge'||hidden(e))continue
+   if(e.type==='bridge'||unseen(e))continue
    if(e.type==='boat'){
     m.beginPath();m.arc(2*e.x,2*e.z,7,0,7)
     m.lineWidth=2;m.strokeStyle='#fff';m.stroke()
@@ -320,6 +333,7 @@ export function createView(g){
    // Las fuentes rivales llevan un núcleo amarillo para planear el corte de energía.
    if(e.team>0&&isSource(e.type)){m.fillStyle='#ffe45c';m.beginPath();m.arc(2*e.x,2*e.z,2,0,7);m.fill()}
   }
+  if(g.weather.fog>.05){m.fillStyle='rgba(214,224,230,'+.2*g.weather.fog+')';m.fillRect(0,0,mini.width,mini.height)}
   m.beginPath()
   for(const [x,y] of [[0,0],[innerWidth,0],[innerWidth,innerHeight],[0,innerHeight]]){
    const p=ground(x,y);m.lineTo(p.x*2,p.z*2)
@@ -356,7 +370,7 @@ export function createView(g){
   const amber=neutral?0:low*low*Math.min(1,l*3)
   const night=1-l
   modelLight(l)
-  const air=intro||neutral?{cloud:0,rain:0,wind:.35}:g.weather,cover=air.cloud
+  const air=intro||neutral?{cloud:0,rain:0,wind:.35}:g.weather,cover=air.cloud,mist=air.fog||0
   climate.update(t,air,{x,z},l,profile.id==='rendimiento')
   const bolt=Math.max(climate.glow(t),1.6*nukes.glow(t))*(intro?0:1)
   renderer.toneMappingExposure=neutral?1:.99+.38*night
@@ -380,6 +394,13 @@ export function createView(g){
   scene.fog.color.setRGB(.54,.72,.87).lerp(temp.setRGB(.9,.55,.32),amber).lerp(temp.setRGB(.032,.067,.15),night)
   scene.fog.color.lerp(temp.setRGB(.37,.42,.47).multiplyScalar(.12+.88*l),cover*.82)
   scene.fog.color.lerp(temp.setRGB(.78,.45,.5),dawn*.55).lerp(temp.setRGB(.85,.34,.13),dusk*.55)
+  // Neblina suave: se lee el terreno cercano y lo lejano se pierde de a poco.
+  if(mist>0){
+   scene.fog.near+=(d*.62-scene.fog.near)*mist
+   scene.fog.far+=(d+52-scene.fog.far)*mist
+   scene.fog.color.lerp(temp.setRGB(.6,.65,.69).multiplyScalar(.14+.86*l),.85*mist)
+   sun.intensity*=1-.45*mist
+  }
   if(bolt>0)scene.fog.color.lerp(temp.setRGB(.62,.7,.85),bolt*.5)
   scene.background.copy(scene.fog.color)
   if(t-shadowTime>profile.interval||shadowTime<0||Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>4){
@@ -393,7 +414,7 @@ export function createView(g){
   }
   if(delta)update.setBridges(g.entities.filter(e=>e.type==='bridge').map(e=>e.z))
   // Sin sombra ni hueco en la vegetación: nada delata una mina rival sin descubrir.
-  const shown=g.entities.filter(e=>!hidden(e))
+  const shown=g.entities.filter(e=>!unseen(e))
   update(t,shown,l,air.wind);urban(shown,l,t,g.teams,air.wind);steam(t,l,g.entities,canvas.height)
   for(const [id,i] of items)if(!g.entities.includes(i.e)){
    if(i.mound)scene.remove(i.mound)
@@ -402,6 +423,13 @@ export function createView(g){
   }
   visibleBars.length=0
   coverage.visible=false
+  if(shown.length<g.entities.length){
+   const seen=new Set(shown)
+   for(const i of items.values())if(!seen.has(i.e)){
+    i.mesh.visible=i.ring.visible=false
+    if(i.bar)i.bar.hidden=true
+   }
+  }
   let n=0
   for(const e of shown){
    let i=items.get(e.id)
@@ -436,6 +464,16 @@ export function createView(g){
    if(e.type==='para')mesh.userData.chute(e.fall>0?1-e.fall/airborne.fall:1)
    if(e.type==='silo')mesh.userData.load(e.armed?1:.85*(e.queue[0]?.progress||0))
    if(e.type==='turret')mesh.userData.aim(e.yaw)
+   else if(e.type==='tower'){
+    // Con un blanco apunta. Sin blanco, vuelve a la elevación de espera y vigila de lado a lado.
+    const busy=t-(i.shotAt??-9)<2.5,dt=Math.min(.1,Math.max(0,t-(i.seen??t))),k=1-Math.exp(-dt*(busy?14:1.6))
+    const yaw=busy?e.yaw:e.yaw+.7*Math.sin(t*.45+e.id),pitch=busy?i.lift:.35
+    i.seen=t
+    i.turn??=yaw;i.pitch??=pitch
+    i.turn+=Math.atan2(Math.sin(yaw-i.turn),Math.cos(yaw-i.turn))*k
+    i.pitch+=(pitch-i.pitch)*k
+    mesh.userData.aim(i.turn,i.pitch)
+   }
    else mesh.rotation.y=e.type==='hydro'?Math.sign(river(e.z)-e.x)*Math.PI/2:e.team<0?e.id*2.39996:e.yaw
    mesh.scale.y=mesh.scale.x*(.1+.9*e.progress)
    mesh.visible=cam.position.distanceToSquared(mesh.position)<(intro?15500:20000)
@@ -484,6 +522,7 @@ export function createView(g){
   field.refresh(t,shown,dir,sun,l,profile.id==='rendimiento')
   debris.update(t,canvas.height)
   shells.update(t,canvas.height,l);bodies.update(t)
+  screens.update(t,g.time,g.clouds,canvas.height,l)
   nukes.update(t,g.time,g.missiles,g.zones,striking&&!photo?ground(mouse.x,mouse.y):null,reach,canvas.height,l,g.entities.filter(e=>e.task==='clean'&&e.swing>0),g.blow)
   reflectRiver(renderer,scene,cam,profile,t)
   post.render(scene,cam,d)

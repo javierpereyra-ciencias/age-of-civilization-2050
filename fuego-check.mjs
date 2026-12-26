@@ -57,6 +57,10 @@ try{
   await step(4100)
   await shot(kind+'-humo')
   await step(1400)
+  // Con el fuego apagado el casco sigue humeando unos segundos más.
+  assert.equal((await state()).wrecks.length,1)
+  await shot(kind+'-casco')
+  await step(7700)
   assert.equal((await state()).wrecks.length,0)
   await page.waitForFunction(()=>!JSON.parse(window.render_game_to_text()).audio.sources.includes('fire'))
   await shot(kind+'-final')
