@@ -74,7 +74,9 @@ try{
  assert.ok((await state()).camera.d>39&&(await state()).camera.a<.55)
  await moveMap(94,28,'right');await moveMap(94,28);await skip(8500);await shot('attack')
  await skip(40000);await key('Space');await shot('night')
- await skip(600000);await shot('end')
+ await skip(600000)
+ if((await state()).mode==='recovery'){await page.click('[data-act=close]');await skip(600000)}
+ await shot('end')
  assert.equal((await state()).winner,-1)
  await page.click('[data-act=restart]');await page.waitForSelector('#start')
  assert.equal((await state()).mode,'intro')

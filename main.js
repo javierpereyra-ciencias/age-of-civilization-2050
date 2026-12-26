@@ -166,6 +166,15 @@ function popup(kind){
  modal=kind;keys.clear();cancelDrag();$('#tip').hidden=true
  $('#overlay').hidden=!kind
  if(!kind)return
+ if(kind==='recovery'){
+  const engineers=own('engineer').length
+  const sources=own().filter(e=>e.progress===1&&isSource(e.type)).length
+  $('article').innerHTML='<small>Combate en pausa</small><h2>Cayó tu centro cívico</h2>'+
+   '<p>Seguís en pie con <b>'+engineers+(engineers===1?' ingeniero':' ingenieros')+' y '+sources+(sources===1?' fuente de energía':' fuentes de energía')+'</b>. Protegé al menos uno de cada tipo hasta terminar la obra.</p>'+
+   '<p>Elegí un terreno seguro. El combate se reanuda al colocar el edificio o cancelar. Reconstruir es gratis y lleva '+defs.hq.time+' segundos de trabajo.</p>'+
+   '<button class="primary" data-act="rebuild">Elegir ubicación</button><button data-act="close">Seguir al mando</button>'
+  return
+ }
  const help=kind==='help',pause=kind==='pause'
  const title=help?'Cómo jugar':pause?'Partida en pausa':g.winner===0?'Victoria de Austral':'Derrota de Austral'
  $('article').innerHTML='<small>Age of Civilization · 2050</small><h2>'+title+'</h2>'+
@@ -236,6 +245,7 @@ resume.onclick=()=>{
  if([x,z,a,d].every(Number.isFinite))Object.assign(f,{x,z,a,d,viaZ})
  Object.assign(groups,past.groups)
  begin()
+ if(team.recovering&&!own('hq').length)return popup('recovery')
  notify('Partida recuperada · '+Math.floor(g.time/60)+' min')
 }
 const canRoute=()=>(cordillera||delta)&&selected.some(id=>{
@@ -244,6 +254,7 @@ const canRoute=()=>(cordillera||delta)&&selected.some(id=>{
 })
 const routeName=()=>['Auto',...crossingNames][crossings.indexOf(f.viaZ)+1]
 function action(a){
+ if(a==='rebuild'&&modal==='recovery'){popup('');return action('recover')}
  if(a==='next'&&g.winner===0&&!delta)return scenario(nextMap)
  if(a==='quality'){v.quality();draw();return popup('pause')}
  if(a==='restart')return location.reload()
@@ -425,7 +436,7 @@ function hud(){
  recover.hidden=!team.recovering
  $('#goal').hidden=team.recovering
  if(team.recovering){
-  const msg=rebuilding?'Centro cívico en obra · '+pct(rebuilding.progress):'Sin capital · Reconstruir gratis'
+  const msg=build==='hq'?'En pausa · Marcá el terreno':rebuilding?'Centro cívico en obra · '+pct(rebuilding.progress):'Sin capital · Reconstruir gratis'
   if(recover.textContent!==msg)recover.textContent=msg
   recover.title='Protegé al último ingeniero y mantené una fuente de energía en pie'
  }
@@ -718,6 +729,7 @@ window.onkeydown=e=>{
  if(e.repeat)return
  const k=e.key.toLowerCase()
  if(k==='f')return document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})
+ if(modal==='recovery')return
  if(modal){if(modal!=='end'&&['escape','p','h'].includes(k))popup('');return}
  if(k==='h')return popup('help')
  if(!active())return
@@ -785,9 +797,14 @@ function tick(dt){
   const c=Math.cos(f.a),s=Math.sin(f.a)
   f.x=clamp(f.x+(dx*c+dz*s)*dt*f.d*.68,5,size-5)
   f.z=clamp(f.z+(-dx*s+dz*c)*dt*f.d*.68,5,size-5)
+  // Al reconstruir se puede explorar el mapa sin consumir tiempo de combate.
+  if(team.recovering&&build==='hq'){elapsed-=dt;return}
   acc+=dt
   const wasRecovering=team.recovering
-  while(acc>=.05){g.step(.05);acc-=.05}
+  while(acc>=.05){
+   g.step(.05);acc-=.05
+   if(g.winner!==null||team.recovering!==wasRecovering){acc=0;break}
+  }
   mixer?.update(f,g.entities,river(f.z),g,mountain,v.fires,elapsed)
   if(team.demand>team.power&&!lowPower&&g.time>=nextPower){
    mixer?.say('power',2)
@@ -829,7 +846,11 @@ function tick(dt){
   for(const e of events)if(e.type==='alert'&&e.voice==='defiendan')reportDefense(e)
   answerDefense(events)
   if(team.recovering!==wasRecovering&&g.winner===null){
-   notify(team.recovering?'¡Seguimos en pie! Protegé al ingeniero y una fuente de energía':'Centro cívico recuperado')
+   if(team.recovering){
+    build=null;aim=false;war=false
+    $('#toast').hidden=true
+    popup('recovery')
+   }else notify('Centro cívico recuperado')
    hud()
   }
   if(g.time>=nextSave)keep()

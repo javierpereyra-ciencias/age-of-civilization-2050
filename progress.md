@@ -5,7 +5,15 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 **Abrir [Jugar.html](Jugar.html) en Chrome o Edge de escritorio.** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
-### Versión jugable · Entrada con música
+### Versión local · Caída de la capital
+
+Se registró la versión local anterior en 5bca77e. La partida seguía avanzando durante la oportunidad de reconstruir. Ahora, al perder el centro cívico, se detiene en el mismo paso de simulación. Si no se cumplen las condiciones de recuperación se muestra la derrota y el motivo. Con al menos un ingeniero y una fuente terminada, el panel en pausa muestra cuántos quedan. Elegir ubicación mantiene el reloj detenido mientras se explora el mapa. Colocar la obra, cancelar o elegir Seguir al mando reanuda la simulación. La recuperación sigue siendo exclusiva de Austral.
+
+Pasaron las 78 pruebas de simulación y los recorridos de recuperación, guardado, radio, check.mjs y client.js. En Chrome se verificaron 30 segundos sin avance en el panel y otros 30 durante la elección del terreno, obra completa, derrota directa y continuación manual. Capturas locales en output/dialogo/resistencia.jpg y resistencia-movil.jpg. Jugar.html y publicar/index.html tienen SHA-256 A9500E422C620D3F56C7EAB73E31F78DD5574D6A9E2CE60E23BDB54215AC6677. Sin publicación remota en esta etapa.
+
+**Siguiente mejora propuesta.** Aprovechar los avisos de defensa para marcar el ataque en el minimapa y saltar a esa posición al pulsar la alerta, sin cambiar la selección. Después, permitir que el jugador asigne un punto de reunión a los refuerzos y evaluar desembarcos rivales en el Delta. Pendiente de implementación.
+
+### Etapa anterior · Entrada con música
 
 El usuario avisó que la portada arrancaba muda. Los navegadores bloquean el sonido hasta el primer toque. Si eso pasa, #enter pide ese toque y la portada aparece ya con música; si el navegador lo permite, no se muestra. Los demás recorridos abren Chrome con sonido permitido y musica-check.mjs prueba los dos casos.
 

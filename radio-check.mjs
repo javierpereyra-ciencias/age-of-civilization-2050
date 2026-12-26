@@ -61,6 +61,10 @@ try{
  }
  assert.ok(shout,'La central debe avisar al recibir daño una estructura')
  await page.evaluate(()=>window.advanceTime(900000))
+ if(await page.locator('[data-act=rebuild]').isVisible()){
+  await page.click('[data-act=close]')
+  await page.evaluate(()=>window.advanceTime(900000))
+ }
  await waitRadio({last:'loss'})
  assert.deepEqual(errors,[],'Se detectaron errores o intentos de conexión')
  console.log('Radio sin conexión verificada. Obrero, repetición, pausa, silencio y movimiento.')

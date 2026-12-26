@@ -82,6 +82,7 @@ try{
  await page.waitForSelector('[data-map=valle][aria-pressed=true]')
  await page.click('#resume')
  s=await step(480000)
+ if(s.mode==='recovery'){await page.click('[data-act=close]');s=await step(480000)}
  assert.equal(s.winner,-1)
  assert.equal(await stored('valle'),null)
  await page.reload()
