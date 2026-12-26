@@ -3,9 +3,15 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 ## Punto de continuidad · 25 de diciembre de 2026
 
-**Abrir [Jugar.html](Jugar.html) en Chrome o Edge de escritorio.** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
+**Para iniciar con música automática en Windows, abrir [Jugar con musica.cmd](Jugar%20con%20musica.cmd) junto a [Jugar.html](Jugar.html).** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
-### Versión local · Geólogos y yacimientos
+### Versión local · Música automática en Windows
+
+El lanzador abre Chrome o Edge en modo aplicación con reproducción automática y un perfil exclusivo en %LocalAppData%\ProyectoAustral\Juego. Las partidas del navegador habitual siguen allí y no se copian. El HTML conserva el inicio directo y el parlante indica si falta activar la música. Volumen de portada al 78 %. Se corta al iniciar o continuar.
+
+Se verificó el comando generado en Windows sin lanzar la ventana y se probó el HTML sin conexión con musica-check.mjs en Chrome con ambas políticas de reproducción, señal, silencio, bucle, inicio y continuación. Pendiente comprobar la salida de los parlantes del equipo y el navegador integrado, que impidió inspeccionar el archivo local. SHA-256 de Jugar.html y publicar/index.html DAE28FFA42030D594C63BFB3C982852AA301D69A7D40A6CC27C2E34616AC1937. Sin publicación remota.
+
+### Versión anterior · Geólogos y yacimientos
 
 El centro cívico forma geólogos por 90 de metal. Exploran al salir o al llegar a la zona marcada, fuera de los barrios iniciales. Excavan con pico durante 12 s, alternan metal (600) y cristal (350) y descansan 120 s. Hay hasta tres vetas nuevas activas por ciudad. Son neutrales, se agotan y se extraen con mineros. La orden Detener cancela la tarea y otra de movimiento la reactiva.
 

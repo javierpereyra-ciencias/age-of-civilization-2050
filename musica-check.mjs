@@ -26,10 +26,17 @@ await Promise.all([false,true].map(async auto=>{
   for(const id of ['#intro','#start','#level','[data-map=valle]'])assert.ok(await page.locator(id).isVisible())
   await page.waitForTimeout(1300)
   await page.screenshot({path:'output/entrada-'+(auto?'escritorio':'celular')+'.jpg'})
-  if(!auto)await page.click('#intro .eyebrow')
+  if(!auto){
+   assert.ok(await page.evaluate(()=>track.paused))
+   await page.getByRole('button',{name:'Activar música'}).click()
+  }
   await page.waitForFunction(()=>track.currentTime>.12&&!track.paused)
   assert.ok(await page.locator('#start').isVisible())
+  await page.getByRole('button',{name:'Silenciar música'}).click()
   await page.click('#level')
+  assert.ok(await page.evaluate(()=>track.paused))
+  await page.getByRole('button',{name:'Activar música'}).click()
+  await page.waitForFunction(()=>!track.paused)
   await page.click('#intro .eyebrow')
   const peak=await page.evaluate(async()=>{
    const ctx=new AudioContext(),analyser=ctx.createAnalyser()

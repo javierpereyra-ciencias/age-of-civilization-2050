@@ -37,21 +37,38 @@ const canvas=$('#world'),mini=$('#mini'),keys=new Set(),groups={},mouse={x:0,y:0
 let mode='intro',modal='',selected=[1],build=null,drag=null,sound=true,mixer,elapsed=0,acc=0,lastUI='',timer
 // La música solo existe en la portada. El audio del combate usa otro canal.
 const music=new Audio(introTrack)
-let introClosed=false
+const portadaAudio=$('#portadaAudio')
+let introClosed=false,quiet=false
+function musicStatus(playing){
+ const label=playing?'Silenciar música':'Activar música'
+ portadaAudio.title=label
+ portadaAudio.setAttribute('aria-label',label)
+ portadaAudio.setAttribute('aria-pressed',String(playing))
+ portadaAudio.innerHTML=icon(playing?Volume2:VolumeX)+(playing?'':label)
+}
+musicStatus(false)
+music.addEventListener('playing',()=>musicStatus(!quiet&&!introClosed&&!music.paused))
+music.addEventListener('pause',()=>musicStatus(false))
+portadaAudio.onclick=()=>{
+ quiet=!music.paused
+ if(quiet)music.pause()
+ else playMusic()
+}
 music.preload='auto'
 music.loop=true
-music.volume=.58
+music.volume=.78
 const introGestures=new AbortController()
 function playMusic(){
- if(introClosed||document.hidden||!music.paused)return
+ if(introClosed||quiet||document.hidden||!music.paused)return
  music.play().catch(error=>{
+  if(music.paused)musicStatus(false)
   if(!['NotAllowedError','AbortError'].includes(error.name))console.warn('Audio de portada',error.name)
  })
 }
 // La portada se muestra aunque el navegador espere una interacción para sonar.
 for(const event of ['pointerdown','pointerup','click','keydown']){
  document.addEventListener(event,e=>{
-  if(!e.target.closest?.('#start,#resume'))playMusic()
+  if(!e.target.closest?.('#start,#resume,#portadaAudio'))playMusic()
  },{capture:true,signal:introGestures.signal})
 }
 document.addEventListener('visibilitychange',()=>{

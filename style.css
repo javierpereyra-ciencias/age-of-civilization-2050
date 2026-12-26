@@ -198,3 +198,8 @@ body:not(.touch) #quick [data-act=area]{display:none}
 #recover:hover{background:#58360f}
 @media(max-height:560px){#recover{top:53px;left:6px;font-size:12px;padding:7px}}
 @media(max-width:600px) and (orientation:portrait){#recover{top:calc(max(8px,env(safe-area-inset-top)) + 100px);font-size:13px}}
+
+#portadaAudio{margin-left:auto;display:flex;align-items:center;justify-content:center;gap:7px;padding:9px 12px;min-height:40px;background:#061923dc;color:var(--mint);border:1px solid #5ff7cb66;font-size:14px;letter-spacing:normal}
+#portadaAudio:hover,#portadaAudio:focus-visible{border-color:var(--mint)}
+#portadaAudio svg{width:19px;height:19px;pointer-events:none}
+@media(max-width:400px){#intro .brand{letter-spacing:1px;gap:8px;font-size:11px}#portadaAudio{font-size:12px;padding:8px}}
