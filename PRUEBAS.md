@@ -64,6 +64,21 @@ En el Valle, un mismo plan automático con asalto de 12 blindados se comparó co
 
 El plan con misil no ataca hasta el primer impacto. Es una muestra chica y un plan rígido: indica que el misil no acorta la partida, no cuánto rinde en manos de una persona.
 
+### Revisión en Difícil, con minas rivales
+
+La tabla anterior sugería que en Difícil el misil no llega. La causa era el plan: gastaba en el silo y no atacaba hasta el impacto. `misil-balance.mjs` separa los casos. Doce semillas en Difícil, con los valores actuales salvo la última fila:
+
+| Plan | Victorias | Mediana de las victorias | Lanzamiento |
+|---|---:|---:|---|
+| Esperar al misil para atacar | 4 de 12 | 439 s | 373 a 375 s, en 4 partidas |
+| Atacar sin esperar y lanzar cuando está listo | 11 de 12 | 394 s | 365 a 395 s, en 10 partidas |
+| Igual, sin lanzarlo | 11 de 12 | 413 s | — |
+| Atacar y lanzar, con misil de 300 / 225 y 75 s | 11 de 12 | 373 s | 337 a 343 s, en 11 partidas |
+
+Con ese misil más barato, esperar tampoco mejoró: 3 de 12. Tampoco alcanzó armarlo en 45 s (0 de 3). Un plan que solo se defiende, sin silo, perdió las 6 partidas en cada nivel. Por eso **los valores no cambiaron**: el misil acorta el final en Difícil, no aumenta las victorias y no reemplaza al ejército. En Normal, atacar sin esperar suele ganar antes de tenerlo listo.
+
+Las semillas producen partidas parecidas entre sí, así que las diferencias de pocos segundos no son concluyentes.
+
 ## Minas antitanque · 26 de diciembre de 2026
 
 mina.test.js cubre activación por peso, daño, paso libre, descubrimiento, topes, uso rival y guardado. `node mina-check.mjs` prueba la colocación en serie y las minas ocultas en Chrome.
@@ -94,6 +109,12 @@ Medición en la simulación, con ingenieros sanos que parten a 2 del borde:
 | 3 | 19 s, les queda 74 % | 15 s, les queda 80 % |
 
 No se midió su efecto en partidas completas.
+
+## Nube con viento · 26 de diciembre de 2026
+
+nube.test.js cubre rumbo, velocidad, giro gradual, pronóstico, zonas liberadas y alcanzadas, limpieza en movimiento y guardado. misil-check.mjs comprueba en Chrome el texto del viento y el avance de la nube.
+
+En 60 partidas simuladas, la zona de un misil recorrió de 8,7 a 16,7 en 2 minutos, con mediana de 15. El lugar final se apartó del pronóstico 7,5 de mediana y 11,8 como máximo. El asalto con misil en Difícil mantuvo 11 victorias de 12.
 
 ## Recursos y licencias
 

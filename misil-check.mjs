@@ -74,12 +74,13 @@ async function desktop(){
  await page.click('[data-act=nuke]')
  await page.mouse.move(980,260)
  await step(50)
+ assert.match(await page.locator('.info').innerText(),/El viento la lleva al (norte|sur|este|oeste|noreste|noroeste|sudeste|sudoeste)\./)
  await shot('blanco')
  await page.mouse.click(980,260)
  s=await step(900)
  assert.equal(s.missiles.length,1)
  assert.equal(find(s,'silo').armed,false)
- const {tx,tz}=s.missiles[0]
+ const {tx,tz,at}=s.missiles[0]
  await shot('despegue')
  // La cámara va al blanco con un clic en el minimapa.
  const box=await page.locator('#mini').boundingBox()
@@ -97,9 +98,11 @@ async function desktop(){
  s=await step(12000)
  assert.equal(s.mushrooms,0)
  await shot('radiacion')
+ const [cloud]=s.zones,{heading}=s.weather,dx=cloud.x-tx,dz=cloud.z-tz
+ assert.ok(Math.hypot(dx,dz)>.5&&Math.cos(heading)*dx+Math.sin(heading)*dz>.9*Math.hypot(dx,dz),'la nube sigue al viento')
  s=await step(108000)
  assert.equal(s.mode,'play')
- assert.equal(s.zones.filter(z=>z.x===tx&&z.z===tz).length,0)
+ assert.equal(s.zones.filter(z=>Math.abs(z.start-at)<.2).length,0)
  assert.deepEqual(errors,[])
  console.log('Escritorio: armado, cancelación, lanzamiento, impacto y radiación verificados')
 }
@@ -114,6 +117,7 @@ async function mobile(){
   await shot(name+'-panel')
   await page.tap('[data-act=nuke]')
   assert.ok((await step(50)).nuke)
+  await shot(name+'-blanco')
   await page.touchscreen.tap(width*.55,height*.36)
   s=await step(300)
   assert.equal(s.missiles.length,1)

@@ -15,20 +15,20 @@ export function weather(scene){
  const geometry=new T.BufferGeometry()
  geometry.setAttribute('position',new T.BufferAttribute(seeds,3))
  geometry.setAttribute('tail',new T.BufferAttribute(tail,1))
- const uniforms={fall:{value:0},drift:{value:0},center:{value:new T.Vector2()},slant:{value:0},alpha:{value:0},tint:{value:new T.Color()}}
+ const uniforms={fall:{value:0},drift:{value:new T.Vector2()},heading:{value:new T.Vector2(1,0)},center:{value:new T.Vector2()},slant:{value:0},alpha:{value:0},tint:{value:new T.Color()}}
  const drops=new T.LineSegments(geometry,new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,
   vertexShader:`
   attribute float tail;
-  uniform float fall,drift,slant;
-  uniform vec2 center;
+  uniform float fall,slant;
+  uniform vec2 center,drift,heading;
   varying float fade;
   void main(){
    float speed=.85+.3*fract(position.x*37.);
    float y=fract(position.y-fall*speed)*${TOP.toFixed(1)};
-   vec2 p=position.xz*${AREA.toFixed(1)}+vec2(drift,drift*.4);
+   vec2 p=position.xz*${AREA.toFixed(1)}+drift;
    // Repetición en torno al foco: la cortina acompaña a la cámara sin saltos.
    p=center+mod(p-center+${(AREA/2).toFixed(1)},${AREA.toFixed(1)})-${(AREA/2).toFixed(1)};
-   vec3 world=vec3(p.x,y,p.y)+tail*vec3(-slant*.9,.95,-slant*.36);
+   vec3 world=vec3(p.x,y,p.y)+tail*vec3(-slant*heading.x,.95,-slant*heading.y);
    fade=(1.-.7*tail)*(1.-smoothstep(${(AREA*.36).toFixed(1)},${(AREA*.5).toFixed(1)},distance(p,center)));
    gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
   }`,
@@ -55,8 +55,10 @@ export function weather(scene){
    const dt=Math.min(.2,Math.max(0,t-last));last=t
    turbine+=dt*(.75+.72*sky.wind)
    uniforms.fall.value=(uniforms.fall.value+dt*(.78+.25*sky.wind))%1000
-   uniforms.drift.value-=dt*sky.wind*7
-   uniforms.slant.value=-sky.wind*.55
+   // La lluvia cae inclinada hacia donde sopla el viento.
+   uniforms.heading.value.set(Math.cos(sky.heading||0),Math.sin(sky.heading||0))
+   uniforms.drift.value.addScaledVector(uniforms.heading.value,dt*sky.wind*7.5)
+   uniforms.slant.value=sky.wind*.53
    uniforms.center.value.set(focus.x,focus.z)
    uniforms.alpha.value=(.24+.3*day)*Math.min(1,sky.rain*1.5)
    uniforms.tint.value.setRGB(.5,.6,.72).multiplyScalar(.55+.75*day)

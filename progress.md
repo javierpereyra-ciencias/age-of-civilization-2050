@@ -5,11 +5,19 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 **Para iniciar con música automática en Windows, abrir [Jugar.cmd](Jugar.cmd) junto a [Jugar.html](Jugar.html).** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
+### Versión local · Nube radiactiva con viento
+
+La radiación avanza con el viento, que ahora tiene rumbo. La puntería y el minimapa muestran el recorrido previsto y los ingenieros siguen a la nube. Detalles en README.md, TECNICA.md y PRUEBAS.md. Pasaron las 113 pruebas de npm test y los recorridos de navegador. SHA-256 de Jugar.html FF1329D29B722FC28568626B9AE04DF0E77ADC174825C8D974272D943796F1D4. Sin publicación remota.
+
+### Medición local · Misil en Difícil
+
+Se volvió a medir con minas y doce semillas mediante misil-balance.mjs. El misil llega y acorta el final si el jugador sigue atacando; falla el plan que lo espera sin atacar. Un misil más barato y rápido no cambió las victorias, así que los valores quedaron igual. Sin cambios en el juego ni en Jugar.html. Resultados en PRUEBAS.md.
+
 ### Versión local · Descontaminación con ingenieros
 
 Los ingenieros limpian la radiación si reciben la orden, a cambio de vida. Reglas en cleanup y clean() de sim.js, valores en README.md y mediciones en PRUEBAS.md. Pasaron las 107 pruebas de npm test y los recorridos de navegador, incluido limpieza-check.mjs. SHA-256 de Jugar.html 27DA2F61618D91A4DF66656F5640B01DFBBFDD09ABE58D8E346C44B755117C85. Sin publicación remota.
 
-**Sigue pendiente de la segunda etapa:** nube que se mueve con el viento y silo rival en Difícil. También volver a medir el misil en Difícil con las minas.
+**Sigue pendiente de la segunda etapa:** silo rival en Difícil.
 
 ### Versión anterior · Minas antitanque
 

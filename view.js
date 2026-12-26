@@ -29,7 +29,7 @@ export function createView(g){
  renderer.shadowMap.autoUpdate=false
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(39,1,.3,240)
  const debris=wrecks(scene),climate=weather(scene),shells=mortars(scene),bodies=fallen(scene),nukes=missiles(scene)
- const reach={blast:strikeRules.radius,fallout:fallout.strike.radius}
+ const reach={blast:strikeRules.radius,fallout:fallout.strike.radius,time:fallout.strike.time}
  let striking=false
  const sky=new T.HemisphereLight(0xe5f7ff,0xffefce,1.8),sun=new T.DirectionalLight(0xffedcf,2.1)
  sun.castShadow=true
@@ -281,6 +281,8 @@ export function createView(g){
   for(const z of g.zones){
    m.fillStyle='#a8f03855';m.strokeStyle='#c4ff57';m.lineWidth=2
    m.beginPath();m.arc(2*z.x,2*z.z,2*z.r,0,7);m.fill();m.stroke()
+   const way=g.blow(z.until-g.time)
+   m.beginPath();m.moveTo(2*z.x,2*z.z);m.lineTo(2*(z.x+way.x),2*(z.z+way.z));m.stroke()
   }
   for(const o of g.missiles){
    const u=clamp((g.time-o.start)/(o.at-o.start),0,1)
@@ -468,7 +470,7 @@ export function createView(g){
   field.refresh(t,shown,dir,sun,l,profile.id==='rendimiento')
   debris.update(t,canvas.height)
   shells.update(t,canvas.height,l);bodies.update(t)
-  nukes.update(t,g.time,g.missiles,g.zones,striking&&!photo?ground(mouse.x,mouse.y):null,reach,canvas.height,l,g.entities.filter(e=>e.task==='clean'&&e.swing>0))
+  nukes.update(t,g.time,g.missiles,g.zones,striking&&!photo?ground(mouse.x,mouse.y):null,reach,canvas.height,l,g.entities.filter(e=>e.task==='clean'&&e.swing>0),g.blow)
   reflectRiver(renderer,scene,cam,profile,t)
   post.render(scene,cam,d)
   if(!intro) minimap()

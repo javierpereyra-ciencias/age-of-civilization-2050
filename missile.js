@@ -63,6 +63,9 @@ export function missiles(scene){
  }
  // Blanco del misil: el borde exterior marca la radiación y el interior, la destrucción.
  const aim=[flat(edge,0xff5a3c,.95),flat(edge,0xb6ff3a,.8)]
+ // Recorrido previsto de la radiación con el viento actual: flecha y borde final.
+ const arrow=new T.ShapeGeometry(new T.Shape([[0,-.16],[.72,-.16],[.72,-.5],[1,0],[.72,.5],[.72,.16],[0,.16]].map(p=>new T.Vector2(...p)))).rotateX(-Math.PI/2)
+ const course=flat(arrow,0xffe27a,.85),finish=flat(edge,0xb6ff3a,.35)
  const landing=Array.from({length:4},()=>flat(edge,0xff5a3c,.9))
  const shock=Array.from({length:3},()=>flat(edge,0xfff0cc,.8))
  const at=new T.Vector3(),ahead=new T.Vector3(),up=new T.Vector3(0,1,0)
@@ -76,7 +79,7 @@ export function missiles(scene){
  }
  // Resplandor de 0 a 1 para iluminar el cielo durante el estallido.
  const glow=t=>bursts.reduce((n,b)=>Math.max(n,t>=b.start?Math.exp(-(t-b.start)*1.9):0),0)
- function update(t,time,flying,zones,target,sizes,height,day,cleaners=[]){
+ function update(t,time,flying,zones,target,sizes,height,day,cleaners=[],blow=()=>({x:0,z:0})){
   let n=0
   const put=(x,y,z,size,alpha,kind,turn)=>{
    if(n>=capacity)return
@@ -133,11 +136,19 @@ export function missiles(scene){
     put(x+r*Math.cos(a),1.2+rise+small*.8*Math.sin(roll),z+r*Math.sin(a),2.5+.08*age,.62*fade,kind(j),a)
    }
   }
-  while(discs.length<Math.min(maxZones,zones.length))discs.push([flat(plate,0x9adf2c,.13),flat(edge,0xb6ff3a,.7)])
-  discs.forEach((pair,i)=>{
+  while(discs.length<Math.min(maxZones,zones.length))discs.push([flat(plate,0x9adf2c,.13),flat(edge,0xb6ff3a,.7),flat(arrow,0xe9ff9a,.6)])
+  const point=(mesh,p,way)=>{
+   const length=Math.hypot(way.x,way.z)
+   mesh.visible=length>.6
+   mesh.position.set(p.x,.19,p.z)
+   mesh.rotation.y=-Math.atan2(way.z,way.x)
+   mesh.scale.set(length,1,1.5)
+  }
+  discs.forEach(([...pair],i)=>{
    const zone=zones[i]
    for(const mesh of pair)mesh.visible=!!zone
    if(!zone)return
+   point(pair.pop(),zone,blow(zone.until-time))
    // Se apaga durante los últimos diez segundos.
    const k=Math.min(1,Math.max(0,(zone.until-time)/10))*.75+.25
    pair[0].material.opacity=(.12+.025*Math.sin(t*1.7))*k
@@ -159,6 +170,13 @@ export function missiles(scene){
    mesh.position.set(target.x,.22,target.z)
    mesh.scale.setScalar(i?sizes.fallout:sizes.blast)
   })
+  course.visible=finish.visible=!!target
+  if(target){
+   const way=blow(sizes.time)
+   point(course,target,way)
+   finish.position.set(target.x+way.x,.21,target.z+way.z)
+   finish.scale.setScalar(sizes.fallout)
+  }
   points.visible=n>0
   geometry.setDrawRange(0,n)
   if(n)positions.needsUpdate=data.needsUpdate=true

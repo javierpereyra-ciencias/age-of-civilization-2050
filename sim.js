@@ -83,7 +83,8 @@ export const mineRules={trigger:1.3,damage:170,splash:2.2,limit:12,sight:6}
 export const hidden=e=>e.type==='mine'&&e.team>0&&!e.seen
 // Radiación: radio y duración tras un misil o tras perder una central. dose es la
 // fracción de vida máxima que pierde por segundo cualquier unidad, de cualquier equipo.
-export const fallout={strike:{radius:11,time:120},leak:{radius:9,time:90},dose:.03}
+// drift: distancia por segundo que la arrastra un viento de intensidad 1.
+export const fallout={strike:{radius:11,time:120},leak:{radius:9,time:90},dose:.03,drift:.18}
 // Descontaminar: segundos de radiación que quita cada ingeniero por segundo, además del que
 // pasa solo, parte de la dosis que recibe con el traje y vida a la que avisa que no aguanta.
 export const cleanup={rate:2,suit:.5,alarm:.3}
@@ -209,10 +210,18 @@ export function createGame(seed=0) {
   // llaman las mismas reglas de costo, proximidad y tiempo desde manage().
   const local=action=>(id,...args)=>byId.get(id)?.team===0?action(id,...args):'Seleccioná una entidad propia'
   teams[0].recovering=false
-  const g={level:'normal',setLevel,entities,teams,events,shells,missiles,zones,time:0,hour:9,day:1,winner:null,lossReason:'',step,order,hot:p=>hot(p),buyBoat,save,load,
+  const g={level:'normal',setLevel,entities,teams,events,shells,missiles,zones,time:0,hour:9,day:1,winner:null,lossReason:'',step,order,hot:p=>hot(p),blow,buyBoat,save,load,
     weather:{kind:'despejado',cloud:0,rain:0,wind:.35},
     build:local(build),canBuild:local(canBuild),train:local(train),research:local(research),unload:local(unload),launch:local(strikeAt),
     needs:(key,id)=>needs(0,key,id),recruit:(key,n,id)=>recruit(0,key,n,id)}
+  // Rumbo inicial según la semilla, sin gastar el azar que decide el cielo.
+  g.weather.turn=noise%628/100
+  g.weather.heading=g.weather.turn
+  // Desplazamiento de la radiación en esos segundos si el viento sigue como está.
+  function blow(seconds) {
+    const {wind,heading}=g.weather,k=fallout.drift*wind*seconds
+    return {x:k*Math.cos(heading),z:k*Math.sin(heading)}
+  }
   // Se elige antes de empezar. Con la partida en marcha ya no se puede cambiar.
   function setLevel(id) {
     if(g.time>0||!Object.hasOwn(levels,id)) return false
@@ -254,6 +263,8 @@ export function createGame(seed=0) {
     }
     const u=Math.min(1,(g.time-skyAt)/skyBlend),k=u*u*(3-2*u),w=g.weather
     w.kind=sky
+    // Gira de a poco alrededor del rumbo de la partida: 0 es el este y crece hacia el sur.
+    w.heading=w.turn+.6*Math.sin(g.time/60)
     for(const p of ['cloud','rain','wind']) w[p]=skies[before][p]+(skies[sky][p]-skies[before][p])*k
     if(w.rain>.8&&g.time>=boltAt) {
       if(boltAt) emit('lightning',{x:20+(size-40)*random(),z:20+(size-40)*random(),team:-1,id:0})
@@ -811,17 +822,25 @@ export function createGame(seed=0) {
       if(zone.cleaned) emit('complete',{...zone,team:0},{text:'Zona descontaminada'})
     }
     if(!zones.length) return
+    // La nube avanza con el viento y el punto marcado para limpiarla la acompaña.
+    const step=blow(dt),over=p=>zones.find(z=>dist(z,p)<z.r)
+    for(const u of entities) if(u.site&&over(u.site)) u.site={x:u.site.x+step.x,z:u.site.z+step.z}
+    for(const z of zones) {
+      z.x+=step.x
+      z.z+=step.z
+    }
     for(const u of entities) {
       if(!defs[u.type].unit||u.hp<=0) continue
       // Dos zonas superpuestas no duplican la dosis.
-      const zone=zones.find(z=>dist(z,u)<z.r)
+      const zone=over(u)
       if(!zone) continue
       const before=u.hp/u.maxHp
       u.hp-=u.maxHp*fallout.dose*dt*(u.task==='clean'?cleanup.suit:1)
       if(u.task==='clean'&&before>cleanup.alarm&&u.hp/u.maxHp<=cleanup.alarm) emit('exhausted',u)
-      if(u.team===0&&!zone.warned) {
-        zone.warned=true
-        emit('alert',u,{text:'Radiación · Sacá tus unidades de la zona',voice:'warning'})
+      if(u.team===0&&u.task!=='clean') {
+        // Vuelve a avisar si la nube alcanza a otras tropas un rato después.
+        if(!zone.warned||g.time-zone.warned>20) emit('alert',u,{text:'Radiación · Sacá tus unidades de la zona',voice:'warning'})
+        zone.warned=g.time
       }
     }
   }
@@ -1361,7 +1380,7 @@ export function createGame(seed=0) {
     const copy=structuredClone(data),riders=retire(copy)
     ;({sky,before,skyAt,boltAt,noise,counter,nextAI,alertTime}=copy.inner)
     // Las primeras partidas guardadas no tenían dificultad: eran todas normales.
-    Object.assign(g,{level:Object.hasOwn(levels,copy.level)?copy.level:'normal',time:copy.time,hour:copy.hour,day:copy.day,weather:copy.weather})
+    Object.assign(g,{level:Object.hasOwn(levels,copy.level)?copy.level:'normal',time:copy.time,hour:copy.hour,day:copy.day,weather:{...g.weather,...copy.weather}})
     copy.teams.forEach((t,i)=>Object.assign(teams[i],t))
     entities.splice(0,Infinity,...copy.entities)
     shells.splice(0,Infinity,...(copy.shells??[]))

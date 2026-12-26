@@ -213,7 +213,7 @@ function popup(kind){
  <p><b>Reclutar (R).</b> Pedí mineros, soldados, artilleros, blindados y aeronaves desde cualquier lugar. «Pedir de a» cambia la cantidad por clic: 1, 3 o 5. Debajo de cada unidad, en rojo, está lo que te falta.</p>
  <p><b>Infantería.</b> Seleccioná soldados y artilleros (I para todos) y hacé clic en el destino o en un rival. Con L alternás entre todas las barras de vida y solo selección o daños.</p>
  <p><b>Cortar la energía.</b> Los puntos con centro amarillo del minimapa son fuentes rivales. Si destruís todas las de una ciudad, se apagan su fábrica, su laboratorio y sus torres, y no puede reconstruirlas. Si queda una en pie, vuelve a levantar otras.</p>
- <p><b>Misil balístico.</b> Con la red inteligente, las dos mejoras de armas y una central nuclear, investigá el programa balístico y construí un silo. Armá el misil, pulsá <b>Lanzar</b> y marcá el blanco. Tarda 12 segundos en caer, destruye lo que haya en el círculo rojo y deja radiación en el verde por 2 minutos. No distingue bandos ni remata capitales, y los dos rivales responden con todo. Si destruyen tu central nuclear, contamina lo que la rodea.</p>
+ <p><b>Misil balístico.</b> Con la red inteligente, las dos mejoras de armas y una central nuclear, investigá el programa balístico y construí un silo. Armá el misil, pulsá <b>Lanzar</b> y marcá el blanco. Tarda 12 segundos en caer, destruye lo que haya en el círculo rojo y deja radiación en el verde por 2 minutos. La flecha muestra hacia dónde la llevaría el viento, que puede cambiar. No distingue bandos ni remata capitales, y los dos rivales responden con todo. Si destruyen tu central nuclear, contamina lo que la rodea.</p>
  <p><b>Descontaminar.</b> Seleccioná un ingeniero y mandalo a la zona verde. La limpia tres veces más rápido, pero pierde vida mientras trabaja. Varios ingenieros terminan antes y se exponen menos.</p>
  <p><b>Laboratorio.</b> Investigá las dos mejoras de armas en orden. Si falta energía, la producción se demora. La noche apaga las centrales solares.</p>
  <p><b>Cámara.</b> Arrastrá con el botón derecho para recorrer el mapa o con la rueda presionada para girar. Girá la rueda para acercar o alejar.</p>
@@ -432,6 +432,9 @@ function checklist(k){
  return list.length?'<p class="lack"><b>Te falta</b><br>'+list.map(n=>'✗ '+n.text).join('<br>')+'</p>':'<p class="ok">✓ Tenés todo lo necesario</p>'
 }
 // Se actualiza en el lugar: reconstruir el botón mientras cambia el metal cortaría los clics.
+const compass=['este','sudeste','sur','sudoeste','oeste','noroeste','norte','noreste']
+// Hacia dónde sopla. El norte es la parte de arriba del minimapa.
+const downwind=()=>compass[(Math.round(g.weather.heading/(Math.PI/4))%8+8)%8]
 function updateNeeds(){
  for(const o of document.querySelectorAll('#commands .need')){
   const k=o.dataset.for,d=defs[k],list=g.needs(k,d.unit?place():undefined),hard=list.filter(n=>!n.soft)
@@ -564,14 +567,14 @@ function hud(){
  updateNeeds()
  document.querySelector('#quick [data-act=area]').classList.toggle('on',marquee)
  if(build){label='Construcción';title=defs[build].name;sub=byTouch()?'Tocá el terreno para colocar':'Clic para colocar';bar=''}
- if(nuke){label='Misil balístico';title='Elegí el blanco';sub='Rojo: destrucción. Verde: radiación por 2 minutos.';bar=''}
+ if(nuke){label='Misil balístico';title='Elegí el blanco';sub='Rojo: destrucción. Verde: radiación. El viento la lleva al '+downwind()+'.';bar=''}
  $('.info').classList.toggle('survey',nuke||(e?.type==='geologist'||e?.type==='silo'||e?.task==='clean')&&selected.length===1&&!war&&!aim)
  $('.info').innerHTML='<small style="color:'+(colors[e?.team]||'white')+'">'+label+'</small><strong>'+title+'</strong>'+bar+'<div class="sub">'+sub+'</div>'
  $('#stats').innerHTML=[[Pickaxe,Math.floor(team.metal),'Metal','#ffbb78'],[Gem,Math.floor(team.crystal),'Cristal','#70dfff'],[Zap,team.demand+' / '+team.power,'Consumo / generación en MW · Producción al '+pct(team.rate),team.rate<1?'#ff6051':'#ffdc62'],[Users,team.pop+' / '+team.cap,'Población / plazas','#79fbd6']].map(([i,n,t,c])=>'<span title="'+t+'"><i style="color:'+c+'">'+icon(i)+'</i>'+n+'</span>').join('')
  const pad=n=>String(Math.floor(n)).padStart(2,'0')
  const [climate,mark]=climates[g.weather.kind]
  $('#time').innerHTML=icon(mark||(g.hour>=6&&g.hour<20?Sun:Moon))+pad(g.hour)+':'+pad(g.hour%1*60)+'<small>'+moment(g.hour)+' · '+climate+'</small>'
- $('#time').title='Las nubes reducen la energía solar, el viento aumenta la eólica y la lluvia frena a las unidades terrestres'
+ $('#time').title='Las nubes reducen la energía solar, el viento aumenta la eólica y la lluvia frena a las unidades terrestres. Sopla hacia el '+downwind()
  $('#goal').innerHTML=icon(Target)+' Destruí las capitales rivales &nbsp; '+g.teams.slice(1).filter(t=>!t.alive).length+' / 2'+g.teams.map((t,i)=>!i||!t.alive?'':'<span class="grid" data-dark="'+t.dark+'" style="color:'+colors[i]+'" title="'+factions[i]+(t.dark?' · Sin energía, no puede recuperarse':' · Fuentes de energía por destruir')+'">'+icon(t.dark?ZapOff:Zap)+(t.dark?'Apagón':t.sources)+'</span>').join('')+(team.dark?' · Sin energía · Construí una fuente':team.rate<1?' · Déficit eléctrico · Producción al '+pct(team.rate):'')+
   (g.missiles.length?'<span class="grid" style="color:#ff8a6a" title="Misil en vuelo">'+icon(Bomb)+Math.ceil(Math.min(...g.missiles.map(m=>m.at))-g.time)+' s</span>':'')+
   (g.zones.length?'<span class="grid" style="color:#c4ff57" title="Radiación: segundos hasta que se disipe la última zona">'+icon(Radiation)+Math.ceil(Math.max(...g.zones.map(z=>z.until))-g.time)+' s</span>':'')
@@ -888,7 +891,7 @@ function tick(dt){
   for(const e of events){
    if(['shot','destroy','hammer','lightning','blast','launch','nuke'].includes(e.type))mixer?.effect(e)
    if(e.type==='lightning'){v.effect(e,elapsed);continue}
-   if(e.type==='nuke'){v.effect(e,elapsed);notify('Impacto · Radiación en la zona por 2 minutos');continue}
+   if(e.type==='nuke'){v.effect(e,elapsed);notify('Impacto · El viento lleva la radiación al '+downwind());continue}
    if(e.type==='launch'){notify('Misil en vuelo · Impacto en '+strikeRules.flight+' s · Alejá tus tropas');continue}
    if(e.type==='reprisal'){
     // Se muestra después del aviso de lanzamiento.

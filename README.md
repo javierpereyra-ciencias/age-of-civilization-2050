@@ -134,6 +134,7 @@ El cielo cambia cada 55 segundos entre despejado, nublado, viento, lluvia y torm
 - Las nubes reducen hasta un 60 % la energía solar.
 - El viento fuerte lleva cada parque eólico hasta unos 35 MW.
 - La lluvia frena hasta un 15 % a las unidades terrestres.
+- El viento arrastra la radiación. Cada partida tiene un rumbo dominante; pasá el cursor por el reloj para verlo.
 
 ## Cortar la energía
 
@@ -193,6 +194,7 @@ El misil llega a cualquier punto en 12 segundos. El círculo rojo muestra la des
 - **No distingue bandos.** También destruye tus tropas y edificios.
 - **La capital resiste.** Pierde como máximo la mitad de su vida total y el misil nunca la remata.
 - **Deja radiación durante 2 minutos.** Toda unidad que esté adentro, terrestre o aérea, pierde un 3 % de su vida máxima por segundo. No se puede construir, reparar ni extraer.
+- **El viento mueve la nube.** En 2 minutos recorre entre 9 y 17: con viento fuerte avanza casi el triple de rápido que con el cielo despejado. Lo que deja atrás se libera y lo que alcanza se contamina, también en tu ciudad. Al elegir el blanco, la flecha y el segundo borde verde muestran hasta dónde llegaría con el viento de ese momento. Es una orientación: el viento cambia de fuerza y gira de a poco.
 - **Provoca una represalia.** Los rivales con energía adelantan el ataque: salen unos 25 segundos después del lanzamiento, con todas las tropas disponibles.
 - **La central es un riesgo.** Si la destruyen, contamina un radio de 9 durante 90 segundos. Conviene construirla lejos del centro y defenderla.
 
@@ -206,7 +208,9 @@ Seleccioná uno o más ingenieros (**G**) y mandalos a la zona verde, o a un edi
 | 2 | 25 s, les queda 64 % | 20 s, les queda 73 % |
 | 3 | 19 s, les queda 74 % | 15 s, les queda 80 % |
 
-Los tiempos incluyen la llegada desde el borde y suponen vida completa. Un ingeniero herido puede morir antes de terminar: al 30 % de vida aparece un aviso para que lo saques. Lo que ya limpió no se pierde. Los ingenieros nunca entran por su cuenta y los rivales no descontaminan.
+Los tiempos incluyen la llegada desde el borde y suponen vida completa. Un ingeniero herido puede morir antes de terminar: al 30 % de vida aparece un aviso para que lo saques. Lo que ya limpió no se pierde. Si el viento mueve la nube, el ingeniero la sigue. Los ingenieros nunca entran por su cuenta y los rivales no descontaminan.
+
+**Cuándo conviene.** Armarlo lleva tiempo y recursos que faltan en la defensa. En Difícil, seguí atacando mientras se arma: quedarse esperándolo suele costar la partida. Sirve para acelerar el final contra el segundo rival, no para reemplazar al ejército.
 
 Sin central no se puede armar otro misil y durante un apagón no se puede lanzar. Por ahora los rivales no construyen silos.
 

@@ -103,6 +103,8 @@ mortar.js dibuja proyectil, estela y explosión en un solo lote de puntos. falle
 
 `g.save()` incluye misiles y zonas. La versión de guardado no cambia: las partidas anteriores se cargan sin ellos.
 
+`g.weather.heading` es el rumbo del viento en radianes (0 al este, crece hacia el sur). Oscila alrededor de `turn`, que sale de la semilla sin consumir el azar del cielo. `g.blow(segundos)` devuelve el desplazamiento con el viento actual: `irradiate()` lo aplica a cada zona y la vista lo usa para la flecha y el minimapa. La lluvia se inclina con el mismo rumbo.
+
 `cleanup` reúne los valores de la descontaminación. `order()` da la tarea `clean` a los ingenieros cuando el destino está en `hot()` y guarda el punto marcado en `site`. `clean()` busca un puesto libre dentro de la zona, cerca del borde, y adelanta `zone.until`.
 
 missile.js dibuja el cohete, el hongo, el chorro de limpieza, las zonas y los círculos de puntería. Usa un único lote de partículas y no participa en la simulación ni en pick().
