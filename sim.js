@@ -84,6 +84,9 @@ export const hidden=e=>e.type==='mine'&&e.team>0&&!e.seen
 // Radiación: radio y duración tras un misil o tras perder una central. dose es la
 // fracción de vida máxima que pierde por segundo cualquier unidad, de cualquier equipo.
 export const fallout={strike:{radius:11,time:120},leak:{radius:9,time:90},dose:.03}
+// Descontaminar: segundos de radiación que quita cada ingeniero por segundo, además del que
+// pasa solo, parte de la dosis que recibe con el traje y vida a la que avisa que no aguanta.
+export const cleanup={rate:2,suit:.5,alarm:.3}
 // Un rival tarda powerDelay segundos en poder reponer una fuente destruida.
 export const sourceDamage=3,darkDamage=3,powerDelay=90
 export const isSource=type=>type!=='hq'&&defs[type].power>0
@@ -206,7 +209,7 @@ export function createGame(seed=0) {
   // llaman las mismas reglas de costo, proximidad y tiempo desde manage().
   const local=action=>(id,...args)=>byId.get(id)?.team===0?action(id,...args):'Seleccioná una entidad propia'
   teams[0].recovering=false
-  const g={level:'normal',setLevel,entities,teams,events,shells,missiles,zones,time:0,hour:9,day:1,winner:null,lossReason:'',step,order,buyBoat,save,load,
+  const g={level:'normal',setLevel,entities,teams,events,shells,missiles,zones,time:0,hour:9,day:1,winner:null,lossReason:'',step,order,hot:p=>hot(p),buyBoat,save,load,
     weather:{kind:'despejado',cloud:0,rain:0,wind:.35},
     build:local(build),canBuild:local(canBuild),train:local(train),research:local(research),unload:local(unload),launch:local(strikeAt),
     needs:(key,id)=>needs(0,key,id),recruit:(key,n,id)=>recruit(0,key,n,id)}
@@ -499,6 +502,7 @@ export function createGame(seed=0) {
     u.swing=0
     u.target=target?.id??null
     u.dest=dest
+    u.site=null
     u.path=[]
     u.repath=0
     if(u.via) u.via=null
@@ -567,7 +571,8 @@ export function createGame(seed=0) {
     const target=byId.get(targetId)
     const units=ids.map(id=>byId.get(id)).filter(u=>u&&defs[u.type].unit&&u.team===0)
     if(!units.length) return 'Seleccioná unidades'
-    if(x!=null&&target&&hot(target)&&units.every(u=>u.type==='worker'?target.amount>0:craft(u,target))) return 'Zona radiactiva · Esperá a que se disipe'
+    const toxic=x!=null&&z!=null&&hot({x,z}),cleaner=u=>u.type==='engineer'&&toxic
+    if(x!=null&&target&&hot(target)&&units.every(u=>!cleaner(u)&&(u.type==='worker'?target.amount>0:craft(u,target)))) return 'Zona radiactiva · Limpiala con un ingeniero'
     // El tiro en arco no sirve contra aeronaves: los demás atacan y el mortero espera.
     if(target?.team>0&&defs[target.type].air) {
       for(let i=units.length;i--;) if(defs[units[i].type].splash) units.splice(i,1)
@@ -597,6 +602,10 @@ export function createGame(seed=0) {
       if(x==null||z==null) {
         assign(u)
         u.hold=true
+      }
+      else if(cleaner(u)) {
+        assign(u,'clean')
+        u.site={x,z}
       }
       else if(u.type==='worker'&&target?.amount>0) assign(u,'gather',target)
       else if(job) assign(u,job,target)
@@ -797,19 +806,61 @@ export function createGame(seed=0) {
     zones.push({x,z,r,start:g.time,until:g.time+time,warned:false})
   }
   function irradiate(dt) {
-    for(let i=zones.length-1;i>=0;i--) if(g.time>=zones[i].until) zones.splice(i,1)
+    for(let i=zones.length-1;i>=0;i--) if(g.time>=zones[i].until) {
+      const [zone]=zones.splice(i,1)
+      if(zone.cleaned) emit('complete',{...zone,team:0},{text:'Zona descontaminada'})
+    }
     if(!zones.length) return
     for(const u of entities) {
       if(!defs[u.type].unit||u.hp<=0) continue
       // Dos zonas superpuestas no duplican la dosis.
       const zone=zones.find(z=>dist(z,u)<z.r)
       if(!zone) continue
-      u.hp-=u.maxHp*fallout.dose*dt
+      const before=u.hp/u.maxHp
+      u.hp-=u.maxHp*fallout.dose*dt*(u.task==='clean'?cleanup.suit:1)
+      if(u.task==='clean'&&before>cleanup.alarm&&u.hp/u.maxHp<=cleanup.alarm) emit('exhausted',u)
       if(u.team===0&&!zone.warned) {
         zone.warned=true
         emit('alert',u,{text:'Radiación · Sacá tus unidades de la zona',voice:'warning'})
       }
     }
+  }
+  // Puesto libre dentro de la zona, lo más cerca posible del ingeniero.
+  function cleaningPost(e,zone) {
+    let best=null,min=Infinity
+    for(let i=0;i<24;i++) for(const r of [zone.r-1,zone.r*.6]) {
+      const a=i*Math.PI/12,p=nearestOpen(grid,{x:zone.x+r*Math.cos(a),z:zone.z+r*Math.sin(a)}),d=dist(e,p)
+      if(d>=min||dist(p,zone)>zone.r-.4||detached(e,p)) continue
+      if(entities.some(u=>u!==e&&u.task==='clean'&&dist(u.dest||u,p)<1.6)) continue
+      best=p
+      min=d
+    }
+    return best
+  }
+  function clean(e,dt) {
+    const zone=zones.find(z=>dist(z,e.site)<z.r)
+    if(!zone) return assign(e)
+    if(!e.dest||dist(e.dest,zone)>=zone.r) {
+      // Con dos zonas superpuestas, al terminar una sigue con la otra.
+      e.dest=dist(e,zone)<zone.r-.4?{x:e.x,z:e.z}:cleaningPost(e,zone)
+      e.repath=0
+      if(!e.dest) return assign(e)
+    }
+    if(dist(e,e.dest)>.6) {
+      e.swing=0
+      navigate(e,e.dest,0,dt)
+      if(!e.path.length&&dist(e,e.dest)>.6) {
+        // Si lo empujaron pero sigue adentro, trabaja desde ahí.
+        if(dist(e,zone)<zone.r-.2) e.dest={x:e.x,z:e.z}
+        else assign(e)
+      }
+      return
+    }
+    e.path=[]
+    e.yaw=Math.atan2(zone.x-e.x,zone.z-e.z)
+    strike(e,zone,dt)
+    zone.until-=dt*cleanup.rate
+    if(!e.team) zone.cleaned=true
   }
   // Nadie dispara por su cuenta a una mina: hay que ordenarlo.
   const rival=(e,b)=>b.team>=0&&b.team!==e.team&&b.type!=='mine'
@@ -921,6 +972,7 @@ export function createGame(seed=0) {
       return
     }
     if(e.type==='geologist')return survey(e,dt)
+    if(e.task==='clean')return clean(e,dt)
     if(e.task==='board'){
       if(v.task==='move')return assign(e)
       if(dist(e,v)>boardReach)return navigate(e,v,0,dt)

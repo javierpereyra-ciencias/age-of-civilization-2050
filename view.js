@@ -313,7 +313,7 @@ export function createView(g){
  }
  // Fase del martillazo entre 0 y 1, o -1 si no está golpeando.
  function working(e){
-  return e.swing>0&&!e.path.length&&(e.task==='build'||e.task==='repair'||e.task==='assemble'||e.task==='dig')?Math.min(1,e.swing/hammerTime):-1
+  return e.swing>0&&!e.path.length&&(e.task==='build'||e.task==='repair'||e.task==='assemble'||e.task==='dig'||e.task==='clean')?Math.min(1,e.swing/hammerTime):-1
  }
  function draw(t,intro,selected,build,mouse,photo=false){
   clock=t
@@ -468,7 +468,7 @@ export function createView(g){
   field.refresh(t,shown,dir,sun,l,profile.id==='rendimiento')
   debris.update(t,canvas.height)
   shells.update(t,canvas.height,l);bodies.update(t)
-  nukes.update(t,g.time,g.missiles,g.zones,striking&&!photo?ground(mouse.x,mouse.y):null,reach,canvas.height,l)
+  nukes.update(t,g.time,g.missiles,g.zones,striking&&!photo?ground(mouse.x,mouse.y):null,reach,canvas.height,l,g.entities.filter(e=>e.task==='clean'&&e.swing>0))
   reflectRiver(renderer,scene,cam,profile,t)
   post.render(scene,cam,d)
   if(!intro) minimap()

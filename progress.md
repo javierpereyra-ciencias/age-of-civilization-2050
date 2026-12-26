@@ -5,7 +5,13 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 **Para iniciar con música automática en Windows, abrir [Jugar.cmd](Jugar.cmd) junto a [Jugar.html](Jugar.html).** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
-### Versión local · Minas antitanque
+### Versión local · Descontaminación con ingenieros
+
+Los ingenieros limpian la radiación si reciben la orden, a cambio de vida. Reglas en cleanup y clean() de sim.js, valores en README.md y mediciones en PRUEBAS.md. Pasaron las 107 pruebas de npm test y los recorridos de navegador, incluido limpieza-check.mjs. SHA-256 de Jugar.html 27DA2F61618D91A4DF66656F5640B01DFBBFDD09ABE58D8E346C44B755117C85. Sin publicación remota.
+
+**Sigue pendiente de la segunda etapa:** nube que se mueve con el viento y silo rival en Difícil. También volver a medir el misil en Difícil con las minas.
+
+### Versión anterior · Minas antitanque
 
 El ingeniero entierra hasta 12 minas que detonan solo bajo un blindado enemigo. Se marcan en serie. Los rivales usan hasta 4 en Normal y 8 en Difícil si ven cinco blindados o más; cualquier otra unidad las descubre. Reglas en mineRules y checkMines() de sim.js, valores en README.md y balance en PRUEBAS.md.
 

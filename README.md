@@ -196,6 +196,18 @@ El misil llega a cualquier punto en 12 segundos. El círculo rojo muestra la des
 - **Provoca una represalia.** Los rivales con energía adelantan el ataque: salen unos 25 segundos después del lanzamiento, con todas las tropas disponibles.
 - **La central es un riesgo.** Si la destruyen, contamina un radio de 9 durante 90 segundos. Conviene construirla lejos del centro y defenderla.
 
+### Descontaminar
+
+Seleccioná uno o más ingenieros (**G**) y mandalos a la zona verde, o a un edificio tuyo que haya quedado adentro. Cada ingeniero quita 2 segundos de radiación por segundo, además del que pasa solo. El traje reduce la dosis a la mitad, pero igual pierden vida mientras trabajan:
+
+| Ingenieros | Zona de un misil (120 s) | Zona de una central (90 s) |
+|---:|---|---|
+| 1 | 41 s, le queda 41 % de vida | 32 s, le queda 56 % |
+| 2 | 25 s, les queda 64 % | 20 s, les queda 73 % |
+| 3 | 19 s, les queda 74 % | 15 s, les queda 80 % |
+
+Los tiempos incluyen la llegada desde el borde y suponen vida completa. Un ingeniero herido puede morir antes de terminar: al 30 % de vida aparece un aviso para que lo saques. Lo que ya limpió no se pierde. Los ingenieros nunca entran por su cuenta y los rivales no descontaminan.
+
 Sin central no se puede armar otro misil y durante un apagón no se puede lanzar. Por ahora los rivales no construyen silos.
 
 ## Explosiones y restos
@@ -242,6 +254,7 @@ node seguridad-check.mjs
 node mortero-check.mjs
 node misil-check.mjs
 node mina-check.mjs
+node limpieza-check.mjs
 node fps.mjs valle realista
 node dialogo-check.mjs
 npm.cmd run build

@@ -81,6 +81,20 @@ Con reserva de 4, cada rival tiene como máximo 3 a la vez. El plan no usa explo
 
 En el Valle, el plan con defensas y sin misil ganó 3 de 3 en ambos niveles, con minas rivales: de 317 a 355 s en Normal (antes 317 a 322) y de 546 a 570 s en Difícil (antes 329 a 511). La comparación con misil es anterior a las minas y no se repitió.
 
+## Descontaminación · 26 de diciembre de 2026
+
+limpieza.test.js cubre duración, desgaste, trabajo en grupo, muerte, retirada, zonas superpuestas, reparación posterior y guardado. `node limpieza-check.mjs` prueba la orden y el avance en Chrome, en escritorio y con toque en vertical.
+
+Medición en la simulación, con ingenieros sanos que parten a 2 del borde:
+
+| Ingenieros | Zona de un misil (120 s) | Zona de una central (90 s) |
+|---:|---|---|
+| 1 | 41 s, le queda 41 % de vida | 32 s, le queda 56 % |
+| 2 | 25 s, les queda 64 % | 20 s, les queda 73 % |
+| 3 | 19 s, les queda 74 % | 15 s, les queda 80 % |
+
+No se midió su efecto en partidas completas.
+
 ## Recursos y licencias
 
 Se cotejaron los textos LICENSE instalados con [LICENCIAS.txt](LICENCIAS.txt). Three.js usa MIT, Lucide ISC con avisos MIT de Feather y Barlow y Barlow Condensed SIL OFL 1.1. Los avisos se distribuyen también dentro de Jugar.html. Las mallas, panorámicas, texturas y efectos nuevos se construyen por código. Los dos conceptos generados para este proyecto sólo se distribuyen como referencias en el visor. No se incorporaron recursos de Afterlight ni de otros videojuegos. No se instalaron herramientas adicionales en esta etapa.

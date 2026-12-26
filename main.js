@@ -7,7 +7,7 @@ import {createAudio} from './audio.js'
 import {createRadio} from './radio.js'
 import introTrack from './music/intro_menu.mp3?inline'
 import {river,mountain,size,cordillera,delta,crossings,halfWidth} from './world.js'
-import {createGame,levels,defs,techs,attackPower,isSource,infantry,strikeRules,hidden} from './sim.js'
+import {createGame,levels,defs,techs,attackPower,isSource,infantry,strikeRules,hidden,cleanup} from './sim.js'
 import {armed,targets} from './targets.js'
 import {CircleDot,Bomb,Radiation,Ship,BoxSelect,ZapOff,Rocket,Layers,DraftingCompass,Wrench,Cloud,CloudRain,CloudLightning,ShieldUser,Crosshair,ChevronsUp,LogOut} from 'lucide'
 import {createView,colors,clamp} from './view.js'
@@ -141,6 +141,7 @@ const content=key=>defs[key]||techs[key]
 const tasks={dig:'Explorando',idle:'Disponible',move:'En camino',gather:'Recolectando',attack:'En combate',build:'Construyendo',repair:'Reparando'}
 tasks.board='Embarcando'
 tasks.assemble='Armando vehículos'
+tasks.clean='Descontaminando'
 const climates={despejado:['Despejado',null],nublado:['Nublado',Cloud],viento:['Viento fuerte',Wind],lluvia:['Lluvia',CloudRain],tormenta:['Tormenta',CloudLightning]}
 const moment=h=>h<6||h>=20?'Noche':h<8?'Amanecer':h<12?'Mañana':h<14?'Mediodía':h<17?'Tarde':'Atardecer'
 const pct=n=>Math.floor(100*n)+' %'
@@ -213,6 +214,7 @@ function popup(kind){
  <p><b>Infantería.</b> Seleccioná soldados y artilleros (I para todos) y hacé clic en el destino o en un rival. Con L alternás entre todas las barras de vida y solo selección o daños.</p>
  <p><b>Cortar la energía.</b> Los puntos con centro amarillo del minimapa son fuentes rivales. Si destruís todas las de una ciudad, se apagan su fábrica, su laboratorio y sus torres, y no puede reconstruirlas. Si queda una en pie, vuelve a levantar otras.</p>
  <p><b>Misil balístico.</b> Con la red inteligente, las dos mejoras de armas y una central nuclear, investigá el programa balístico y construí un silo. Armá el misil, pulsá <b>Lanzar</b> y marcá el blanco. Tarda 12 segundos en caer, destruye lo que haya en el círculo rojo y deja radiación en el verde por 2 minutos. No distingue bandos ni remata capitales, y los dos rivales responden con todo. Si destruyen tu central nuclear, contamina lo que la rodea.</p>
+ <p><b>Descontaminar.</b> Seleccioná un ingeniero y mandalo a la zona verde. La limpia tres veces más rápido, pero pierde vida mientras trabaja. Varios ingenieros terminan antes y se exponen menos.</p>
  <p><b>Laboratorio.</b> Investigá las dos mejoras de armas en orden. Si falta energía, la producción se demora. La noche apaga las centrales solares.</p>
  <p><b>Cámara.</b> Arrastrá con el botón derecho para recorrer el mapa o con la rueda presionada para girar. Girá la rueda para acercar o alejar.</p>
  <p><b>WASD</b> desplaza · <b>Q/E</b> gira · <b>Espacio</b> capital · <b>M</b> ejército · <b>Ctrl + 1–9</b> guarda grupos · <b>1–9</b> selecciona · <b>P</b> pausa · <b>F</b> pantalla completa · <b>V</b> ocultar mandos.</p>`:
@@ -527,6 +529,12 @@ function hud(){
      sub='Excavando · '+pct(e.dug/d.digTime)
     }else if(e.task==='idle')sub=e.hold?'Detenido · Marcá una zona':e.nextSurvey>g.time?'Próxima búsqueda en '+Math.ceil(e.nextSurvey-g.time)+' s':e.surveyStatus||'Buscando una veta'
    }
+   if(e.task==='clean'){
+    const zone=g.zones.find(z=>Math.hypot(z.x-e.site.x,z.z-e.site.z)<z.r),busy=u=>u.task==='clean'&&u.swing>0
+    // Cuentan los ingenieros que ya trabajan en esta zona.
+    const crew=zone?g.entities.filter(u=>busy(u)&&Math.hypot(u.x-zone.x,u.z-zone.z)<zone.r).length:0
+    sub=zone&&busy(e)?'Limpiando · Faltan '+Math.ceil((zone.until-g.time)/(1+cleanup.rate*crew))+' s':'En camino a la zona radiactiva'
+   }
    if(d.hit)sub+=(sub?' · ':'')+'Daño '+attackPower(e.type,g.teams[e.team]).toLocaleString('es-AR',{maximumFractionDigits:1})+(d.burst?' en ráfaga de '+d.burst:'')
    if(e.team>0&&!d.unit){
     const rival=g.teams[e.team]
@@ -557,7 +565,7 @@ function hud(){
  document.querySelector('#quick [data-act=area]').classList.toggle('on',marquee)
  if(build){label='Construcción';title=defs[build].name;sub=byTouch()?'Tocá el terreno para colocar':'Clic para colocar';bar=''}
  if(nuke){label='Misil balístico';title='Elegí el blanco';sub='Rojo: destrucción. Verde: radiación por 2 minutos.';bar=''}
- $('.info').classList.toggle('survey',nuke||(e?.type==='geologist'||e?.type==='silo')&&selected.length===1&&!war&&!aim)
+ $('.info').classList.toggle('survey',nuke||(e?.type==='geologist'||e?.type==='silo'||e?.task==='clean')&&selected.length===1&&!war&&!aim)
  $('.info').innerHTML='<small style="color:'+(colors[e?.team]||'white')+'">'+label+'</small><strong>'+title+'</strong>'+bar+'<div class="sub">'+sub+'</div>'
  $('#stats').innerHTML=[[Pickaxe,Math.floor(team.metal),'Metal','#ffbb78'],[Gem,Math.floor(team.crystal),'Cristal','#70dfff'],[Zap,team.demand+' / '+team.power,'Consumo / generación en MW · Producción al '+pct(team.rate),team.rate<1?'#ff6051':'#ffdc62'],[Users,team.pop+' / '+team.cap,'Población / plazas','#79fbd6']].map(([i,n,t,c])=>'<span title="'+t+'"><i style="color:'+c+'">'+icon(i)+'</i>'+n+'</span>').join('')
  const pad=n=>String(Math.floor(n)).padStart(2,'0')
@@ -585,6 +593,7 @@ function wanted(hit){
  if(hit.team<0)return mine.some(u=>u.type==='worker')
  if(hit.team>0)return mine.some(u=>defs[u.type].hit)
  if(transport(hit)&&mine.length&&mine.every(u=>infantry.includes(u.type)))return true
+ if(!defs[hit.type].unit&&g.hot(hit)&&mine.some(u=>u.type==='engineer'))return true
  return !defs[hit.type].unit&&(hit.progress<1||hit.hp<hit.maxHp)&&mine.length>0&&mine.every(u=>u.type==='architect'||u.type==='engineer')
 }
 function command(p,target){
@@ -595,7 +604,8 @@ function command(p,target){
  if(err)notify(err)
  else{
   const u=speaker(selected,true),air=defs[u.type].air
-  const line={attack:air?'strike':'attack',move:air?'fly':'move',board:'move',repair:'repair',build:'build',assemble:'build',gather:'gather'}
+  const line={attack:air?'strike':'attack',move:air?'fly':'move',board:'move',repair:'repair',build:'build',assemble:'build',gather:'gather',clean:'build'}
+  if(selected.some(id=>byId(id)?.task==='clean'))notify('A descontaminar · El ingeniero pierde vida mientras limpia')
   if(transport(target)&&!target.team&&selected.some(id=>byId(id)?.task==='board'))notify('Embarcando · Seleccioná la lancha para ver las plazas')
   mixer?.say(line[u.task],2)
   tone(410,.15,.06,210);v.effect({type:'move',x:p.x,z:p.z,team:target?.team||0})
@@ -885,13 +895,17 @@ function tick(dt){
     reprisalAt=elapsed+3
     continue
    }
+   if(e.type==='exhausted'){
+    if(!e.team){notify('Ingeniero en peligro · Sacalo de la radiación');tone(210,.5)}
+    continue
+   }
    if(e.type==='spotted'){notify('Mina rival descubierta · Atacala o rodeala');tone(520,.3);continue}
    if(e.type==='mine'){
     notify(e.victim?'Tu mina alcanzó a un blindado '+factions[e.victim]:'Una mina alcanzó a tu blindado · Mandá otra tropa adelante para descubrirlas')
     continue
    }
    if(e.type==='leak'){
-    notify((e.team?'La central de '+factions[e.team]:'Tu central nuclear')+' contaminó la zona')
+    notify((e.team?'La central de '+factions[e.team]:'Tu central nuclear')+' contaminó la zona'+(e.team?'':' · Un ingeniero puede limpiarla'))
     tone(150,.9)
     continue
    }

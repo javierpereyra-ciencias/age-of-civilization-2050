@@ -1,8 +1,8 @@
 import * as T from 'three'
 
 // Sólo visual. La simulación decide el vuelo, el impacto y la duración de cada zona.
-const trail=40,cloud=230,motes=70,maxZones=8
-const capacity=4*trail+3*cloud+maxZones*motes
+const trail=40,cloud=230,motes=70,maxZones=8,spray=26,maxCleaners=8
+const capacity=4*trail+3*cloud+maxZones*motes+maxCleaners*spray
 const lifetime=13
 export function missiles(scene){
  const rockets=new Map(),bursts=[],discs=[]
@@ -23,7 +23,7 @@ export function missiles(scene){
  geometry.setAttribute('position',positions)
  geometry.setAttribute('particle',data)
  const scale={value:1},light={value:1}
- // particle: tamaño, opacidad, clase (0 humo, 1 a 2 fuego según su calor, 3 radiación) y giro.
+ // particle: tamaño, opacidad, clase (0 humo, 1 a 2 fuego según su calor, 3 radiación, 4 agua) y giro.
  const points=new T.Points(geometry,new T.ShaderMaterial({
   transparent:true,depthWrite:false,uniforms:{scale,light},
   vertexShader:`
@@ -44,7 +44,7 @@ export function missiles(scene){
     float edge=dot(p,p)+.14*sin(6.*p.x+params.z)*cos(7.*p.y-params.z);
     float shade=(.72+.34*smoothstep(.7,-.7,p.y))*(.84+.24*sin(params.z*3.7));
     vec3 c=params.y<.5?vec3(.47,.43,.39)*light*shade:params.y<2.5?
-     mix(vec3(1.5,.22,.02),vec3(5.,2.9,.8),clamp(params.y-1.-.4*edge,0.,1.)):vec3(.62,1.35,.16);
+     mix(vec3(1.5,.22,.02),vec3(5.,2.9,.8),clamp(params.y-1.-.4*edge,0.,1.)):params.y<3.5?vec3(.62,1.35,.16):vec3(.72,.95,1.05)*light;
     gl_FragColor=vec4(c,params.x*(1.-smoothstep(.05,1.,edge)));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -76,7 +76,7 @@ export function missiles(scene){
  }
  // Resplandor de 0 a 1 para iluminar el cielo durante el estallido.
  const glow=t=>bursts.reduce((n,b)=>Math.max(n,t>=b.start?Math.exp(-(t-b.start)*1.9):0),0)
- function update(t,time,flying,zones,target,sizes,height,day){
+ function update(t,time,flying,zones,target,sizes,height,day,cleaners=[]){
   let n=0
   const put=(x,y,z,size,alpha,kind,turn)=>{
    if(n>=capacity)return
@@ -148,6 +148,11 @@ export function missiles(scene){
     put(zone.x+r*Math.cos(a+t*.03),.25+2.1*life,zone.z+r*Math.sin(a+t*.03),j%4?.17:1.5,(j%4?.85:.1)*Math.sin(Math.PI*life)*k,3,a)
    }
   })
+  // Chorro en arco desde el ingeniero hacia el centro de la zona.
+  for(const e of cleaners.slice(0,maxCleaners))for(let j=0;j<spray;j++){
+   const u=(t*1.1+j/spray)%1,side=.55*u*Math.sin(j*4.7+e.id),reach=.5+3*u
+   put(e.x+Math.sin(e.yaw)*reach+Math.cos(e.yaw)*side,.95+1.5*u-2.3*u*u,e.z+Math.cos(e.yaw)*reach-Math.sin(e.yaw)*side,.22+.85*u,.75*(1-u)+.12,4,j)
+  }
   aim.forEach((mesh,i)=>{
    mesh.visible=!!target
    if(!target)return
