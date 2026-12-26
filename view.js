@@ -5,12 +5,13 @@ import {industry} from './industry.js'
 import {wrecks} from './wrecks.js'
 import {weather} from './weather.js'
 import {mortars} from './mortar.js'
+import {missiles} from './missile.js'
 import {fallen} from './fallen.js'
 import {district} from './district.js'
 import {terrain} from './terrain.js'
 import {model,modelLight} from './models.js'
 import {environment,optics,profiles} from './optics.js'
-import {defs,isSource,hammerTime} from './sim.js'
+import {defs,hidden,isSource,hammerTime,strikeRules,fallout} from './sim.js'
 import {river,mountain,bridge,halfWidth,size,bases,cordillera,delta,water,crossings} from './world.js'
 
 export const colors=['#56ffd1','#ff554d','#cc83ff']
@@ -27,7 +28,9 @@ export function createView(g){
  renderer.shadowMap.type=T.PCFShadowMap
  renderer.shadowMap.autoUpdate=false
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(39,1,.3,240)
- const debris=wrecks(scene),climate=weather(scene),shells=mortars(scene),bodies=fallen(scene)
+ const debris=wrecks(scene),climate=weather(scene),shells=mortars(scene),bodies=fallen(scene),nukes=missiles(scene)
+ const reach={blast:strikeRules.radius,fallout:fallout.strike.radius}
+ let striking=false
  const sky=new T.HemisphereLight(0xe5f7ff,0xffefce,1.8),sun=new T.DirectionalLight(0xffedcf,2.1)
  sun.castShadow=true
  Object.assign(sun.shadow.camera,{left:-44,right:44,bottom:-44,top:44,near:1,far:180})
@@ -43,7 +46,7 @@ export function createView(g){
  const focus={x:29,z:bases[0].z,a:.55,d:39}
  const items=new Map(),ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0)
  const layer=document.querySelector('#bars'),visibleBars=[],placed=[],anchor=new T.Vector3()
- const heights={hq:10.8,factory:4,lab:4,house:3,solar:1.3,wind:7.7,hydro:2.4,nuclear:3.5,tower:4.5,turret:1.49,
+ const heights={hq:10.8,factory:4,lab:4,house:3,solar:1.3,wind:7.7,hydro:2.4,nuclear:3.5,silo:3.7,mine:.3,tower:4.5,turret:1.49,
   worker:1.15,tank:1.4,heli:1.2,drone:.55,boat:2.36,bridge:1.5,soldier:1.32,gunner:1.5,architect:1.36,engineer:1.36,geologist:1.36}
  let allBars=false
  function toggleBars(on=!allBars){return allBars=on}
@@ -140,6 +143,7 @@ export function createView(g){
   const c=colors[e.team]||colors[0]
   if(e.type==='lightning')return climate.bolt(start)
   if(e.type==='blast')return shells.blast(e,start)
+  if(e.type==='nuke')return nukes.blast(e,start)
   if(e.type==='hammer'){
    // Chispas en el punto de golpe, a un paso del especialista.
    const d=Math.max(.01,Math.hypot(e.tx-e.x,e.tz-e.z))
@@ -179,7 +183,8 @@ export function createView(g){
    scene.add(o,flash)
    effects.push({o:flash,duration:.08,start})
   }else if(e.type==='destroy'){
-   if(e.kind==='bridge'){
+   if(e.kind==='mine')shells.blast(e,start)
+   else if(e.kind==='bridge'){
     // Estallidos a lo largo del tablero. Sólo arden los estribos, no el agua.
     for(let i=-3;i<=3;i++)shells.blast({x:e.x+i*5,z:e.z},start)
     for(const side of [-1,1])debris.add({...e,x:e.x+side*(halfWidth(e.z)+1),fromId:side*e.fromId},start)
@@ -246,7 +251,7 @@ export function createView(g){
   while(o&&!o.userData.entity)o=o.parent
   if(o)return o.userData.entity
   const p=ground(x,y)
-  return g.entities.find(e=>e.type!=='bridge'&&Math.hypot(e.x-p.x,e.z-p.z)<=defs[e.type].radius)||
+  return g.entities.find(e=>e.type!=='bridge'&&!hidden(e)&&Math.hypot(e.x-p.x,e.z-p.z)<=defs[e.type].radius)||
     (delta?g.entities.find(e=>e.type==='bridge'&&Math.abs(e.z-p.z)<3&&Math.abs(e.x-p.x)<21):undefined)
  }
  function project(e,offset=0){
@@ -273,17 +278,27 @@ export function createView(g){
     m.stroke()
    }
   }
+  for(const z of g.zones){
+   m.fillStyle='#a8f03855';m.strokeStyle='#c4ff57';m.lineWidth=2
+   m.beginPath();m.arc(2*z.x,2*z.z,2*z.r,0,7);m.fill();m.stroke()
+  }
+  for(const o of g.missiles){
+   const u=clamp((g.time-o.start)/(o.at-o.start),0,1)
+   m.strokeStyle='#ff5a3c';m.lineWidth=2
+   m.beginPath();m.arc(2*o.tx,2*o.tz,2*reach.blast,0,7);m.stroke()
+   m.fillStyle='#fff';m.beginPath();m.arc(2*(o.x+(o.tx-o.x)*u),2*(o.z+(o.tz-o.z)*u),3.5,0,7);m.fill()
+  }
   if(focus.viaZ!=null){
    m.save();m.strokeStyle='#ffdc62';m.lineWidth=4
    m.beginPath();m.arc(2*river(focus.viaZ),2*focus.viaZ,12,0,7);m.stroke();m.restore()
   }
   for(const e of g.entities){
-   if(e.type==='bridge')continue
+   if(e.type==='bridge'||hidden(e))continue
    if(e.type==='boat'){
     m.beginPath();m.arc(2*e.x,2*e.z,7,0,7)
     m.lineWidth=2;m.strokeStyle='#fff';m.stroke()
    }
-   const r=e.type==='hq'?7:e.team<0?2:defs[e.type].unit?2.6:4
+   const r=e.type==='hq'?7:e.team<0||e.type==='mine'?2:defs[e.type].unit?2.6:4
    m.fillStyle=colors[e.team]||(e.type==='metal'?'#ffb87b':'#65dfff')
    m.beginPath();m.arc(2*e.x,2*e.z,r,0,7);m.fill()
    if(r===7){m.strokeStyle='white';m.stroke()}
@@ -328,7 +343,7 @@ export function createView(g){
   modelLight(l)
   const air=intro||neutral?{cloud:0,rain:0,wind:.35}:g.weather,cover=air.cloud
   climate.update(t,air,{x,z},l,profile.id==='rendimiento')
-  const bolt=climate.glow(t)*(intro?0:1)
+  const bolt=Math.max(climate.glow(t),1.6*nukes.glow(t))*(intro?0:1)
   renderer.toneMappingExposure=neutral?1:.99+.38*night
   scene.environmentIntensity=.48*l+.085*night
   sun.intensity=.42*night+(neutral?2.1:4.65)*l
@@ -362,7 +377,9 @@ export function createView(g){
    renderer.shadowMap.needsUpdate=true;shadowTime=t
   }
   if(delta)update.setBridges(g.entities.filter(e=>e.type==='bridge').map(e=>e.z))
-  update(t,g.entities,l,air.wind);urban(g.entities,l,t,g.teams,air.wind);steam(t,l,g.entities,canvas.height)
+  // Sin sombra ni hueco en la vegetación: nada delata una mina rival sin descubrir.
+  const shown=g.entities.filter(e=>!hidden(e))
+  update(t,shown,l,air.wind);urban(shown,l,t,g.teams,air.wind);steam(t,l,g.entities,canvas.height)
   for(const [id,i] of items)if(!g.entities.includes(i.e)){
    if(i.mound)scene.remove(i.mound)
    i.bar?.remove()
@@ -371,7 +388,7 @@ export function createView(g){
   visibleBars.length=0
   coverage.visible=false
   let n=0
-  for(const e of g.entities){
+  for(const e of shown){
    let i=items.get(e.id)
    if(!i){
     const mesh=e.type==='bridge'?new T.Group():model(e.type,e.team)
@@ -401,6 +418,7 @@ export function createView(g){
    const boat=e.type==='boat'
    mesh.position.set(e.x,boat?-.47+.021*Math.sin(t*2.8+e.id):flying,e.z)
    if(boat)mesh.userData.sail(t,e.task==='move',e.cargo.length)
+   if(e.type==='silo')mesh.userData.load(e.armed?1:.85*(e.queue[0]?.progress||0))
    if(e.type==='turret')mesh.userData.aim(e.yaw)
    else mesh.rotation.y=e.type==='hydro'?Math.sign(river(e.z)-e.x)*Math.PI/2:e.team<0?e.id*2.39996:e.yaw
    mesh.scale.y=mesh.scale.x*(.1+.9*e.progress)
@@ -447,15 +465,16 @@ export function createView(g){
    }
    else{o.material.opacity=1-v;o.scale.setScalar((o.userData.size||1)*(.4+v*2.6))}
   }
-  field.refresh(t,g.entities,dir,sun,l,profile.id==='rendimiento')
+  field.refresh(t,shown,dir,sun,l,profile.id==='rendimiento')
   debris.update(t,canvas.height)
   shells.update(t,canvas.height,l);bodies.update(t)
+  nukes.update(t,g.time,g.missiles,g.zones,striking&&!photo?ground(mouse.x,mouse.y):null,reach,canvas.height,l)
   reflectRiver(renderer,scene,cam,profile,t)
   post.render(scene,cam,d)
   if(!intro) minimap()
  }
  function quality(){profile=profiles[(profiles.indexOf(profile)+1)%profiles.length];level=0;patience=10;resize();return profile.name}
- return {pace,get sharpness(){return steps[level]},get bodies(){return bodies.bodies},get shells(){return shells.flying},draw,pick,project,ground,focus,effect,renderer,quality,toggleBars,fires:debris.fires,
+ return {pace,get sharpness(){return steps[level]},get bodies(){return bodies.bodies},get shells(){return shells.flying},get mushrooms(){return nukes.bursts},strike(on){striking=on},draw,pick,project,ground,focus,effect,renderer,quality,toggleBars,fires:debris.fires,
   get rangeRadius(){return coverage.visible?coverage.scale.x:0},
   get wreckCount(){return debris.fires.length},get allBars(){return allBars},get profile(){return profile.name}}
 }

@@ -45,9 +45,9 @@ export function probeField(scene,lamps,enabled=true){
    if(y>height[k]+.12){height[k]=y;occluders[k]=1}
   }
   for(const e of entities){
-   if(defs[e.type].unit||e.team<0)continue
+   if(defs[e.type].unit||e.team<0||e.type==='mine')continue
    const r=defs[e.type].radius*.76
-   const h=({hq:7.3,solar:.76,wind:.8,house:3.6,factory:2.4,tower:3.3,nuclear:3.1}[e.type]||2)*Math.ceil(e.progress*4)/4
+   const h=({hq:7.3,solar:.76,wind:.8,house:3.6,factory:2.4,tower:3.3,nuclear:3.1,silo:1}[e.type]||2)*Math.ceil(e.progress*4)/4
    for(let z=Math.ceil(e.z-r);z<=e.z+r;z++)for(let x=Math.ceil(e.x-r);x<=e.x+r;x++){
     const k=idx(x,z);height[k]=h;occluders[k]=2
    }
@@ -88,7 +88,7 @@ export function probeField(scene,lamps,enabled=true){
   reflections.value=Number(detailed)
   if(changed||t-last>=(cheap?1:.42)){
   last=t
-  const stamp=entities.filter(e=>e.team>=0&&!defs[e.type].unit).map(e=>e.id+'-'+Math.ceil(e.progress*4)).join()
+  const stamp=entities.filter(e=>e.team>=0&&e.type!=='mine'&&!defs[e.type].unit).map(e=>e.id+'-'+Math.ceil(e.progress*4)).join()
   if(topology!==stamp){topology=stamp;bake(entities)}
   const horizontal=Math.max(.01,Math.hypot(dir.x,dir.z))
   const dx=dir.x/horizontal,dz=dir.z/horizontal,dy=dir.y/horizontal

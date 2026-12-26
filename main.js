@@ -7,9 +7,9 @@ import {createAudio} from './audio.js'
 import {createRadio} from './radio.js'
 import introTrack from './music/intro_menu.mp3?inline'
 import {river,mountain,size,cordillera,delta,crossings,halfWidth} from './world.js'
-import {createGame,levels,defs,techs,attackPower,isSource,infantry} from './sim.js'
+import {createGame,levels,defs,techs,attackPower,isSource,infantry,strikeRules,hidden} from './sim.js'
 import {armed,targets} from './targets.js'
-import {Ship,BoxSelect,ZapOff,Rocket,Layers,DraftingCompass,Wrench,Cloud,CloudRain,CloudLightning,ShieldUser,Crosshair,ChevronsUp,LogOut} from 'lucide'
+import {CircleDot,Bomb,Radiation,Ship,BoxSelect,ZapOff,Rocket,Layers,DraftingCompass,Wrench,Cloud,CloudRain,CloudLightning,ShieldUser,Crosshair,ChevronsUp,LogOut} from 'lucide'
 import {createView,colors,clamp} from './view.js'
 // Cada partida nueva cambia la secuencia del clima.
 let season=0
@@ -31,7 +31,9 @@ const transport=e=>e?.type==='boat'
 const hostile=e=>e?.team>0||e?.type==='bridge'
 const factions=['Austral','Carmín','Índigo']
 Object.assign(icons,{turret:Crosshair,gunner:Rocket,soldier:ShieldUser,tank:Target,weapons:Crosshair,advanced:ChevronsUp})
+Object.assign(icons,{mine:CircleDot,silo:Radiation,missile:Bomb,ballistic:Radiation})
 names.turret='Torreta'
+Object.assign(names,{mine:'Mina',silo:'Silo',missile:'Armar misil'})
 Object.assign(names,{gunner:'Artillero',tank:'Blindado',heli:'Helicóptero',drone:'Dron',soldier:'Soldado'})
 const canvas=$('#world'),mini=$('#mini'),keys=new Set(),groups={},mouse={x:0,y:0}
 let mode='intro',modal='',selected=[1],build=null,drag=null,sound=true,mixer,elapsed=0,acc=0,lastUI='',timer
@@ -120,6 +122,8 @@ const turns={}
 let war=false,batch=1,boardingId=null
 // Elección de objetivo rival y último blanco ordenado.
 let aim=false,marked=null
+// Elección del blanco del misil. El próximo clic en el mapa lo lanza.
+let nuke=false,sirenAt=0
 const coarse=matchMedia('(pointer:coarse)').matches
 document.body.classList.toggle('touch',coarse)
 const byTouch=()=>document.body.classList.contains('touch')
@@ -170,7 +174,7 @@ function speaker(ids=selected,alternate=false){
  return group[0]
 }
 function select(ids){
- selected=ids;build=null;war=false;aim=false;$('#tip').hidden=true
+ selected=ids;build=null;war=false;aim=false;nuke=false;$('#tip').hidden=true
  if(ids.length)tone(540,.1,.03,850)
  const unit=speaker(ids)
  if(unit)mixer?.select(unit.type)
@@ -202,11 +206,13 @@ function popup(kind){
  <p><b>Celular y tablet.</b> Tocá para elegir y para mandar. Arrastrá con un dedo para recorrer, con dos para acercar o girar. «Varias» permite rodear un grupo. Mantené apretado para mover o reparar sin cambiar la selección.</p>
  <p><b>Arquitecto (B)</b> levanta edificios y repara estructuras a martillazos. Elegí un edificio y hacé clic en suelo libre. Nadie repara bajo fuego: hay que esperar 15 segundos sin impactos.</p>
  <p><b>Ingeniero (G)</b> construye torretas rápidas de alcance 8 y torres de alcance 13. Sin un ingeniero en la fábrica, los vehículos esperan. <b>Minero (N)</b> extrae metal y cristal. Al salir va solo al yacimiento que más falta hace. Con clic derecho elegís otro.</p>
+ <p><b>Minas antitanque.</b> El ingeniero entierra hasta 12. Solo detonan bajo un blindado enemigo. En Normal y Difícil los rivales también las usan si juntás cinco blindados o más. Un soldado, un dron o cualquier otra unidad las descubre a 6 pasos; después podés atacarlas.</p>
  <p><b>Clima.</b> Las nubes reducen la energía solar, el viento aumenta la eólica y la lluvia frena a las unidades terrestres.</p>
  <p><b>Geólogo.</b> Formá uno en el centro cívico y marcá una zona libre. Excava solo y descubre metal o cristal. Cada geólogo espera dos minutos después de un hallazgo. Podés tener tres vetas nuevas activas.</p>
  <p><b>Reclutar (R).</b> Pedí mineros, soldados, artilleros, blindados y aeronaves desde cualquier lugar. «Pedir de a» cambia la cantidad por clic: 1, 3 o 5. Debajo de cada unidad, en rojo, está lo que te falta.</p>
  <p><b>Infantería.</b> Seleccioná soldados y artilleros (I para todos) y hacé clic en el destino o en un rival. Con L alternás entre todas las barras de vida y solo selección o daños.</p>
  <p><b>Cortar la energía.</b> Los puntos con centro amarillo del minimapa son fuentes rivales. Si destruís todas las de una ciudad, se apagan su fábrica, su laboratorio y sus torres, y no puede reconstruirlas. Si queda una en pie, vuelve a levantar otras.</p>
+ <p><b>Misil balístico.</b> Con la red inteligente, las dos mejoras de armas y una central nuclear, investigá el programa balístico y construí un silo. Armá el misil, pulsá <b>Lanzar</b> y marcá el blanco. Tarda 12 segundos en caer, destruye lo que haya en el círculo rojo y deja radiación en el verde por 2 minutos. No distingue bandos ni remata capitales, y los dos rivales responden con todo. Si destruyen tu central nuclear, contamina lo que la rodea.</p>
  <p><b>Laboratorio.</b> Investigá las dos mejoras de armas en orden. Si falta energía, la producción se demora. La noche apaga las centrales solares.</p>
  <p><b>Cámara.</b> Arrastrá con el botón derecho para recorrer el mapa o con la rueda presionada para girar. Girá la rueda para acercar o alejar.</p>
  <p><b>WASD</b> desplaza · <b>Q/E</b> gira · <b>Espacio</b> capital · <b>M</b> ejército · <b>Ctrl + 1–9</b> guarda grupos · <b>1–9</b> selecciona · <b>P</b> pausa · <b>F</b> pantalla completa · <b>V</b> ocultar mandos.</p>`:
@@ -353,7 +359,20 @@ function action(a){
   const w=ws[(turns[trade]=(turns[trade]??-1)+1)%ws.length];select([w.id]);center(w)
  }
  if(a==='stop'&&!g.order(selected,null,null))mixer?.say(defs[speaker().type].air?'hover':'stop',2)
- if(a==='cancel')build=null
+ if(a==='nuke'){
+  const silo=byId(selected[0])
+  if(silo?.type!=='silo'||silo.team!==0||!silo.armed)return
+  build=null;nuke=true
+  notify((byTouch()?'Tocá el blanco':'Clic en el blanco · Clic derecho para cancelar')+' · El lanzamiento no se puede deshacer')
+  hud()
+ }
+ if(a==='cancel'){build=null;nuke=false;hud()}
+}
+// El blanco se marca en el suelo, igual que una obra.
+function fire(p){
+ const err=g.launch(selected[0],p.x,p.z)
+ if(err)return notify(err)
+ nuke=false;hud()
 }
 function option(key){
  const e=byId(selected[0]),d=content(key)
@@ -450,6 +469,8 @@ function hud(){
  selected=selected.filter(byId)
  const e=byId(selected[0]),q=e?.queue[0]
  if(!e)build=null
+ if(nuke&&!(e?.type==='silo'&&e.armed))nuke=false
+ v.strike(nuke)
  const rebuilding=team.recovering&&own('hq')[0]
  const recover=$('#recover')
  recover.hidden=!team.recovering
@@ -459,12 +480,16 @@ function hud(){
   if(recover.textContent!==msg)recover.textContent=msg
   recover.title='Protegé al último ingeniero y mantené una fuente de energía en pie'
  }
- const signature=[team.recovering,rebuilding?.id,delta&&crossings.some(intact),f.viaZ,selected.join(),build,team.tech.join(),e?.progress===1,q?.key,e?.cargo?.length,war,batch,aim&&squadTargets().map(o=>o.key+o.count).join(),fighters().length>0].join('/')
+ const signature=[team.recovering,rebuilding?.id,delta&&crossings.some(intact),f.viaZ,selected.join(),build,nuke,e?.armed,team.tech.join(),e?.progress===1,q?.key,e?.cargo?.length,war,batch,aim&&squadTargets().map(o=>o.key+o.count).join(),fighters().length>0].join('/')
  $('#commands').classList.toggle('idle',!e&&!war&&!aim&&!build)
  if(signature!==lastUI){
   lastUI=signature
   const foes=aim?squadTargets():null
-  let opts=foes?[]:war?troopKeys:e?.team===0&&e.progress===1?(e.type==='lab'?['grid','shield','auto','flight','weapons','advanced']:defs[e.type].options||[]):[]
+  let opts=foes?[]:war?troopKeys:e?.team===0&&e.progress===1?(e.type==='lab'?['grid','shield','auto','flight','weapons','advanced','ballistic']:defs[e.type].options||[]):[]
+  // El silo aparece al completar su investigación, para no alargar el panel en el celular.
+  if(!team.tech.includes('ballistic'))opts=opts.filter(k=>k!=='silo')
+  // Con el misil listo solo queda lanzarlo.
+  if(e?.armed)opts=[]
   if(team.recovering&&!rebuilding&&!foes&&!war&&e?.team===0&&e.type==='engineer')opts=['hq',...opts]
   const route=canRoute()&&!war&&crossings.some(intact)?'<button data-act="route" title="Cambiar puente para la próxima orden (J)">'+icon(Focus)+'Ruta · '+routeName()+'</button>':''
   const naval=delta&&!war&&!aim&&e?.team===0&&(e.type==='boat'||e.type==='hq')?
@@ -472,11 +497,11 @@ function hud(){
    '<button data-act="buyBoat" title="Pedir lancha en la costa de Austral">'+icon(Ship)+'Lancha<span class="fare">'+defs.boat.metal+' M · '+defs.boat.crystal+' C</span></button>':''
   const unload=e?.team===0&&transport(e)?'<button data-act="unload" title="Desembarcar (U)" '+(e.cargo.length?'':'disabled')+'>'+icon(LogOut)+'Desembarcar</button>':''
   $('#commands').classList.toggle('tree',e?.type==='lab'&&opts.length>0)
-  $('#commands').innerHTML='<div class="info"></div><div class="actions">'+(build?'<button data-act="cancel">'+icon(Square)+'Cancelar</button>':opts.map(k=>{
+  $('#commands').innerHTML='<div class="info"></div><div class="actions">'+(build||nuke?'<button data-act="cancel">'+icon(Square)+'Cancelar</button>':opts.map(k=>{
    const d=content(k),done=team.tech.includes(k),lock=d.requires&&!team.tech.includes(d.requires)
    const name=k==='hq'?'Reconstruir':techs[k]?d.name:names[k]||d.name
-   return (techs[k]&&d.requires?icon(ArrowRight):'')+'<button data-key="'+k+'" class="'+(done||lock?'locked':'')+'">'+icon(icons[k])+(done?'✓ ':q?.key===k?'… ':'')+name+(defs[k]?'<span class="need" data-for="'+k+'"></span>':'')+'</button>'
-  }).join('')+(foes?foes.map(o=>'<button data-foe="'+o.key+'" style="border-color:'+colors[o.team]+'">'+icon(icons[o.type]||Building2)+(names[o.type]||defs[o.type].name)+(o.count>1?' ×'+o.count:'')+'<span class="foe" style="color:'+colors[o.team]+'">'+factions[o.team]+(o.source?' ⚡':'')+'</span></button>').join('')+'<button data-act="aim">'+icon(Square)+'Volver</button>':'')+(!build&&opts.some(k=>defs[k]?.unit)?'<button data-act="batch" title="Cantidad por clic">'+icon(Layers)+'Pedir de a '+batch+'</button>':'')+route+unload+naval+(!foes&&e?.team===0&&defs[e.type].unit?'<button data-act="stop">'+icon(Square)+'Detener</button>':''))+'</div>'
+   return (techs[k]&&d.requires&&k!=='ballistic'?icon(ArrowRight):'')+'<button data-key="'+k+'" class="'+(done||lock?'locked':'')+'">'+icon(icons[k])+(done?'✓ ':q?.key===k?'… ':'')+name+(defs[k]?'<span class="need" data-for="'+k+'"></span>':'')+'</button>'
+  }).join('')+(foes?foes.map(o=>'<button data-foe="'+o.key+'" style="border-color:'+colors[o.team]+'">'+icon(icons[o.type]||Building2)+(names[o.type]||defs[o.type].name)+(o.count>1?' ×'+o.count:'')+'<span class="foe" style="color:'+colors[o.team]+'">'+factions[o.team]+(o.source?' ⚡':'')+'</span></button>').join('')+'<button data-act="aim">'+icon(Square)+'Volver</button>':'')+(!build&&opts.some(k=>defs[k]?.unit)?'<button data-act="batch" title="Cantidad por clic">'+icon(Layers)+'Pedir de a '+batch+'</button>':'')+(e?.team===0&&e.armed?'<button data-act="nuke" title="Elegir el blanco del misil">'+icon(Radiation)+'Lanzar</button>':'')+route+unload+naval+(!foes&&e?.team===0&&defs[e.type].unit?'<button data-act="stop">'+icon(Square)+'Detener</button>':''))+'</div>'
  }
  let title=e?defs[e.type].name:'Sin selección',sub=byTouch()?'Tocá una unidad o un edificio':'Clic para seleccionar',bar='',label=e?factions[e.team]||'Yacimiento':'Mando'
  if(e){
@@ -517,6 +542,7 @@ function hud(){
      return s?'<span title="'+defs[s.type].name+' · '+Math.ceil(s.hp)+' PV">'+icon(ShieldUser)+track(s.hp/s.maxHp)+'</span>':'<span class="empty">'+icon(ShieldUser)+'</span>'
     }).join('')+'</div>'
    }
+   if(e.type==='silo'&&!q)sub=e.armed?'Misil listo · Pulsá Lanzar':'Sin misil · '+sub
    if(e.progress<1){bar+=track(e.progress,'#72cfff');sub='Obra · '+pct(e.progress)}
    if(q){bar+=track(q.progress,'#72cfff');sub=e.type==='factory'&&!e.team&&!e.crew?(own('engineer').length?'Esperando al ingeniero':'Falta un ingeniero')+' · '+content(q.key).name:content(q.key).name+' · '+pct(q.progress)+' ('+e.queue.length+')'}
   }
@@ -530,14 +556,17 @@ function hud(){
  updateNeeds()
  document.querySelector('#quick [data-act=area]').classList.toggle('on',marquee)
  if(build){label='Construcción';title=defs[build].name;sub=byTouch()?'Tocá el terreno para colocar':'Clic para colocar';bar=''}
- $('.info').classList.toggle('survey',e?.type==='geologist'&&selected.length===1&&!war&&!aim)
+ if(nuke){label='Misil balístico';title='Elegí el blanco';sub='Rojo: destrucción. Verde: radiación por 2 minutos.';bar=''}
+ $('.info').classList.toggle('survey',nuke||(e?.type==='geologist'||e?.type==='silo')&&selected.length===1&&!war&&!aim)
  $('.info').innerHTML='<small style="color:'+(colors[e?.team]||'white')+'">'+label+'</small><strong>'+title+'</strong>'+bar+'<div class="sub">'+sub+'</div>'
  $('#stats').innerHTML=[[Pickaxe,Math.floor(team.metal),'Metal','#ffbb78'],[Gem,Math.floor(team.crystal),'Cristal','#70dfff'],[Zap,team.demand+' / '+team.power,'Consumo / generación en MW · Producción al '+pct(team.rate),team.rate<1?'#ff6051':'#ffdc62'],[Users,team.pop+' / '+team.cap,'Población / plazas','#79fbd6']].map(([i,n,t,c])=>'<span title="'+t+'"><i style="color:'+c+'">'+icon(i)+'</i>'+n+'</span>').join('')
  const pad=n=>String(Math.floor(n)).padStart(2,'0')
  const [climate,mark]=climates[g.weather.kind]
  $('#time').innerHTML=icon(mark||(g.hour>=6&&g.hour<20?Sun:Moon))+pad(g.hour)+':'+pad(g.hour%1*60)+'<small>'+moment(g.hour)+' · '+climate+'</small>'
  $('#time').title='Las nubes reducen la energía solar, el viento aumenta la eólica y la lluvia frena a las unidades terrestres'
- $('#goal').innerHTML=icon(Target)+' Destruí las capitales rivales &nbsp; '+g.teams.slice(1).filter(t=>!t.alive).length+' / 2'+g.teams.map((t,i)=>!i||!t.alive?'':'<span class="grid" data-dark="'+t.dark+'" style="color:'+colors[i]+'" title="'+factions[i]+(t.dark?' · Sin energía, no puede recuperarse':' · Fuentes de energía por destruir')+'">'+icon(t.dark?ZapOff:Zap)+(t.dark?'Apagón':t.sources)+'</span>').join('')+(team.dark?' · Sin energía · Construí una fuente':team.rate<1?' · Déficit eléctrico · Producción al '+pct(team.rate):'')
+ $('#goal').innerHTML=icon(Target)+' Destruí las capitales rivales &nbsp; '+g.teams.slice(1).filter(t=>!t.alive).length+' / 2'+g.teams.map((t,i)=>!i||!t.alive?'':'<span class="grid" data-dark="'+t.dark+'" style="color:'+colors[i]+'" title="'+factions[i]+(t.dark?' · Sin energía, no puede recuperarse':' · Fuentes de energía por destruir')+'">'+icon(t.dark?ZapOff:Zap)+(t.dark?'Apagón':t.sources)+'</span>').join('')+(team.dark?' · Sin energía · Construí una fuente':team.rate<1?' · Déficit eléctrico · Producción al '+pct(team.rate):'')+
+  (g.missiles.length?'<span class="grid" style="color:#ff8a6a" title="Misil en vuelo">'+icon(Bomb)+Math.ceil(Math.min(...g.missiles.map(m=>m.at))-g.time)+' s</span>':'')+
+  (g.zones.length?'<span class="grid" style="color:#c4ff57" title="Radiación: segundos hasta que se disipe la última zona">'+icon(Radiation)+Math.ceil(Math.max(...g.zones.map(z=>z.until))-g.time)+' s</span>':'')
 }
 // Ataca el objetivo elegido en la lista. Solo van las tropas armadas del grupo.
 function strikeAt(key){
@@ -602,7 +631,10 @@ function panCamera(x,y){
 function place_(x,y){
  const p=v.ground(x,y),err=g.build(selected[0],build,p.x,p.z)
  if(err)return notify(err)
- build=null;notify('Obra iniciada');mixer?.say('build',2);mixer?.effect({type:'build',x:p.x,z:p.z});hud()
+ // Las minas se colocan en serie. El ingeniero termina las que hayan quedado marcadas.
+ const more=build==='mine'&&!g.needs('mine').length
+ if(!more)build=null
+ notify(more?'Mina marcada · Seguí colocando o cancelá':'Obra iniciada');mixer?.say('build',2);mixer?.effect({type:'build',x:p.x,z:p.z});hud()
 }
 // Con el dedo se admite un margen alrededor de unidades y objetivos chicos.
 function touchPick(x,y){
@@ -643,7 +675,7 @@ function touchDown(e){
  if(fingers.size>2){touch=null;return}
  const x=mouse.x=e.clientX,y=mouse.y=e.clientY
  touch={x,y,startX:x,startY:y,moved:false}
- if(!build&&!marquee)holding=setTimeout(()=>{
+ if(!build&&!nuke&&!marquee)holding=setTimeout(()=>{
   if(!touch||touch.moved||touch.pinch||!active()||!speaker())return
   touch=null;navigator.vibrate?.(20)
   command(v.ground(x,y),touchPick(x,y))
@@ -687,6 +719,7 @@ function touchUp(e,cancelled){
  if(cancelled||!t||t.pinch||!active())return
  const x=e.clientX,y=e.clientY
  if(build)return place_(x,y)
+ if(nuke)return t.moved?undefined:fire(v.ground(x,y))
  if(t.ids){marquee=false;return select(t.ids)}
  if(!t.moved)tap(touchPick(x,y),x,y,false)
 }
@@ -706,6 +739,7 @@ canvas.onpointerdown=e=>{
  if(e.pointerType==='touch')return touchDown(e)
  const x=e.clientX,y=e.clientY,p=v.ground(x,y)
  if(build&&e.button===0)return place_(x,y)
+ if(nuke&&e.button===0)return fire(p)
  drag={x,y,a:f.a,button:e.button,pointer:e.pointerId}
  if(e.button===2&&!build){drag.point=p;drag.target=v.pick(x,y)}
  canvas.setPointerCapture(e.pointerId)
@@ -730,7 +764,7 @@ canvas.onpointerup=e=>{
  cancelDrag()
  if(!active()||start.button===1||start.panning)return
  if(start.button===2){
-  if(build){build=null;hud();return}
+  if(build||nuke){build=null;nuke=false;hud();return}
   if(start.point)command(start.point,start.target)
   return
  }
@@ -744,7 +778,8 @@ function onMap(e){
  if(!active())return
  const b=mini.getBoundingClientRect(),p={x:(e.clientX-b.left)*size/b.width,z:(e.clientY-b.top)*size/b.height}
  if(e.button===2){
-  const target=g.entities.find(u=>u.team!==0&&(u.type==='bridge'?Math.abs(p.z-u.z)<3&&Math.abs(p.x-u.x)<halfWidth(u.z):Math.hypot(u.x-p.x,u.z-p.z)<defs[u.type].radius+1))
+  if(nuke)return fire(p)
+  const target=g.entities.find(u=>u.team!==0&&!hidden(u)&&(u.type==='bridge'?Math.abs(p.z-u.z)<3&&Math.abs(p.x-u.x)<halfWidth(u.z):Math.hypot(u.x-p.x,u.z-p.z)<defs[u.type].radius+1))
   command(p,target)
  }
  else center(p)
@@ -762,7 +797,7 @@ window.onkeydown=e=>{
  if(k==='l')return notify(v.toggleBars()?'Vida · Todas las unidades y estructuras':'Vida · Solo selección y daños')
  if(k==='v'){photo=!photo;document.getElementById("hud").hidden=photo;return}
  keys.add(k)
- if(k==='escape'){if(drag)cancelDrag();else if(build)build=null;else if(aim){aim=false;hud()}else if(war){war=false;hud()}else if(selected.length)select([]);else popup('pause')}
+ if(k==='escape'){if(drag)cancelDrag();else if(build)build=null;else if(nuke){nuke=false;hud()}else if(aim){aim=false;hud()}else if(war){war=false;hud()}else if(selected.length)select([]);else popup('pause')}
  if(/^[1-9]$/.test(k)){
   e.preventDefault()
   if(e.ctrlKey)groups[k]=selected.slice()
@@ -781,7 +816,7 @@ new ResizeObserver(([e])=>document.body.style.setProperty('--dock',Math.round(e.
 window.addEventListener('pagehide',keep)
 let shouted=-20,uiAt=0,lowPower=false,nextPower=0
 const defenseReports=new Map()
-let answered=false,callout
+let answered=false,callout,reprisalAt=Infinity
 function reportDefense(e){
  if(elapsed-shouted>=3){
   defenseReports.clear()
@@ -837,10 +872,29 @@ function tick(dt){
    nextPower=g.time+30
   }
   lowPower=team.demand>team.power
+  // Sirena mientras haya un misil en vuelo.
+  if(g.missiles.length&&elapsed>=sirenAt){tone(430,.95,.035,760);sirenAt=elapsed+1.15}
   const events=g.events.splice(0)
   for(const e of events){
-   if(['shot','destroy','hammer','lightning','blast'].includes(e.type))mixer?.effect(e)
+   if(['shot','destroy','hammer','lightning','blast','launch','nuke'].includes(e.type))mixer?.effect(e)
    if(e.type==='lightning'){v.effect(e,elapsed);continue}
+   if(e.type==='nuke'){v.effect(e,elapsed);notify('Impacto · Radiación en la zona por 2 minutos');continue}
+   if(e.type==='launch'){notify('Misil en vuelo · Impacto en '+strikeRules.flight+' s · Alejá tus tropas');continue}
+   if(e.type==='reprisal'){
+    // Se muestra después del aviso de lanzamiento.
+    reprisalAt=elapsed+3
+    continue
+   }
+   if(e.type==='spotted'){notify('Mina rival descubierta · Atacala o rodeala');tone(520,.3);continue}
+   if(e.type==='mine'){
+    notify(e.victim?'Tu mina alcanzó a un blindado '+factions[e.victim]:'Una mina alcanzó a tu blindado · Mandá otra tropa adelante para descubrirlas')
+    continue
+   }
+   if(e.type==='leak'){
+    notify((e.team?'La central de '+factions[e.team]:'Tu central nuclear')+' contaminó la zona')
+    tone(150,.9)
+    continue
+   }
    if(e.type==='retreat'||e.type==='counter'){
     // Una emergencia propia tiene prioridad sobre estos avisos.
     if(elapsed-shouted>3.2)notify(factions[e.team]+(e.type==='retreat'?' se repliega':' prepara un contraataque'))
@@ -879,6 +933,7 @@ function tick(dt){
    }else notify('Centro cívico recuperado')
    hud()
   }
+  if(elapsed>=reprisalAt){reprisalAt=Infinity;notify('Los rivales preparan una represalia conjunta');tone(230,.5)}
   if(g.time>=nextSave)keep()
   if(g.winner!==null){forget();hud();popup('end');tone(g.winner===0?740:145,1);mixer?.say(g.winner===0?'win':'loss',5)}
   if(elapsed>=uiAt){hud();uiAt=elapsed+.13}
@@ -898,7 +953,7 @@ function tags(){
   const text=defs[foe.type].name+' '+Math.ceil(foe.hp/foe.maxHp*100)+' %'
   if(aimTag.dataset.text!==text)aimTag.dataset.text=text
  }
- if(mode!=='play'||document.body.classList.contains('touch')||drag||build||modal){hoverTag.hidden=true;return}
+ if(mode!=='play'||document.body.classList.contains('touch')||drag||build||nuke||modal){hoverTag.hidden=true;return}
  if(elapsed-hoverAt<.12&&elapsed>=hoverAt)return
  hoverAt=elapsed
  const over=canvas.matches(':hover')&&fighters().length?strikePick(mouse.x,mouse.y):null
@@ -926,8 +981,8 @@ window.advanceTime=ms=>{
 window.render_game_to_text=()=>JSON.stringify({
  defenseRange:v.rangeRadius,sharpness:v.sharpness,bodies:v.bodies,shells:v.shells,
  wrecks:v.fires.map(({id,x,z,kind,start})=>({id,x,z,kind,age:elapsed-start})),
- mode:modal||mode,level:g.level,audio:mixer?.state(),profile:v.profile,seconds:g.time,hour:g.hour,weather:g.weather,winner:g.winner,lossReason:g.lossReason,selected,build,war,batch,aim,marked,touchMode:document.body.classList.contains('touch'),camera:f,teams:g.teams,
+ mode:modal||mode,level:g.level,audio:mixer?.state(),profile:v.profile,seconds:g.time,hour:g.hour,weather:g.weather,winner:g.winner,lossReason:g.lossReason,selected,build,nuke,missiles:g.missiles,zones:g.zones,mushrooms:v.mushrooms,war,batch,aim,marked,touchMode:document.body.classList.contains('touch'),camera:f,teams:g.teams,
  map:{id:mapId,size,crossings,viaZ:f.viaZ??null},
  coordinates:`x este, z sur, 0..${size}. Río por x≈${size/2}, puentes en z ${crossings.join()}. screen en píxeles.`,
- entities:g.entities.map(({id,type,team,x,z,hp,maxHp,task,target,via,setup,dug,nextSurvey,foundBy,queue,progress,amount,cargo})=>({id,type,team,x,z,hp,maxHp,task,target,via,setup,dug,nextSurvey,foundBy,queue,progress,amount,cargo:cargo?.map(s=>s.id),damage:defs[type].hit?attackPower(type,g.teams[team]):undefined,screen:v.project({id,x,z},.6)}))
+ entities:g.entities.map(({id,type,team,x,z,hp,maxHp,task,target,via,setup,dug,nextSurvey,foundBy,queue,progress,amount,cargo,armed,seen})=>({armed,seen,id,type,team,x,z,hp,maxHp,task,target,via,setup,dug,nextSurvey,foundBy,queue,progress,amount,cargo:cargo?.map(s=>s.id),damage:defs[type].hit?attackPower(type,g.teams[team]):undefined,screen:v.project({id,x,z},.6)}))
 },(_,v)=>typeof v==='number'?Math.round(v*100)/100:v)

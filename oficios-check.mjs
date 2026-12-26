@@ -23,11 +23,11 @@ try{
  const shot=name=>page.screenshot({path:'output/oficios/'+name+'.jpg',quality:90})
  const own=async type=>(await state()).entities.filter(e=>!e.team&&e.type===type)
  await page.click('#start');await step(100)
- assert.deepEqual(await options(),['worker','architect','engineer','soldier','gunner'])
+ assert.deepEqual(await options(),['worker','architect','engineer','geologist','soldier','gunner'])
  await shot('centro')
 
  await key('n');assert.match(await info(),/Minero/);assert.deepEqual(await options(),[])
- await key('g');assert.match(await info(),/Ingeniero/);assert.deepEqual(await options(),['tower','turret'])
+ await key('g');assert.match(await info(),/Ingeniero/);assert.deepEqual(await options(),['tower','turret','mine'])
  await key('b');assert.match(await info(),/Arquitecto/)
  assert.ok((await options()).includes('house')&&!(await options()).includes('tower'))
 

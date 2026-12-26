@@ -27,7 +27,7 @@ function pop(heap) {
   return head[1]
 }
 import {blocked, river, bridge, size, crossings, bases, cordillera, delta, water, halfWidth, shore} from './world.js'
-const buildings = ['house','solar','wind','hydro','factory','lab','nuclear']
+const buildings = ['house','solar','wind','hydro','factory','lab','nuclear','silo']
 // Oficios a pie. Cada uno tiene tareas exclusivas.
 export const crew = ['worker','architect','engineer']
 export const infantry = ['soldier','gunner']
@@ -44,13 +44,16 @@ export const defs = {
   lab:design('Laboratorio',145,55,12,2.5,460,-16,'Investiga mejoras permanentes para toda tu ciudad.'),
   tower:design('Torre de defensa',125,25,9,2,550,-9,'Protege un radio de 13. Su cadencia depende de la red.',{range:13,hit:27,delay:1.25,burst:2,gap:.2}),
   turret:design('Torreta automática',75,10,6,1.45,310,-5,'Defensa cercana. Alcanza 8 y dispara ráfagas de tres tiros. Necesita electricidad.',{range:8,hit:12,delay:.7,burst:3,gap:.09}),
+  mine:design('Mina antitanque',40,10,3,.6,40,0,'Queda enterrada y detona solo bajo el peso de un blindado enemigo. No frena el paso. Hasta 12 por ciudad.'),
   solar:design('Parque solar',65,0,6,2,240,34,'Genera hasta 34 MW durante el día. Las nubes reducen su aporte.'),
   wind:design('Parque eólico',90,10,8,2,285,24,'Entrega entre 14 y 24 MW, y hasta 35 con temporal.'),
   hydro:design('Hidroeléctrica',180,40,14,2,520,65,delta?'Genera 65 MW constantes. Ubicala en tierra junto a la costa.':'Genera 65 MW constantes. Ubicala junto al río, a 6–10 del eje.'),
-  nuclear:design('Central nuclear',290,125,21,2,700,155,'Aporta 155 MW en forma continua.',{requires:'grid'}),
+  nuclear:design('Central nuclear',290,125,21,2,700,155,'Aporta 155 MW en forma continua. Si la destruyen, contamina los alrededores durante 90 s: alejala de la ciudad.',{requires:'grid'}),
+  silo:design('Silo',350,200,24,2.4,620,-10,'Arma y lanza un misil balístico a cualquier punto del mapa. Uno por ciudad.',{requires:'ballistic',plant:true,options:['missile']}),
+  missile:design('Misil balístico',400,300,90,0,1,-60,'Destruye lo que haya en un radio de 9 y deja radiación por 2 minutos. No remata capitales. También daña a tus tropas y los rivales responden.',{plant:true,ammo:true}),
   worker:design('Minero',55,0,6,.8,75,0,'Extrae metal y cristal. Libre, busca solo el yacimiento que más falta hace.',{unit:true,speed:4.2}),
   architect:design('Arquitecto',70,0,8,.55,80,0,'Levanta edificios y repara estructuras a martillazos. Libre, busca solo qué arreglar.',{unit:true,speed:3.4,options:buildings}),
-  engineer:design('Ingeniero',80,0,9,.55,80,0,'Construye torres y torretas. Arma y repara vehículos. Libre, atiende los pedidos.',{unit:true,speed:3.4,options:['tower','turret']}),
+  engineer:design('Ingeniero',80,0,9,.55,80,0,'Construye torres y torretas. Arma y repara vehículos. Libre, atiende los pedidos.',{unit:true,speed:3.4,options:['tower','turret','mine']}),
   soldier:design('Soldado',45,0,5,.55,90,0,'Infantería ligera. Barata y rápida de formar.',{unit:true,speed:3,range:5.5,hit:8,delay:.9,burst:3,gap:.1}),
   gunner:design('Artillero',75,10,8,.55,80,0,'Apoya su mortero y dispara en arco: daña toda la zona, un 40 % más a edificios. Tarda en desplegar y no alcanza aeronaves ni enemigos pegados.',{unit:true,speed:2.7,range:12,hit:34,delay:3,setup:1.5,splash:2.3,near:3}),
   boat:design('Lancha de desembarco',90,10,0,1.2,240,0,'Transporta 4 soldados o artilleros. Acercala a la costa para embarcar y desembarcar.',{unit:true,naval:true,speed:7.5,capacity:4}),
@@ -67,8 +70,20 @@ export const techs = {
   flight:{name:'Aeronáutica',metal:160,crystal:95,time:22,requires:'auto',desc:'Habilita la producción de helicópteros.'},
   shield:{name:'Materiales avanzados',metal:190,crystal:110,time:26,requires:'grid',desc:'Aumenta la salud de los vehículos un 35 %, incluidos los que ya tenés.'},
   weapons:{name:'Armamento I',metal:125,crystal:55,time:18,desc:'Aumenta un 20 % el daño de los soldados, vehículos y torres.'},
-  advanced:{name:'Armamento II',metal:220,crystal:125,time:28,requires:'weapons',desc:'Eleva al 40 % la bonificación total de daño de los soldados, vehículos y torres.'}
+  advanced:{name:'Armamento II',metal:220,crystal:125,time:28,requires:'weapons',desc:'Eleva al 40 % la bonificación total de daño de los soldados, vehículos y torres.'},
+  ballistic:{name:'Programa balístico',metal:260,crystal:160,time:32,requires:'advanced',plant:true,desc:'Habilita el silo y su misil. Necesita una central nuclear terminada.'}
 }
+// Misil: segundos de vuelo, radio y daño del impacto. La capital pierde como máximo la
+// fracción capital de su vida y nunca cae por el misil.
+export const strikeRules={flight:12,radius:9,damage:1200,capital:.5}
+// Mina: distancia a la que un blindado la pisa, daño, radio que alcanza a otros blindados
+// (con la mitad del daño), tope por ciudad y distancia a la que se descubre una rival.
+export const mineRules={trigger:1.3,damage:170,splash:2.2,limit:12,sight:6}
+// Las minas rivales no se ven hasta que las descubre una unidad que no sea un blindado.
+export const hidden=e=>e.type==='mine'&&e.team>0&&!e.seen
+// Radiación: radio y duración tras un misil o tras perder una central. dose es la
+// fracción de vida máxima que pierde por segundo cualquier unidad, de cualquier equipo.
+export const fallout={strike:{radius:11,time:120},leak:{radius:9,time:90},dose:.03}
 // Un rival tarda powerDelay segundos en poder reponer una fuente destruida.
 export const sourceDamage=3,darkDamage=3,powerDelay=90
 export const isSource=type=>type!=='hq'&&defs[type].power>0
@@ -78,7 +93,7 @@ export function attackPower(type,team) {
   return hit*(team.tech.includes('advanced')?1.4:team.tech.includes('weapons')?1.2:1)
 }
 const vehicle=type=>defs[type].unit&&!crew.includes(type)&&!infantry.includes(type)
-const defense=type=>type==='tower'||type==='turret'
+const defense=type=>type==='tower'||type==='turret'||type==='mine'
 // Clima. El cielo despejado conserva los valores de referencia de la red eléctrica.
 export const skies={
   despejado:{cloud:0,rain:0,wind:.35,next:['nublado','viento']},
@@ -157,11 +172,13 @@ function nearestOpen(grid, point) {
 // vida y extracción son iguales para todos. first corre la primera oleada y every separa
 // las siguientes, en segundos. army = [inicial, segundos por unidad extra, tope] y
 // group = [segundos por unidad extra, tope, inicial] de cada oleada. counter: aprovechan tus derrotas.
+// mines: [a la vez, en toda la partida] que entierra cada rival, si ve cinco o más blindados
+// tuyos. Sin el segundo límite las repone sin fin y un asalto normal queda trabado.
 // regroup: segundos hasta volver a atacar tras un repliegue, si es antes de lo previsto.
 export const levels={
-  tranquila:{name:'Tranquila',first:90,every:200,army:[4,170,7],group:[220,4,2],mortars:[480,240,1],counter:false},
-  normal:{name:'Normal',first:0,every:145,army:[5,110,10],group:[140,7,2],mortars:[330,240,2],counter:true},
-  dificil:{name:'Difícil',first:-25,every:110,army:[6,80,14],group:[95,10,3],mortars:[230,150,3],counter:true,regroup:50}
+  tranquila:{name:'Tranquila',first:90,every:200,army:[4,170,7],group:[220,4,2],mortars:[480,240,1],mines:null,counter:false},
+  normal:{name:'Normal',first:0,every:145,army:[5,110,10],group:[140,7,2],mortars:[330,240,2],mines:[3,4],counter:true},
+  dificil:{name:'Difícil',first:-25,every:110,army:[6,80,14],group:[95,10,3],mortars:[230,150,3],mines:[6,8],counter:true,regroup:50}
 }
 // Cambiar este número al modificar las reglas de forma incompatible con partidas guardadas.
 const saveVersion=1,mapName=delta?'delta':cordillera?'cordillera':'valle'
@@ -180,7 +197,7 @@ export function createGame(seed=0) {
   }
   const openBridges=new Set(crossings)
   const mapFor=u=>u.type==='boat'?channels:grid
-  const entities=[], events=[], shells=[], byId=new Map()
+  const entities=[], events=[], shells=[], missiles=[], zones=[], byId=new Map()
   const teams=bases.map((b,i)=>({
     metal:365,crystal:125,power:0,demand:0,pop:0,cap:0,tech:[],alive:true,
     wave:(i===1?115:185)-(cordillera?10:0), nextBuild:15+i*9, reserved:0
@@ -189,9 +206,9 @@ export function createGame(seed=0) {
   // llaman las mismas reglas de costo, proximidad y tiempo desde manage().
   const local=action=>(id,...args)=>byId.get(id)?.team===0?action(id,...args):'Seleccioná una entidad propia'
   teams[0].recovering=false
-  const g={level:'normal',setLevel,entities,teams,events,shells,time:0,hour:9,day:1,winner:null,lossReason:'',step,order,buyBoat,save,load,
+  const g={level:'normal',setLevel,entities,teams,events,shells,missiles,zones,time:0,hour:9,day:1,winner:null,lossReason:'',step,order,buyBoat,save,load,
     weather:{kind:'despejado',cloud:0,rain:0,wind:.35},
-    build:local(build),canBuild:local(canBuild),train:local(train),research:local(research),unload:local(unload),
+    build:local(build),canBuild:local(canBuild),train:local(train),research:local(research),unload:local(unload),launch:local(strikeAt),
     needs:(key,id)=>needs(0,key,id),recruit:(key,n,id)=>recruit(0,key,n,id)}
   // Se elige antes de empezar. Con la partida en marcha ya no se puede cambiar.
   function setLevel(id) {
@@ -208,7 +225,7 @@ export function createGame(seed=0) {
     grid.set(terrain)
     revision++
     for(const e of entities) {
-      if(defs[e.type].unit||e.type==='bridge') continue
+      if(defs[e.type].unit||e.type==='bridge'||e.type==='mine') continue
       const r=radius(e)+.48
       for(let x=Math.ceil(e.x-r);x<=e.x+r;x++) for(let z=Math.ceil(e.z-r);z<=e.z+r;z++)
         if(within(x,z)&&dist(e,{x,z})<r) grid[code(x,z)]=1
@@ -249,10 +266,11 @@ export function createGame(seed=0) {
       if(e.team<0 || e.progress<1 || e.hp<=0) continue
       const d=defs[e.type], t=teams[e.team]
       if(d.unit) t.pop+=1+(e.cargo?.length||0)
-      t.reserved+=e.type==='lab'?0:e.queue.length
+      t.reserved+=e.type==='lab'||e.type==='silo'?0:e.queue.length
       t.cap+=d.cap||0
       e.mw=e.type==='solar'?g.day*d.power*(1-.6*g.weather.cloud):
-        e.type==='wind'?19+5*Math.sin(g.time*.12)+17*(g.weather.wind-.35):d.power
+        e.type==='wind'?19+5*Math.sin(g.time*.12)+17*(g.weather.wind-.35):
+        e.type==='silo'&&e.queue.length?defs.missile.power:d.power
       if(e.mw<0) t.demand-=e.mw
       else {
         if(t.tech.includes('grid')) e.mw*=1.25
@@ -281,10 +299,14 @@ export function createGame(seed=0) {
     }
     return best
   }
+  const plant=team=>entities.some(e=>e.team===team&&e.type==='nuclear'&&e.progress===1&&e.hp>0)
+  const mines=team=>entities.filter(e=>e.team===team&&e.type==='mine'&&e.hp>0).length
+  const hot=p=>zones.some(z=>dist(z,p)<z.r)
   function check(e,d) {
     if(!e||!d||e.team<0||g.winner!==null||e.hp<=0||e.progress<1) return 'Selección no disponible'
     const t=teams[e.team]
     if(d.requires&&!t.tech.includes(d.requires)) return 'Requiere '+techs[d.requires].name
+    if(d.plant&&!plant(e.team)) return 'Requiere una central nuclear terminada'
     if(t.metal<d.metal) return 'Falta metal'
     if(t.crystal<d.crystal) return 'Falta cristal'
   }
@@ -297,6 +319,8 @@ export function createGame(seed=0) {
     }else if(!defs[e?.type]?.unit||!defs[e.type].options?.includes(type)) return defense(type)?'Las defensas las arma un ingeniero':'Seleccioná un arquitecto'
     const err=check(e,d)
     if(err) return err
+    if(type==='silo'&&entities.some(v=>v.team===e.team&&v.type==='silo')) return 'Ya tenés un silo'
+    if(type==='mine'&&mines(e.team)>=mineRules.limit) return 'Límite de '+mineRules.limit+' minas'
     return siteError(e,type,x,z)
   }
   function siteError(e,type,x,z) {
@@ -304,6 +328,7 @@ export function createGame(seed=0) {
     if(!within(x,z,r+1)) return 'Fuera del mapa'
     if(bridge(z)&&Math.abs(x-river(z))<(delta?halfWidth(z)+2:7)+r) return 'Dejá libre el puente'
     if(type==='hydro'&&(delta?shore(x,z)>6:Math.abs(x-river(z))>10||Math.abs(x-river(z))<6)) return 'La hidroeléctrica debe estar en la orilla'
+    if(hot({x,z})) return 'Zona radiactiva'
     if(blocked(x,z)) return 'Terreno inaccesible'
     for(let i=0;i<12;i++) {
       const a=i*Math.PI/6
@@ -326,6 +351,8 @@ export function createGame(seed=0) {
     }
     pay(teams[w.team],defs[type])
     assign(w,'build',b)
+    // Se marcan en serie: aunque antes estuviera detenido, sigue con las pendientes.
+    if(type==='mine') w.hold=false
   }
   function enqueue(id,key,tech) {
     const e=byId.get(id), d=tech?techs[key]:defs[key]
@@ -336,13 +363,15 @@ export function createGame(seed=0) {
       if(e.type!=='lab') return 'Seleccioná un laboratorio'
       if(t.tech.includes(key)||entities.some(b=>b.team===e.team&&b.queue.some(q=>q.key===key))) return 'Tecnología ya iniciada'
     } else {
-      if(!d.unit||!defs[e.type].options?.includes(key)) return 'Producción incompatible'
-      if(t.pop+t.reserved>=t.cap) return t.cap>=64?'Límite de 64 unidades':'Sin plazas. Construí una residencia'
+      if(!(d.unit||d.ammo)||!defs[e.type].options?.includes(key)) return 'Producción incompatible'
+      if(d.ammo&&e.armed) return 'El misil ya está listo'
+      if(d.ammo&&e.queue.length) return 'Ya hay un misil en armado'
+      if(d.unit&&t.pop+t.reserved>=t.cap) return t.cap>=64?'Límite de 64 unidades':'Sin plazas. Construí una residencia'
     }
     if(e.queue.length>=5) return 'Cola llena'
     pay(t,d)
     e.queue.push({key,progress:0,tech})
-    if(!tech) t.reserved++
+    if(d.unit) t.reserved++
   }
   const makers=(team,key,id)=>entities.filter(e=>e.team===team&&e.hp>0&&defs[e.type].options?.includes(key)
     &&!defs[e.type].unit&&(id==null||e.id===id))
@@ -362,6 +391,14 @@ export function createGame(seed=0) {
       if(shop==='factory'&&t.dark) add('power','Sin energía','Construí una fuente de energía',true)
       if(t.pop+t.reserved>=t.cap) add('room','Sin plazas',t.cap>=64?'Llegaste al límite de 64 unidades':'Construí una vivienda para sumar 8 plazas')
     }
+    if(key==='silo'&&own('silo').length) add('unique','Ya construido','Solo podés tener un silo')
+    if(key==='mine'&&mines(team)>=mineRules.limit) add('unique','Límite','Ya enterraste '+mineRules.limit+' minas')
+    if(d.ammo){
+      const silo=own('silo')[0]
+      if(silo?.armed) add('queue','Listo','El misil ya está listo para lanzar')
+      else if(silo?.queue.length) add('queue','En armado','Ya hay un misil en armado')
+    }
+    if(d.plant&&!plant(team)) add('plant','Sin central','Construí una central nuclear y mantenela en pie')
     if(d.requires&&!t.tech.includes(d.requires)) {
       const steps=[]
       for(let k=d.requires;k&&!t.tech.includes(k);k=techs[k].requires) steps.unshift(techs[k].name)
@@ -400,7 +437,8 @@ export function createGame(seed=0) {
         b.maxHp=Math.round(b.maxHp*1.35)
         b.hp=Math.min(b.maxHp,b.hp*1.35)
       }
-    } else {
+    } else if(d.ammo) e.armed=true
+    else {
       if(t.pop>=t.cap){q.progress=1;return}
       const p=vacant({x:e.x,z:e.z+radius(e)+1.5})
       spawn(q.key,e.team,p.x,p.z)
@@ -529,6 +567,7 @@ export function createGame(seed=0) {
     const target=byId.get(targetId)
     const units=ids.map(id=>byId.get(id)).filter(u=>u&&defs[u.type].unit&&u.team===0)
     if(!units.length) return 'Seleccioná unidades'
+    if(x!=null&&target&&hot(target)&&units.every(u=>u.type==='worker'?target.amount>0:craft(u,target))) return 'Zona radiactiva · Esperá a que se disipe'
     // El tiro en arco no sirve contra aeronaves: los demás atacan y el mortero espera.
     if(target?.team>0&&defs[target.type].air) {
       for(let i=units.length;i--;) if(defs[units[i].type].splash) units.splice(i,1)
@@ -592,7 +631,7 @@ export function createGame(seed=0) {
   function seekWork(e) {
     const dark=e.team>0&&teams[e.team].dark
     const job=v=>{
-      if(v.team!==e.team||dist(e,v)>32) return
+      if(v.team!==e.team||dist(e,v)>32||hot(v)) return
       const task=craft(e,v)
       if(task==='assemble'&&!v.queue.length) return
       // El corte de energía rival es definitivo: ni reparan fuentes ni reconstruyen a oscuras.
@@ -693,7 +732,7 @@ export function createGame(seed=0) {
     v.hitAt=g.time
     v.from=from
     v.hp-=amount*exposed(v)
-    if(v.team===0&&!defs[v.type].unit&&g.time>=(v.nextDefenseAlert??0)){
+    if(v.team===0&&!defs[v.type].unit&&v.type!=='mine'&&g.time>=(v.nextDefenseAlert??0)){
       v.nextDefenseAlert=g.time+15
       emit('alert',v,{text:'¡Defiendan, boludos! · '+defs[v.type].name+' bajo ataque',
         voice:'defiendan',building:v.type,attacker})
@@ -702,10 +741,82 @@ export function createGame(seed=0) {
       emit('alert',v,{text:defs[v.type].name+' bajo ataque',voice:'warning'})
     }
   }
+  function strikeAt(id,x,z) {
+    const e=byId.get(id)
+    if(g.winner!==null) return 'Partida terminada'
+    if(e.type!=='silo'||e.hp<=0||e.progress<1) return 'Seleccioná un silo'
+    if(!e.armed) return 'Primero armá un misil'
+    if(teams[e.team].dark) return 'Sin energía para lanzar'
+    if(!Number.isFinite(x)||!Number.isFinite(z)||!within(x,z)) return 'Fuera del mapa'
+    e.armed=false
+    missiles.push({x:e.x,z:e.z,tx:x,tz:z,start:g.time,at:g.time+strikeRules.flight,team:e.team,from:e.id})
+    emit('launch',e,{tx:x,tz:z,flight:strikeRules.flight})
+    // Las otras ciudades responden juntas y con todo lo que tengan listo.
+    let angry=0
+    for(let i=1;i<teams.length;i++) if(i!==e.team&&teams[i].alive&&!teams[i].dark) {
+      teams[i].wrath=true
+      teams[i].wave=Math.min(teams[i].wave,g.time+25)
+      angry++
+    }
+    if(angry) emit('reprisal',e)
+  }
+  // No distingue bandos ni si el blanco vuela. Pega a pleno en el centro y un 40 % en el borde.
+  function detonate(m) {
+    const {radius:reach,damage,capital}=strikeRules,p={x:m.tx,z:m.tz}
+    emit('nuke',{...p,team:m.team,id:m.from})
+    for(const v of entities) {
+      if(v.hp<=0||v.team<0&&v.type!=='bridge') continue
+      const d=Math.max(0,dist(p,aimPoint(p,v))-radius(v))
+      if(d>=reach) continue
+      let amount=damage*(1-.6*d/reach)
+      if(v.type==='hq') amount=Math.max(0,Math.min(amount,v.maxHp*capital,v.hp-1))
+      harm(v,amount/exposed(v),m.from,{...p,heavy:true})
+    }
+    contaminate(p,fallout.strike)
+  }
+  // Solo pesa lo suficiente un blindado. Los propios conocen el campo y no las activan.
+  function checkMines() {
+    for(const m of entities) {
+      if(m.type!=='mine'||m.hp<=0||m.progress<1) continue
+      if(hidden(m)) {
+        const scout=entities.find(u=>u.team===0&&u.hp>0&&defs[u.type].unit&&u.type!=='tank'&&dist(u,m)<mineRules.sight)
+        if(scout) {
+          m.seen=true
+          emit('spotted',m)
+        }
+      }
+      const heavy=entities.filter(u=>u.type==='tank'&&u.hp>0&&u.team!==m.team&&dist(u,m)<=mineRules.splash)
+      const first=heavy.find(u=>dist(u,m)<=mineRules.trigger)
+      if(!first) continue
+      m.hp=0
+      for(const u of heavy) harm(u,mineRules.damage*(u===first?1:.5),m.id,{x:m.x,z:m.z,heavy:true})
+      emit('mine',m,{victim:first.team})
+    }
+  }
+  function contaminate({x,z},{radius:r,time}) {
+    zones.push({x,z,r,start:g.time,until:g.time+time,warned:false})
+  }
+  function irradiate(dt) {
+    for(let i=zones.length-1;i>=0;i--) if(g.time>=zones[i].until) zones.splice(i,1)
+    if(!zones.length) return
+    for(const u of entities) {
+      if(!defs[u.type].unit||u.hp<=0) continue
+      // Dos zonas superpuestas no duplican la dosis.
+      const zone=zones.find(z=>dist(z,u)<z.r)
+      if(!zone) continue
+      u.hp-=u.maxHp*fallout.dose*dt
+      if(u.team===0&&!zone.warned) {
+        zone.warned=true
+        emit('alert',u,{text:'Radiación · Sacá tus unidades de la zona',voice:'warning'})
+      }
+    }
+  }
+  // Nadie dispara por su cuenta a una mina: hay que ordenarlo.
+  const rival=(e,b)=>b.team>=0&&b.team!==e.team&&b.type!=='mine'
   // El mortero necesita distancia y un blanco en tierra.
   const suits=(d,e,b)=>!d.splash||!defs[b.type].air&&dist(e,b)-radius(b)>=d.near
   function gatherAgain(e) {
-    const node=nearest(e,v=>v.type===e.resource&&v.amount>0&&!detached(e,v))
+    const node=nearest(e,v=>v.type===e.resource&&v.amount>0&&!hot(v)&&!detached(e,v))
     if(node) assign(e,'gather',node)
     else assign(e)
   }
@@ -816,6 +927,8 @@ export function createGame(seed=0) {
       return
     }
     if(crew.includes(e.type)&&v) {
+      // Nadie extrae, construye ni repara dentro de la radiación.
+      if(hot(v)) return assign(e)
       if(e.task==='gather') e.resource=v.type
       if(dist(e,v)>radius(v)+2) return navigate(e,v,radius(v)+1.15,dt)
       e.yaw=Math.atan2(v.x-e.x,v.z-e.z)
@@ -858,11 +971,11 @@ export function createGame(seed=0) {
     if(!v||dist(e,aimPoint(e,v))>d.range+radius(v)) {
       if(v) navigate(e,aimPoint(e,v),d.range*.7+radius(v),dt)
       if(e.cool>0) return
-      v=nearest(e,b=>b.team>=0&&b.team!==e.team&&dist(e,b)<=d.range+radius(b)&&suits(d,e,b))
+      v=nearest(e,b=>rival(e,b)&&dist(e,b)<=d.range+radius(b)&&suits(d,e,b))
       if(!v) return
     }
     if(!suits(d,e,v)) {
-      v=nearest(e,b=>b.team>=0&&b.team!==e.team&&dist(e,b)<=d.range+radius(b)&&suits(d,e,b))
+      v=nearest(e,b=>rival(e,b)&&dist(e,b)<=d.range+radius(b)&&suits(d,e,b))
       if(!v) return
     }
     if(d.unit||e.type==='turret'){
@@ -904,7 +1017,7 @@ export function createGame(seed=0) {
   function weakSpot(from){
     let best=null,min=Infinity
     for(const b of entities){
-      if(b.team!==0||b.hp<=0||b.progress<1||defs[b.type].unit||defs[b.type].hit)continue
+      if(b.team!==0||b.hp<=0||b.progress<1||b.type==='mine'||defs[b.type].unit||defs[b.type].hit)continue
       const score=force(guards(b,13))+dist(b,from)*20
       if(score<min){min=score;best=b}
     }
@@ -944,7 +1057,7 @@ export function createGame(seed=0) {
     emit('counter',{x:base.x,z:base.z,team:i,id:0})
   }
   function manage(i) {
-    const {every,army:[start,pace,most],group,counter,mortars:[since,gap,limit]}=levels[g.level]
+    const {every,army:[start,pace,most],group,counter,mines:field,mortars:[since,gap,limit]}=levels[g.level]
     const t=teams[i],base=bases[i],all=entities.filter(e=>e.team===i)
     const of=type=>all.filter(e=>e.type===type)
     const hq=of('hq')[0],workers=of('worker'), lab=of('lab')[0]
@@ -972,6 +1085,19 @@ export function createGame(seed=0) {
         }
       }
     }
+    if(field&&!t.dark&&g.time>=(t.nextMine||0)&&t.metal>=160&&engineer&&engineer.task!=='build'&&mines(i)<field[0]&&(t.laid||0)<field[1]&&!all.some(b=>b.progress<1)
+      &&entities.filter(b=>b.team===0&&b.type==='tank').length>=5) {
+      t.nextMine=g.time+20
+      // Sobre el camino que une las dos capitales, antes de la distancia de tiro.
+      const road=route(grid,nearestOpen(grid,base),nearestOpen(grid,bases[0]),false)
+      for(let j=0;j<8;j++){
+        const p=road[8+2*((mines(i)+j)%8)]
+        if(p&&!build(engineer.id,'mine',p.x,p.z)) {
+          t.laid=(t.laid||0)+1
+          break
+        }
+      }
+    }
     if(lab&&lab.progress===1&&!lab.queue.length) {
       const key=['auto','grid','weapons','flight','shield','advanced'].find(k=>!t.tech.includes(k))
       if(key) research(lab.id,key)
@@ -995,7 +1121,7 @@ export function createGame(seed=0) {
     }
     review(i,t,base,army)
     if(counter)seize(i,t,base,every)
-    const threat=nearest(base,b=>b.team>=0&&b.team!==i&&dist(b,base)<22)
+    const threat=nearest(base,b=>b.team>=0&&b.team!==i&&b.type!=='mine'&&dist(b,base)<22)
     // Los rivales solo usan 'move' para ir a su puesto, así que siguen disponibles.
     // Las muy dañadas solo defienden: esperan reparación antes de volver a salir.
     const ready=army.filter(b=>(b.task==='idle'||b.task==='move')&&(!isolated||threat||defs[b.type].air)&&(threat||b.hp>=b.maxHp*.4))
@@ -1009,7 +1135,8 @@ export function createGame(seed=0) {
       // Conservá una escolta de infantería aun en las primeras oleadas pequeñas.
       const infantry=front.findIndex(u=>u.type==='soldier')
       if(infantry>1) front.splice(1,0,front.splice(infantry,1)[0])
-      const wave=front.slice(0,Math.min(group[1],group[2]+Math.max(0,Math.floor((g.time-100)/group[0]))))
+      const wave=front.slice(0,t.wrath?front.length:Math.min(group[1],group[2]+Math.max(0,Math.floor((g.time-100)/group[0]))))
+      if(t.wrath) t.wrath=false
       // Los morteros acompañan a la oleada y nunca salen solos.
       wave.push(...ready.filter(u=>defs[u.type].splash))
       t.raid={ids:wave.map(u=>u.id),hp:wave.reduce((n,u)=>n+u.hp,0)}
@@ -1096,6 +1223,9 @@ export function createGame(seed=0) {
     }
     for(const e of entities) tick(e,dt)
     for(let i=shells.length-1;i>=0;i--) if(g.time>=shells[i].at) land(shells.splice(i,1)[0])
+    for(let i=missiles.length-1;i>=0;i--) if(g.time>=missiles[i].at) detonate(missiles.splice(i,1)[0])
+    irradiate(dt)
+    checkMines()
     separate(dt)
     if(delta)for(const e of entities)if(e.type==='bridge'&&e.hp<=0)collapse(e)
     let rebuild=false,casualties=false
@@ -1127,6 +1257,11 @@ export function createGame(seed=0) {
         const left=entities.filter(b=>b.team===e.team&&b.hp>0&&isSource(b.type)).length
         if(left) emit('energy',e,{left})
       }
+      // Una central terminada que cae en combate contamina lo que la rodea.
+      if(e.type==='nuclear'&&e.progress===1&&teams[e.team].alive) {
+        contaminate(e,fallout.leak)
+        emit('leak',e)
+      }
       if(e.team>=0||e.type==='bridge') emit('destroy',e,{kind:e.type,yaw:e.yaw,time:g.time,from:e.from,progress:e.progress,setup:e.setup})
       entities.splice(i,1)
       byId.delete(e.id)
@@ -1140,7 +1275,7 @@ export function createGame(seed=0) {
   // sigue exactamente igual que si nunca se hubiera interrumpido.
   function save(){
     const {time,hour,day,weather}=g
-    return structuredClone({version:saveVersion,map:mapName,level:g.level,time,hour,day,weather,teams,entities,shells,
+    return structuredClone({version:saveVersion,map:mapName,level:g.level,time,hour,day,weather,teams,entities,shells,missiles,zones,
       bridges:[...openBridges],inner:{sky,before,skyAt,boltAt,noise,counter,revision,nextAI,alertTime}})
   }
   // Las partidas anteriores podían tener camiones: cada uno pasa a ser un minero.
@@ -1178,6 +1313,10 @@ export function createGame(seed=0) {
     copy.teams.forEach((t,i)=>Object.assign(teams[i],t))
     entities.splice(0,Infinity,...copy.entities)
     shells.splice(0,Infinity,...(copy.shells??[]))
+    // Las partidas anteriores al silo no tienen misiles ni radiación.
+    const valid=(list,keys)=>(Array.isArray(list)?list:[]).filter(o=>o&&keys.every(k=>Number.isFinite(o[k])))
+    missiles.splice(0,Infinity,...valid(copy.missiles,['x','z','tx','tz','start','at','team','from']))
+    zones.splice(0,Infinity,...valid(copy.zones,['x','z','r','start','until']))
     byId.clear()
     for(const e of entities)byId.set(e.id,e)
     events.length=0

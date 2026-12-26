@@ -93,6 +93,18 @@ En sim.js, `e.setup` va de 0 a 1 mientras el artillero despliega y vuelve a 0 al
 
 mortar.js dibuja proyectil, estela y explosión en un solo lote de puntos. fallen.js conserva hasta 16 caídos durante 7,5 segundos: se desploman por disparos y salen despedidos por explosiones. Ninguno de los dos interviene en la simulación.
 
+## Minas
+
+`mineRules` en sim.js reúne los valores y `checkMines()` las activa. No entran en la grilla de caminos ni en la búsqueda automática de blancos. `hidden()` indica si una mina rival sigue sin descubrir: la vista no la dibuja, no le pone sombra, no despeja vegetación y no la ofrece al clic ni en el minimapa. `mines` en `levels` fija cuántas puede tener cada rival a la vez y en toda la partida; `team.laid` cuenta las ya usadas.
+
+## Misil y radiación
+
+`strikeRules` y `fallout` en sim.js reúnen los valores del impacto y la radiación. El silo encola `missile`, que no ocupa plazas ni crea una entidad: al terminar deja `armed` en el silo. `g.launch(id,x,z)` agrega el vuelo a `g.missiles` y marca `wrath` en los rivales con energía. `detonate()` aplica el daño y suma una zona a `g.zones`. `hot()` es la única consulta de zona contaminada: la usan las obras, las órdenes y los oficios libres. Dos zonas superpuestas no duplican la dosis.
+
+`g.save()` incluye misiles y zonas. La versión de guardado no cambia: las partidas anteriores se cargan sin ellos.
+
+missile.js dibuja el cohete, el hongo, las zonas y los círculos de puntería. Usa un único lote de partículas y no participa en la simulación ni en pick().
+
 ## Nitidez adaptable
 
 `pace()` en view.js mide los cuadros reales. Si más del 16 % del tiempo se va en cuadros lentos durante dos ventanas de 0,7 s, baja la resolución un escalón (1, 0,86, 0,74, 0,64) y prueba subirla más tarde. La interfaz no pierde definición. fps.mjs mide calma y batalla.

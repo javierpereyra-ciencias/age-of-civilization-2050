@@ -401,13 +401,19 @@ function impact(g,attacker,target){
 const alerts=g=>g.events.filter(e=>e.type==='alert')
 
 test('Cada estructura propia terminada avisa a la defensa una sola vez por ráfaga',()=>{
- const types=['hq',...defs.architect.options,...defs.engineer.options]
+ const types=['hq',...defs.architect.options,...defs.engineer.options.filter(k=>k!=='mine')]
  for(const type of types){
   const g=createGame(),enemy=first(g,'hq',1)
   if(!first(g,type)){
    g.teams[0].tech.push('grid')
    const builder=first(g,defs.engineer.options.includes(type)?'engineer':'architect')
    const site=type==='hydro'?[river(50)-9,50]:[28,48]
+   if(type==='silo'){
+    Object.assign(g.teams[0],{metal:2000,crystal:2000})
+    g.teams[0].tech.push('ballistic')
+    assert.equal(g.build(builder.id,'nuclear',17,45),undefined)
+    first(g,'nuclear').progress=1
+   }
    assert.equal(g.build(builder.id,type,...site),undefined,type)
    until(g,()=>first(g,type).progress===1,60)
   }

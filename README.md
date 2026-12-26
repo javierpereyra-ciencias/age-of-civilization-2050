@@ -98,6 +98,16 @@ Pulsá **G**, elegí la defensa y hacé clic en terreno libre. El círculo de al
 
 La torreta cubre accesos cercanos y la torre protege una zona más amplia. Ambas aprovechan las mejoras de armamento y dejan de disparar durante un apagón.
 
+## Minas antitanque
+
+El ingeniero (**G**) entierra minas por 40 de metal y 10 de cristal. Cada una lleva 3 segundos y podés tener hasta 12. Después de marcar la primera, seguí haciendo clic para colocar más. Esc o clic derecho terminan.
+
+- **Solo detonan por el peso de un blindado enemigo.** La infantería, los mineros y las aeronaves pasan sin activarlas. Tus blindados conocen el campo y tampoco las activan.
+- **Daño:** 170 al blindado que la pisa, que tiene 260 de vida, y la mitad a otros blindados enemigos a menos de 2,2. No dañan edificios ni infantería.
+- **No frenan el paso.** Conviene enterrarlas en los puentes de acceso, fuera de la calzada, y en los caminos a tu capital.
+- **Los rivales también las usan.** Si juntás cinco blindados o más, cada uno entierra hasta 4 en Normal y 8 en Difícil durante toda la partida (3 y 6 a la vez), sobre el camino a su capital. En Tranquila no las usan.
+- **Cómo pasar un campo minado.** Las minas rivales no se ven. Las descubre cualquier unidad que no sea un blindado, a 6 de distancia. Mandá un soldado o un helicóptero adelante y después atacalas con un clic o rodealas.
+
 ## Mineros, geólogos, arquitectos e ingenieros
 
 | Oficio | Tecla | Qué hace |
@@ -168,6 +178,26 @@ En el laboratorio, **Armamento I** mejora el daño un 20 % y **Armamento II** el
 
 Las barras sobre las unidades y edificios muestran vida en el color de cada equipo. El contorno blanco indica selección. El dorado advierte que queda un 25 % de vida o menos en un objetivo sin seleccionar. El panel inferior muestra los puntos de vida (PV) y, por separado, el progreso de la obra o la producción en azul.
 
+## Central nuclear y misil balístico
+
+1. Investigá Red inteligente, construí la **central nuclear** y completá Armamento I y II.
+2. Investigá **Programa balístico** (260 de metal, 160 de cristal, 32 s). Exige la central en pie.
+3. Con un arquitecto construí el **silo** (350 y 200, 24 s). El botón aparece al terminar la investigación. Hay uno por ciudad.
+4. Seleccioná el silo y pulsá **Armar misil** (400 y 300, 90 s con energía completa). Mientras se arma consume 60 MW.
+5. Pulsá **Lanzar** y hacé clic en el blanco, o clic derecho en el minimapa. Esc o clic derecho en el terreno cancelan antes de lanzar.
+
+El misil llega a cualquier punto en 12 segundos. El círculo rojo muestra la destrucción (radio 9) y el verde, la radiación (radio 11).
+
+**Tiene consecuencias:**
+
+- **No distingue bandos.** También destruye tus tropas y edificios.
+- **La capital resiste.** Pierde como máximo la mitad de su vida total y el misil nunca la remata.
+- **Deja radiación durante 2 minutos.** Toda unidad que esté adentro, terrestre o aérea, pierde un 3 % de su vida máxima por segundo. No se puede construir, reparar ni extraer.
+- **Provoca una represalia.** Los rivales con energía adelantan el ataque: salen unos 25 segundos después del lanzamiento, con todas las tropas disponibles.
+- **La central es un riesgo.** Si la destruyen, contamina un radio de 9 durante 90 segundos. Conviene construirla lejos del centro y defenderla.
+
+Sin central no se puede armar otro misil y durante un apagón no se puede lanzar. Por ahora los rivales no construyen silos.
+
 ## Explosiones y restos
 
 Cuando se destruyen vehículos, defensas o edificios, quedan restos en llamas y humo durante unos segundos. Las lanchas se hunden y los puentes dejan escombros en ambas orillas. Si cae un artillero con el mortero desplegado, arde el arma. Los impactos de mortero en tierra también dejan una llamarada breve. El fuego es visual, sin daño adicional ni obstáculos para las unidades.
@@ -210,6 +240,8 @@ node dificultad-check.mjs
 node ciclo-check.mjs
 node seguridad-check.mjs
 node mortero-check.mjs
+node misil-check.mjs
+node mina-check.mjs
 node fps.mjs valle realista
 node dialogo-check.mjs
 npm.cmd run build

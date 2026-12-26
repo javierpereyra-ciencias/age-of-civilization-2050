@@ -1,11 +1,25 @@
 Original prompt: Desarrollá un videojuego de estrategia en tiempo real (RTS) tridimensional llamado «Age of Civilization: 2050», inspirado en las mecánicas de Age of Empires, pero ambientado en una civilización moderna con evolución tecnológica hacia el futuro.
 Alcance solicitado: terreno, edificios y vehículos originales, economía y cuatro energías, investigación e IA, selección y navegación, combate, minimapa, cámara, día/noche, sonido, cinemática e interfaz en castellano. Probar e iterar, entregar código, instrucciones, documentación e informe para Ryzen 5 5600G.
 
-## Punto de continuidad · 25 de diciembre de 2026
+## Punto de continuidad · 26 de diciembre de 2026
 
 **Para iniciar con música automática en Windows, abrir [Jugar.cmd](Jugar.cmd) junto a [Jugar.html](Jugar.html).** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
-### Versión local · Arranque con música verificado
+### Versión local · Minas antitanque
+
+El ingeniero entierra hasta 12 minas que detonan solo bajo un blindado enemigo. Se marcan en serie. Los rivales usan hasta 4 en Normal y 8 en Difícil si ven cinco blindados o más; cualquier otra unidad las descubre. Reglas en mineRules y checkMines() de sim.js, valores en README.md y balance en PRUEBAS.md.
+
+Pasaron las 99 pruebas de npm test y los recorridos de navegador, incluido mina-check.mjs. audio-check.mjs pierde a veces la pestaña de Chrome ("Target crashed") cuando corre junto a otros navegadores; solo pasó seis de seis. Causa sin determinar. SHA-256 de Jugar.html 75D17F4C1F80D298F5A2456FBA1F993B0DD473E7ABD146DA134DCD918300FA55. Sin publicación remota.
+
+### Versión anterior · Central nuclear, silo y misil balístico
+
+La central nuclear habilita el Programa balístico, el silo y un misil que alcanza todo el mapa. Deja radiación por 2 minutos, no remata capitales y provoca una represalia de los rivales. Perder la central contamina sus alrededores. Reglas en sim.js, efectos en missile.js, valores en README.md y comparación en PRUEBAS.md.
+
+Pasaron las 91 pruebas de npm test y los recorridos de navegador, incluido el nuevo misil-check.mjs. audio-check.mjs se colgó una vez al correr en paralelo y pasó tres de tres por separado. oficios-check.mjs fallaba desde que se sumó el geólogo porque su lista no lo incluía: quedó actualizada. SHA-256 de Jugar.html DDE6CF3B0549D2DB912A217DE341D6CC2E67EB168679F99F405952586FE0CBCB. Sin publicación remota.
+
+**Segunda etapa, sin implementar:** nube que se mueve con el viento, silo rival en Difícil y descontaminación con ingenieros. Falta probar el balance con jugadores, medir FPS durante el hongo y escuchar los sonidos nuevos.
+
+### Versión anterior · Arranque con música verificado
 
 Jugar.cmd es el inicio de Windows. El acceso anterior lo invoca por compatibilidad. Se habilitó autoplay además del intento explícito de reproducción. Se abrió la ventana independiente en Chrome y se detectó señal en la salida de Windows. En una prueba separada, musica-check.mjs registró la pista en reproducción sin silenciar antes de cualquier interacción, y verificó el corte al jugar. Abrir el HTML en un navegador que bloquee autoplay aún requiere un gesto. SHA-256 de Jugar.html 97399C464F36CD8A8DF7D5470D48DA095DEDF9D5FF01FD06F06BAC7FA215282B.
 

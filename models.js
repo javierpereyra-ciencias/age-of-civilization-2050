@@ -118,7 +118,7 @@ function batch(parent){
   return {b,cyl,lamp,beam,ring,dome,finish,put,loft}
 }
 
-const radii = {hq:4, factory:3, lab:2.5, house:2, solar:2, wind:2, hydro:2, nuclear:2, tower:2, turret:1.45,
+const radii = {hq:4, factory:3, lab:2.5, house:2, solar:2, wind:2, hydro:2, nuclear:2, silo:2.4, tower:2, turret:1.45, mine:.6,
   worker:.8,tank:.85,drone:.8,heli:1.6,metal:1.6,crystal:1.6,soldier:.85,gunner:.85,boat:1,architect:.85,engineer:.85,geologist:.85}
 function build(type,team){
   const root = new T.Group()
@@ -579,6 +579,52 @@ function build(type,team){
       block(.363,.117,.425,.527,.48,2)
       vent(.361,.497,.424)
       for(let i=0;i<3;i++)beam(steel,[-.31,.273+i*.074,.697],[.313,.273+i*.074,.697],.023)
+      break
+    }
+    case 'mine': {
+      // Plato de presión apenas asomado, con tierra removida alrededor.
+      for(let i=0;i<9;i++){
+        const a=i*.698
+        put(new T.IcosahedronGeometry(1),[0x5d4a33,0x6d583c,0x4c3d2b][i%3],.86*Math.cos(a),.03,.86*Math.sin(a),.24,.1,.2,[0,a,0])
+      }
+      cyl(0x46513a,0,.09,0,.74,.18,20,.68)
+      cyl(dark,0,.2,0,.42,.06,20,.38)
+      ring(teamColor,0,.19,0,.56,.045)
+      lamp(light,0,.25,0,.12,.05,.12)
+      break
+    }
+    case 'silo': {
+      // Pozo reforzado, dos compuertas corridas, torre de servicio y misil a la vista cuando está listo.
+      cyl(concrete,0,.17,0,.72,.17,24,.68)
+      cyl(ink,0,.262,0,.41,.02,24)
+      ring(steel,0,.27,0,.43,.035)
+      ring(light,0,.3,0,.5,.012,undefined,true)
+      for(const s of [-1,1]){
+        b(dark,.6*s,.31,0,.33,.075,.72)
+        b(teamColor,.6*s,.352,0,.25,.014,.6)
+        for(let j=-2;j<=2;j++)b(gold,.462*s,.352,j*.13,.045,.016,.06,[0,.6,0])
+      }
+      for(const x of [-.13,.13])for(const z of [-.66,-.5])beam(steel,[x,.2,z],[x,1.42,z],.018)
+      for(let j=0;j<6;j++){
+        const y=.3+j*.2
+        beam(steel,[-.13,y,-.5],[.13,y+.2,-.5],.011)
+        beam(steel,[-.13,y,-.66],[-.13,y+.2,-.5],.011)
+        beam(steel,[.13,y+.2,-.66],[.13,y,-.5],.011)
+      }
+      b(teamColor,0,1.44,-.58,.34,.05,.24)
+      b(steel,0,1.2,-.42,.07,.04,.2)
+      lamp(0xff3d1e,0,1.49,-.58,.05,.06,.05)
+      plinth(white,.52,.17,.56,.36,.26,.27,.03)
+      b(teamColor,.52,.44,.56,.38,.03,.29)
+      const missile=new T.Group(),part=batch(missile)
+      missile.name='misil'
+      part.cyl(white,0,.72,0,.125,.86,16)
+      part.cyl(0xc8452f,0,1.29,0,.125,.29,16,.008)
+      part.cyl(teamColor,0,1.02,0,.13,.06,16)
+      for(let j=0;j<4;j++)part.b(0xc8452f,.17*Math.cos(j*P/2),.36,.17*Math.sin(j*P/2),j%2?.02:.13,.2,j%2?.13:.02)
+      part.finish()
+      missile.visible=false
+      root.add(missile)
       break
     }
     case 'turret': {
@@ -1059,6 +1105,14 @@ export function model(type,team=0){
       wake.visible=moving
       root.rotation.z=.024*Math.sin(t*2.7)
       root.rotation.x=moving?-.035:.016*Math.cos(t*2.18)
+    }
+  }
+  if(type==='silo'){
+    const missile=root.getObjectByName('misil')
+    // Asoma mientras se arma y queda completo al terminar.
+    root.userData.load=k=>{
+      missile.visible=k>.05
+      missile.position.y=.95*(k-1)
     }
   }
   if(type==='turret'){

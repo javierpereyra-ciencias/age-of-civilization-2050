@@ -51,6 +51,36 @@ node victory.mjs --libre --refuerzos
 git diff --exit-code v0.1-low-poly -- sim.js world.js sim.test.js
 ~~~
 
+## Misil balístico · 26 de diciembre de 2026
+
+misil.test.js cubre requisitos, armado, daño, tope de la capital, radiación, represalia, pérdida de la central y guardado. `node misil-check.mjs` recorre en Chrome el armado, la cancelación, el lanzamiento, el impacto y la disipación en escritorio, y el lanzamiento táctil en vertical y horizontal.
+
+En el Valle, un mismo plan automático con asalto de 12 blindados se comparó con y sin misil, con tres semillas por nivel:
+
+| Nivel | Sin misil | Con misil |
+|---|---|---|
+| Normal | 3 de 3, a los 317 a 322 s | 3 de 3, a los 432 a 444 s |
+| Difícil | 3 de 3, a los 329 a 511 s | 0 de 3, cae a los 334 a 338 s sin llegar a lanzar |
+
+El plan con misil no ataca hasta el primer impacto. Es una muestra chica y un plan rígido: indica que el misil no acorta la partida, no cuánto rinde en manos de una persona.
+
+## Minas antitanque · 26 de diciembre de 2026
+
+mina.test.js cubre activación por peso, daño, paso libre, descubrimiento, topes, uso rival y guardado. `node mina-check.mjs` prueba la colocación en serie y las minas ocultas en Chrome.
+
+El mismo asalto automático de blindados en Cordillera, nivel Normal, ocho semillas:
+
+| Minas por rival | Victorias | Duración de las victorias |
+|---|---:|---:|
+| Sin minas | 5 de 8 | 248 a 260 s |
+| Reserva de 4 en toda la partida (elegida) | 5 de 8 | 332 a 531 s |
+| Reserva de 6 | 3 de 8 | 332 s |
+| Hasta 3 a la vez, con reposición cada 30 s | 2 de 8 | 460 a 530 s |
+
+Con reserva de 4, cada rival tiene como máximo 3 a la vez. El plan no usa exploradores ni otras tropas.
+
+En el Valle, el plan con defensas y sin misil ganó 3 de 3 en ambos niveles, con minas rivales: de 317 a 355 s en Normal (antes 317 a 322) y de 546 a 570 s en Difícil (antes 329 a 511). La comparación con misil es anterior a las minas y no se repitió.
+
 ## Recursos y licencias
 
 Se cotejaron los textos LICENSE instalados con [LICENCIAS.txt](LICENCIAS.txt). Three.js usa MIT, Lucide ISC con avisos MIT de Feather y Barlow y Barlow Condensed SIL OFL 1.1. Los avisos se distribuyen también dentro de Jugar.html. Las mallas, panorámicas, texturas y efectos nuevos se construyen por código. Los dos conceptos generados para este proyecto sólo se distribuyen como referencias en el visor. No se incorporaron recursos de Afterlight ni de otros videojuegos. No se instalaron herramientas adicionales en esta etapa.

@@ -90,7 +90,7 @@ export function createAudio(ctx,createRadio){
  // Muestras mono originales. Los ciclos enteros permiten repetir los motores sin saltos.
  function sample(kind){
   if(buffers.has(kind))return buffers.get(kind)
-  const duration={boom:2.25,fire:3.7,cannon:.65,shot:.28,rifle:.24,turret:.22,tower:1.05,gun120:1.25,mortar:.55,whistle:.8,chain:.17,pulse:.2,impact:.33,work:.42,bird:.66,cricket:.95}[kind]||2
+  const duration={boom:2.25,fire:3.7,cannon:.65,shot:.28,rifle:.24,turret:.22,tower:1.05,gun120:1.25,launch:4.5,nuke:6,mortar:.55,whistle:.8,chain:.17,pulse:.2,impact:.33,work:.42,bird:.66,cricket:.95}[kind]||2
   const b=ctx.createBuffer(1,Math.round(ctx.sampleRate*duration),ctx.sampleRate)
   const data=b.getChannelData(0)
   let bass=0,mid=0,rumble=0,pop=0,ring=0
@@ -133,6 +133,15 @@ export function createAudio(ctx,createRadio){
        +(.75*air+.8*low)*Math.exp(-4.2*t)+shut*(.3*s(910*w)+.2*s(1570*w)+.4*air)
      break
     }
+    case 'launch':
+     // Encendido y empuje que se aleja.
+     y=(1.5*low+1.3*air)*Math.min(1,t*3)*Math.exp(-.75*t)*(.85+.15*s(17*w))+.35*s(drop(70,38,.8))*Math.exp(-.6*t)
+     break
+    case 'nuke':
+     // Chasquido, golpe grave y retumbo largo.
+     rumble+=(bass-rumble)*(1-Math.exp(-210/ctx.sampleRate))
+     y=3*air*Math.exp(-18*t)+1.5*s(drop(75,24,3))*Math.exp(-1.1*t)+(9*rumble+.7*low)*Math.exp(-.62*t)
+     break
     case 'mortar':
      // Golpe hueco del tubo y soplido corto.
      y=1.15*s(drop(520,215,24))*Math.exp(-13*t)+.55*s(drop(1380,640,24))*Math.exp(-21*t)+1.5*air*Math.exp(-28*t)+.5*air*Math.exp(-8*t)
@@ -213,7 +222,7 @@ export function createAudio(ctx,createRadio){
  const levels={heli:.052,tank:.055,boat:.05,drone:.032,river:.068,wind:.043,hydro:.052,nuclear:.035,factory:.026,press:.078}
  // Sonido y volumen de cada arma. Los cañones pesan más que las ametralladoras.
  const weapons={soldier:['rifle',.9],hq:['shot',.6],turret:['turret',.95],tower:['tower',.6],tank:['gun120',.66],gunner:['mortar',.6],heli:['chain',1.1],drone:['pulse',.6]}
- const structures=new Set(['hq','factory','house','lab','tower','turret','hydro','nuclear'])
+ const structures=new Set(['hq','factory','house','lab','tower','turret','hydro','nuclear','silo'])
  function update(f,entities,riverX,env={},mountain,fires=[],elapsed=0){
   focus=f
   if(muted||paused)return
@@ -279,6 +288,13 @@ export function createAudio(ctx,createRadio){
   if(e.type==='lightning'){
    // El trueno llega después del resplandor.
    if(hits.size<20)play('boom',{x:focus.x+(e.x-60)*.12,z:focus.z+(e.z-60)*.12},.3,false,.7+Math.random()*1.1).src.playbackRate.value=.42
+   return
+  }
+  if(e.type==='launch'||e.type==='nuke'){
+   // Se oyen en todo el mapa: conservan la dirección y pierden fuerza con la distancia.
+   const dx=e.x-focus.x,dz=e.z-focus.z,d=Math.hypot(dx,dz),k=Math.min(1,14/Math.max(1,d))
+   const v=play(e.type,{x:focus.x+dx*k,z:focus.z+dz*k},(e.type==='nuke'?1.15:.6)/(1+d/70))
+   v.src.playbackRate.value=1
    return
   }
   if(Math.hypot(focus.x-e.x,focus.z-e.z)>40)return
