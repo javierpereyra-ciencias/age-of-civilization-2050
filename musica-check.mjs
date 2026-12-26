@@ -16,10 +16,24 @@ await Promise.all([false,true].map(async auto=>{
    sessionStorage.setItem('austral-portada-silencio','1')
    const Native=window.Audio
    window.Audio=class extends Native{
-    constructor(src){super(src);window.track=this}
+    constructor(src){
+     super(src)
+     window.track=this
+     this.addEventListener('timeupdate',()=>{
+      if(this.currentTime>.1&&!this.paused&&!this.muted&&this.volume>0&&!navigator.userActivation.hasBeenActive)
+       window.automaticStart=true
+     })
+    }
    }
   })
   await page.goto(new URL('./Jugar.html',import.meta.url).href)
+  if(auto){
+   // No evaluar JavaScript en la página antes de comprobar el arranque sin interacción.
+   await page.waitForTimeout(3200)
+   console.log(await page.evaluate(()=>({elapsed:track.currentTime,paused:track.paused,muted:track.muted,automatic:window.automaticStart})))
+   assert.ok(await page.evaluate(()=>window.automaticStart))
+   console.log('Reproducción sin interacción confirmada')
+  }
   await page.waitForFunction(()=>window.track?.readyState>=2)
   assert.equal(await page.evaluate(b64=>track.src.split(',')[1]===b64,source),true)
   assert.equal(await page.locator('#enter,#introMusic').count(),0)

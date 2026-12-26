@@ -3,9 +3,13 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 ## Punto de continuidad · 25 de diciembre de 2026
 
-**Para iniciar con música automática en Windows, abrir [Jugar con musica.cmd](Jugar%20con%20musica.cmd) junto a [Jugar.html](Jugar.html).** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
+**Para iniciar con música automática en Windows, abrir [Jugar.cmd](Jugar.cmd) junto a [Jugar.html](Jugar.html).** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
-### Versión local · Música automática en Windows
+### Versión local · Arranque con música verificado
+
+Jugar.cmd es el inicio de Windows. El acceso anterior lo invoca por compatibilidad. Se habilitó autoplay además del intento explícito de reproducción. Se abrió la ventana independiente en Chrome y se detectó señal en la salida de Windows. En una prueba separada, musica-check.mjs registró la pista en reproducción sin silenciar antes de cualquier interacción, y verificó el corte al jugar. Abrir el HTML en un navegador que bloquee autoplay aún requiere un gesto. SHA-256 de Jugar.html 97399C464F36CD8A8DF7D5470D48DA095DEDF9D5FF01FD06F06BAC7FA215282B.
+
+### Versión anterior · Música automática en Windows
 
 El lanzador abre Chrome o Edge en modo aplicación con reproducción automática y un perfil exclusivo en %LocalAppData%\ProyectoAustral\Juego. Las partidas del navegador habitual siguen allí y no se copian. El HTML conserva el inicio directo y el parlante indica si falta activar la música. Volumen de portada al 78 %. Se corta al iniciar o continuar.
 

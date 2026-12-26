@@ -46,14 +46,17 @@ function musicStatus(playing){
  portadaAudio.setAttribute('aria-pressed',String(playing))
  portadaAudio.innerHTML=icon(playing?Volume2:VolumeX)+(playing?'':label)
 }
-musicStatus(false)
+// La portada arranca con la música habilitada. Sólo se ofrece activarla si falla el inicio.
+music.muted=false
+musicStatus(true)
 music.addEventListener('playing',()=>musicStatus(!quiet&&!introClosed&&!music.paused))
 music.addEventListener('pause',()=>musicStatus(false))
 portadaAudio.onclick=()=>{
  quiet=!music.paused
- if(quiet)music.pause()
+ if(quiet){music.autoplay=false;music.pause()}
  else playMusic()
 }
+music.autoplay=true
 music.preload='auto'
 music.loop=true
 music.volume=.78
@@ -78,6 +81,7 @@ document.addEventListener('visibilitychange',()=>{
 function finishIntro(){
  introClosed=true
  introGestures.abort()
+ music.autoplay=false
  music.pause()
  music.volume=0
 }
