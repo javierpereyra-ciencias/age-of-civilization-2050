@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {water} from './world.js'
 
 // Sólo visual. La simulación decide cuándo y dónde cae cada proyectil.
 // Humo, fuego y tierra comparten un único lote de puntos suaves.
@@ -54,7 +55,7 @@ export function mortars(scene){
   flying.push({shell,x:e.x,z:e.z,tx:e.tx,tz:e.tz,start,flight:e.flight,top:arcHeight(Math.hypot(e.tx-e.x,e.tz-e.z))})
  }
  function blast(e,start){
-  if(bursts.length<limit)bursts.push({x:e.x,z:e.z,start,seed:Math.abs(e.x*7.3+e.z*3.1)%6.28})
+  if(bursts.length<limit)bursts.push({x:e.x,z:e.z,start,dry:!water(e.x,e.z),seed:Math.abs(e.x*7.3+e.z*3.1)%6.28})
  }
  function update(t,height,day){
   let n=0
@@ -77,7 +78,7 @@ export function mortars(scene){
    put(at.x,at.y,at.z,.2,.8,2.7,0)
   }
   for(let i=bursts.length-1;i>=0;i--){
-   const {x,z,start,seed}=bursts[i],age=t-start
+   const {x,z,start,seed,dry}=bursts[i],age=t-start
    if(age>=1.9||age<0){bursts.splice(i,1);continue}
    const fade=1-age/1.9
    // Polvo a ras del suelo que se abre en círculo.
@@ -93,6 +94,12 @@ export function mortars(scene){
    if(age<.34)for(let j=0;j<8;j++){
     const a=seed+j*2.4,k=age/.34,r=.55*Math.sqrt(k)
     put(x+r*Math.cos(a),.35+.7*k*(j%4)/3,z+r*Math.sin(a),1.15-.55*k,(1-k)*.95,3-.9*k,a)
+   }
+   // Al disiparse la onda inicial quedan pequeñas lenguas de fuego en tierra.
+   // Reutilizan las ocho partículas del fogonazo, sin aumentar el lote.
+   if(dry&&age>=.34)for(let j=0;j<8;j++){
+    const a=seed+j*2.4,life=(age*2+j*.37)%1,r=.38+.19*Math.cos(j*4)
+    put(x+r*Math.cos(a),.12+life*.79*fade,z+r*Math.sin(a),(.84-.35*life)*Math.sqrt(fade),.96*(1-life*life)*fade,2.9-.85*life,a+age*11)
    }
    // Terrones con su propia parábola.
    if(age<1)for(let j=0;j<16;j++){

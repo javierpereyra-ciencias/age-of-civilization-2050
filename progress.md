@@ -5,7 +5,15 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 **Abrir [Jugar.html](Jugar.html) en Chrome o Edge de escritorio.** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
-### Versión local · Inicio directo
+### Versión local · Incendios tras la destrucción
+
+Las torres, torretas, edificios y lanchas ahora dejan restos carbonizados, llamas y humo. Las construcciones se desploman según su avance y las lanchas se hunden. Al caer un puente estalla el tablero y arden los estribos. El artillero conserva la caída y el mortero desplegado arde por separado. El impacto en tierra deja fuego breve. Sin cambios de daño ni de navegación.
+
+Los restos duran hasta 7 segundos. Se mantienen los 24 más recientes en un solo lote de partículas. Queda medir el rendimiento de una batalla con ese máximo en la Ryzen 5 5600G.
+
+Pasaron las 78 pruebas de simulación y las verificaciones en Chrome con fuego-check.mjs, mortero-check.mjs, delta-check.mjs e incendios-check.mjs. El cliente de prueba entró en partida con Jugar.html. SHA-256 de Jugar.html y publicar/index.html C00410165EE13B494E82E1F68C7DF1DDE241A4992F62390711124DA9CF9FA181. Sin publicación remota.
+
+### Versión anterior · Inicio directo
 
 Se retiró la pantalla previa. La portada con los escenarios, la dificultad y las opciones de juego se ve desde el primer momento. La música intenta arrancar automáticamente. Si el navegador exige interacción, se habilita al tocar la portada o pulsar una tecla. Iniciar y Continuar detienen la música y desactivan esos manejadores. Si la primera acción es jugar, la partida empieza directamente sin música.
 

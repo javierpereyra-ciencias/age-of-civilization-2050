@@ -1066,7 +1066,7 @@ export function createGame(seed=0) {
         const left=entities.filter(b=>b.team===e.team&&b.hp>0&&isSource(b.type)).length
         if(left) emit('energy',e,{left})
       }
-      if(e.team>=0||e.type==='bridge') emit('destroy',e,{kind:e.type,yaw:e.yaw,time:g.time,from:e.from})
+      if(e.team>=0||e.type==='bridge') emit('destroy',e,{kind:e.type,yaw:e.yaw,time:g.time,from:e.from,progress:e.progress,setup:e.setup})
       entities.splice(i,1)
       byId.delete(e.id)
     }

@@ -11,7 +11,7 @@ import {terrain} from './terrain.js'
 import {model,modelLight} from './models.js'
 import {environment,optics,profiles} from './optics.js'
 import {defs,isSource,hammerTime} from './sim.js'
-import {river,mountain,bridge,size,bases,cordillera,delta,water,crossings} from './world.js'
+import {river,mountain,bridge,halfWidth,size,bases,cordillera,delta,water,crossings} from './world.js'
 
 export const colors=['#56ffd1','#ff554d','#cc83ff']
 export const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
@@ -179,17 +179,15 @@ export function createView(g){
    effects.push({o:flash,duration:.08,start})
   }else if(e.type==='destroy'){
    if(e.kind==='bridge'){
-    for(let i=-3;i<=3;i++){
-     const blast=new T.Mesh(new T.IcosahedronGeometry(1),new T.MeshBasicMaterial({color:i%2?0xffa030:0x594e40,transparent:true}))
-     blast.position.set(e.x+i*5,.45,e.z+Math.sin(i))
-     blast.userData.size=1.5
-     scene.add(blast);effects.push({o:blast,start,duration:.75+.16*Math.abs(i)})
+    // Estallidos a lo largo del tablero. Sólo arden los estribos, no el agua.
+    for(let i=-3;i<=3;i++)shells.blast({x:e.x+i*5,z:e.z},start)
+    for(const side of [-1,1])debris.add({...e,x:e.x+side*(halfWidth(e.z)+1),fromId:side*e.fromId},start)
+   }else if(bodies.add(e,start)){
+    if(e.kind==='gunner'&&e.setup>=.2){
+     debris.add({...e,kind:'mortar',x:e.x+.75*Math.sin(e.yaw),z:e.z+.75*Math.cos(e.yaw)},start)
     }
-    return
-   }
-   if(debris.add(e,start)||bodies.add(e,start))return
-   o=new T.Mesh(new T.IcosahedronGeometry(1),new T.MeshBasicMaterial({color:0xff962d,transparent:true}))
-   o.position.set(e.x,.65,e.z);scene.add(o)
+   }else debris.add(e,start)
+   return
   }else{
    o=ring(c);o.position.set(e.x,.18,e.z)
   }

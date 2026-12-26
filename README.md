@@ -164,6 +164,10 @@ En el laboratorio, **Armamento I** mejora el daño un 20 % y **Armamento II** el
 
 Las barras sobre las unidades y edificios muestran vida en el color de cada equipo. El contorno blanco indica selección. El dorado advierte que queda un 25 % de vida o menos en un objetivo sin seleccionar. El panel inferior muestra los puntos de vida (PV) y, por separado, el progreso de la obra o la producción en azul.
 
+## Explosiones y restos
+
+Cuando se destruyen vehículos, defensas o edificios, quedan restos en llamas y humo durante unos segundos. Las lanchas se hunden y los puentes dejan escombros en ambas orillas. Si cae un artillero con el mortero desplegado, arde el arma. Los impactos de mortero en tierra también dejan una llamarada breve. El fuego es visual, sin daño adicional ni obstáculos para las unidades.
+
 ## Controles
 
 | Entrada | Acción |

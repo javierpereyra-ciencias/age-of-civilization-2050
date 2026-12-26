@@ -1,9 +1,35 @@
 import * as T from 'three'
 import {model} from './models.js'
+import {defs} from './sim.js'
 import {mountain,river,bridge,delta,water} from './world.js'
 
-const limit=12,lifetime=7
-const sizes={tank:1,worker:.85,heli:1.3,drone:.55}
+const limit=24,lifetime=7
+const sizes={tank:1,worker:.85,heli:1.3,drone:.55,boat:1.12,mortar:.52,bridge:1.35}
+const slab=new T.BoxGeometry(1,1,1)
+function remains(kind,material){
+ if(kind==='bridge'){
+  const rubble=new T.Group()
+  for(let j=0;j<6;j++){
+   const block=new T.Mesh(slab,material)
+   block.scale.set(1.6,.28,.78)
+   block.position.set(.42*Math.sin(j*2),.12+j%2*.2,(j-2.5)*.61)
+   block.rotation.set(j*.08,.38*Math.sin(j*7),.23*Math.cos(j*3))
+   rubble.add(block)
+  }
+  return rubble
+ }
+ if(kind==='mortar'){
+  const tube=model('gunner',0).getObjectByName('mortero')
+  tube.removeFromParent()
+  tube.position.set(0,0,0)
+  tube.visible=true
+  tube.scale.setScalar(.85)
+  return tube
+ }
+ const mesh=model(kind,0)
+ if(kind==='boat')mesh.userData.sail(0,false,0)
+ return mesh
+}
 const fade=(a,b,x)=>T.MathUtils.smoothstep(x,a,b)
 
 // Sólo visual. Las geometrías siguen perteneciendo al catálogo de modelos.
@@ -58,21 +84,25 @@ export function wrecks(scene){
  }
  function add(e,start){
   const {kind,x,z,fromId:id}=e
-  if(!Object.hasOwn(sizes,kind))return false
+  const building=defs[kind]&&!defs[kind].unit&&kind!=='bridge'&&e.team>=0
+  if(!building&&!Object.hasOwn(sizes,kind))return false
   if(active.length===limit)remove(0)
   const slot=free.pop()||{char:new T.MeshStandardMaterial({
    color:0x594c41,vertexColors:true,roughness:.87,metalness:.26,
    emissive:0xff4209,alphaHash:true
   })}
   if(slot.kind!==kind){
-   slot.mesh=model(kind,0)
+   slot.mesh=remains(kind,slot.char)
    slot.mesh.traverse(o=>{if(o.isMesh){o.material=slot.char;o.castShadow=false}})
    slot.kind=kind
   }
   const fall=kind==='heli'?.85:kind==='drone'?.58:0
   const base=fall?((delta?water(x,z):Math.abs(x-river(z))<4.5)&&!bridge(z)?-.45:mountain(x,z)):0
-  const target=base+(kind==='heli'?.43:kind==='drone'?.15:-.07)
-  Object.assign(slot,{fall,target,yaw:e.yaw||0})
+  const target=kind==='boat'?-.47:building||kind==='bridge'||kind==='mortar'?0:base+(kind==='heli'?.43:kind==='drone'?.15:-.07)
+  const yaw=kind==='hydro'?Math.sign(river(z)-x)*Math.PI/2:e.yaw||0
+  const progress=.1+.9*(e.progress??1)
+  const size=building?Math.min(2.65,defs[kind].radius*.86)*(.6+.4*progress):sizes[kind]
+  Object.assign(slot,{fall,target,yaw,building,progress,size})
   scene.add(slot.mesh)
   active.push(slot)
   fires.push({id,x,z,kind,start})
@@ -84,17 +114,30 @@ export function wrecks(scene){
   for(let i=active.length-1;i>=0;i--){
    const {id,x,z,kind,start}=fires[i],age=t-start
    if(age>=lifetime){remove(i);continue}
-   const {mesh,char,fall,target,yaw}=active[i]
+   const {mesh,char,fall,target,yaw,building,progress,size:s}=active[i]
    const u=fall?Math.min(1,age/fall):1
-   const s=sizes[kind],impact=Math.max(0,age-fall)
+   const impact=Math.max(0,age-fall)
    const y=target+(fall?3.15*(1-u*u):0)+.19*Math.sin(impact*15)*Math.exp(-6*impact)
    mesh.position.set(x,y,z)
    mesh.rotation.set(fall?-.21*u:.055,yaw+(fall?u*2.1:0),(id%2?1:-1)*(fall?.51*u:.17),'YXZ')
    mesh.scale.y=mesh.scale.x*(1-.29*fade(0,.25,impact))
+   if(building){
+    // Colapso del cuerpo sin levantar los cimientos. Una obra no crece al destruirse.
+    const drop=fade(0,.82,age)
+    mesh.scale.y=mesh.scale.x*progress*(1-.84*drop)
+    mesh.rotation.set(.07*drop,yaw,(id%2?1:-1)*.11*drop,'YXZ')
+    mesh.position.y=-.17*drop
+   }else if(kind==='boat'){
+    const sink=fade(1.5,6.5,age)
+    mesh.position.y-=sink*1.6
+    mesh.rotation.z+=sink*.85
+    mesh.rotation.x-=sink*.36
+   }else if(kind==='mortar')mesh.rotation.z=1.15*fade(0,.3,age)
    if(fall)mesh.userData.animate?.(start+fall*(u-.5*u*u),false)
    char.opacity=1-fade(5.8,lifetime,age)
    char.emissiveIntensity=.55*Math.exp(-9*age)+.032*(1-fade(2,5,age))*(1+.22*Math.sin(age*19))
-   const root=y+(fall ? .2 : .64)
+   const low=fall||kind==='mortar'||kind==='bridge'
+   const root=building ? .38*s : kind==='boat' ? Math.max(-.45,mesh.position.y+.62) : y+(low ? .2 : .64)
    // Humo a sotavento. El humo se disipa más tarde que las llamas.
    for(let j=0;j<17;j++){
     const a=id*1.9+j*2.4,life=(age*.49+j/17)%1
