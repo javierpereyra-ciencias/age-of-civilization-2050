@@ -36,42 +36,31 @@ Object.assign(names,{gunner:'Artillero',tank:'Blindado',heli:'Helicóptero',dron
 const canvas=$('#world'),mini=$('#mini'),keys=new Set(),groups={},mouse={x:0,y:0}
 let mode='intro',modal='',selected=[1],build=null,drag=null,sound=true,mixer,elapsed=0,acc=0,lastUI='',timer
 // La música solo existe en la portada. El audio del combate usa otro canal.
-const music=new Audio(introTrack),enter=$('#enter'),intro=$('#intro')
+const music=new Audio(introTrack)
 let introClosed=false
 music.preload='auto'
 music.loop=true
 music.volume=.58
-function showIntro(){
- if(introClosed)return
- enter.hidden=true
- intro.hidden=false
-}
+const introGestures=new AbortController()
 function playMusic(){
  if(introClosed||document.hidden||!music.paused)return
  music.play().catch(error=>{
-  if(introClosed||document.hidden||!music.paused)return
-  if(error.name==='NotAllowedError'){
-   intro.hidden=true
-   enter.hidden=false
-  }else if(error.name!=='AbortError')showIntro()
+  if(!['NotAllowedError','AbortError'].includes(error.name))console.warn('Audio de portada',error.name)
  })
 }
-music.onplaying=showIntro
-// Una falla de decodificación no debe impedir el acceso al juego.
-music.onerror=showIntro
-enter.onclick=playMusic
-document.addEventListener('keydown',e=>{
- if(!enter.hidden&&(e.key==='Enter'||e.key===' ')){
-  e.preventDefault()
-  playMusic()
- }
-})
+// La portada se muestra aunque el navegador espere una interacción para sonar.
+for(const event of ['pointerdown','pointerup','click','keydown']){
+ document.addEventListener(event,e=>{
+  if(!e.target.closest?.('#start,#resume'))playMusic()
+ },{capture:true,signal:introGestures.signal})
+}
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)music.pause()
  else playMusic()
-})
+},{signal:introGestures.signal})
 function finishIntro(){
  introClosed=true
+ introGestures.abort()
  music.pause()
  music.volume=0
 }
