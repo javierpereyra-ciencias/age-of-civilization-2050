@@ -198,9 +198,7 @@ body:not(.touch) #quick [data-act=area]{display:none}
 @media(max-height:560px){#recover{top:53px;left:6px;font-size:12px;padding:7px}}
 @media(max-width:600px) and (orientation:portrait){#recover{top:calc(max(8px,env(safe-area-inset-top)) + 100px);font-size:13px}}
 
-#introMusic{position:absolute;top:calc(6vh - 9px);right:6vw;padding:10px 14px;gap:8px;font-size:14px;background:#071e2be6;color:var(--mint);border-color:var(--mint)}
-#introMusic[aria-pressed=true]{color:white;border-color:var(--line)}
-#introMusic svg{width:18px;height:18px}
-@media(max-width:460px){#intro .brand{font-size:10px;letter-spacing:1px;gap:8px}#introMusic{font-size:12px;padding:10px 8px;gap:5px}}
-@media(max-width:345px){#intro .brand .logo{display:none}}
-@media(max-height:450px){#introMusic{top:2vh;padding-block:6px}}
+#enter{position:fixed;inset:0;width:100%;height:100%;flex-direction:column;gap:28px;border:0;border-radius:0;background:linear-gradient(#03121d77,#03121de6);touch-action:manipulation}
+#enter .brand{color:var(--mint)}
+#enter .primary{display:flex;align-items:center;padding:14px 22px;border-radius:6px;font-size:17px}
+#enter:hover .primary{background:#b6ffea}

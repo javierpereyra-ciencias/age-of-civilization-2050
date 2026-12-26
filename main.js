@@ -36,36 +36,36 @@ Object.assign(names,{gunner:'Artillero',tank:'Blindado',heli:'Helicóptero',dron
 const canvas=$('#world'),mini=$('#mini'),keys=new Set(),groups={},mouse={x:0,y:0}
 let mode='intro',modal='',selected=[1],build=null,drag=null,sound=true,mixer,elapsed=0,acc=0,lastUI='',timer
 // La música solo existe en la portada. El audio del combate usa otro canal.
-const music=new Audio(introTrack),musicButton=$('#introMusic')
-let silent=false,introClosed=false
-try{silent=sessionStorage.getItem('austral-portada-silencio')==='1'}catch{}
+const music=new Audio(introTrack),enter=$('#enter'),intro=$('#intro')
+let introClosed=false
 music.preload='auto'
 music.loop=true
 music.volume=.58
-function showMusic(){
- const playing=!music.paused
- const label=playing?'Silenciar música':music.error?'Reintentar audio':'Escuchar intro'
- musicButton.innerHTML=icon(playing?Volume2:VolumeX)+label
- musicButton.setAttribute('aria-pressed',String(playing))
+function showIntro(){
+ if(introClosed)return
+ enter.hidden=true
+ intro.hidden=false
 }
 function playMusic(){
- if(introClosed||document.hidden||silent||!music.paused)return
- music.play().catch(showMusic)
+ if(introClosed||document.hidden||!music.paused)return
+ music.play().catch(error=>{
+  if(introClosed||document.hidden||!music.paused)return
+  if(error.name==='NotAllowedError'){
+   intro.hidden=true
+   enter.hidden=false
+  }else if(error.name!=='AbortError')showIntro()
+ })
 }
-music.onplaying=music.onpause=music.onerror=showMusic
-musicButton.onclick=()=>{
- silent=!music.paused
- try{sessionStorage.setItem('austral-portada-silencio',silent?'1':'0')}catch{}
- if(silent)music.pause()
- else{
-  if(music.error)music.load()
+music.onplaying=showIntro
+// Una falla de decodificación no debe impedir el acceso al juego.
+music.onerror=showIntro
+enter.onclick=playMusic
+document.addEventListener('keydown',e=>{
+ if(!enter.hidden&&(e.key==='Enter'||e.key===' ')){
+  e.preventDefault()
   playMusic()
  }
- showMusic()
-}
-for(const kind of ['pointerdown','pointerup','keydown','click'])document.addEventListener(kind,e=>{
- if(!e.target.closest?.('#start,#resume,#introMusic'))playMusic()
-},true)
+})
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)music.pause()
  else playMusic()
@@ -75,7 +75,6 @@ function finishIntro(){
  music.pause()
  music.volume=0
 }
-showMusic()
 playMusic()
 // Una partida guardada por escenario, solo en este navegador.
 const slot=id=>'austral-partida-'+id

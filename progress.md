@@ -5,7 +5,13 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 **Abrir [Jugar.html](Jugar.html) en Chrome o Edge de escritorio.** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
-### Versión local · Música exclusiva de la portada
+### Versión local · Intro siempre con música
+
+La música de presentación está activada en todas las aperturas. Se eliminó el control de silencio de la portada y ya no se consulta la preferencia anterior. La portada aparece cuando la melodía comienza a sonar. Si el navegador exige un gesto, Entrar con sonido permite habilitarla con un toque o con Enter. La música termina al iniciar o continuar la partida y no se reactiva al pausar el combate.
+
+Pasaron musica-check.mjs con las dos políticas de reproducción y check.mjs sin conexión. SHA-256 de Jugar.html BC58353C8CDD19D1B5A0E78C86B2D2A21F0E88DD5A3F00F4A5A5190C95A29B65. Sin publicación remota.
+
+### Etapa anterior · Música exclusiva de la portada
 
 Se conserva music/intro_menu.mp3 en bucle. La portada intenta reproducirla al abrir. Antes se ignoraba el bloqueo del navegador. Ahora el botón Escuchar intro permite activar la música con un gesto, sin pantalla intermedia. El volumen de portada pasó de 0,32 a 0,58. Silenciar música conserva la elección al cambiar de mapa en esa pestaña. Iniciar y Continuar detienen la melodía inmediatamente. Se quitó el fundido de 900 ms que invadía la partida.
 

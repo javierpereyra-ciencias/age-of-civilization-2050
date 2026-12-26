@@ -13,6 +13,7 @@ await Promise.all([false,true].map(async auto=>{
   page.on('pageerror',e=>errors.push(e.message))
   page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url())})
   await page.addInitScript(()=>{
+   sessionStorage.setItem('austral-portada-silencio','1')
    const Native=window.Audio
    window.Audio=class extends Native{
     constructor(src){super(src);window.track=this}
@@ -21,25 +22,16 @@ await Promise.all([false,true].map(async auto=>{
   await page.goto(new URL('./Jugar.html',import.meta.url).href)
   await page.waitForFunction(()=>window.track?.readyState>=2)
   assert.equal(await page.evaluate(b64=>track.src.split(',')[1]===b64,source),true)
-  // La portada muestra el inicio directamente, sin pantalla previa.
-  assert.ok(await page.locator('#start').isVisible())
-  assert.ok(await page.locator('#level').isVisible())
-  const button=page.locator('#introMusic')
-  assert.ok(await button.isVisible())
-  assert.equal(await page.evaluate(()=>track.paused),!auto)
-  await page.screenshot({path:'output/entrada-'+(auto?'escritorio':'celular')+'.jpg',type:'jpeg'})
-  // Bloqueada por el navegador, el primer toque cualquiera la enciende.
-  if(!auto){
-   assert.equal(await button.innerText(),'Escuchar intro')
-   await button.click()
-  }
+  const gate=page.locator('#enter')
+  await page.waitForSelector(auto?'#intro':'#enter')
+  assert.equal(await gate.isVisible(),!auto)
+  assert.equal(await page.locator('#introMusic').count(),0)
+  assert.equal(await page.locator('#start').isVisible(),auto)
+  await page.screenshot({path:'output/entrada-'+(auto?'escritorio':'celular')+'.jpg'})
+  if(!auto)await gate.click()
   await page.waitForFunction(()=>track.currentTime>.12&&!track.paused)
-  await page.waitForFunction(()=>document.querySelector('#introMusic').getAttribute('aria-pressed')==='true')
-  await button.click()
+  assert.ok(await page.locator('#start').isVisible())
   await page.click('#level')
-  assert.ok(await page.evaluate(()=>track.paused))
-  await button.click()
-  await page.waitForFunction(()=>!track.paused)
   await page.click('#intro .eyebrow')
   const peak=await page.evaluate(async()=>{
    const ctx=new AudioContext(),analyser=ctx.createAnalyser()
@@ -60,6 +52,8 @@ await Promise.all([false,true].map(async auto=>{
   await page.click('[data-act=close]')
   assert.ok(await page.evaluate(()=>!track.paused),'Nada la apaga en la portada')
   await page.click('[data-map=delta]')
+  await page.waitForSelector('#intro:visible,#enter:visible')
+  if(await gate.isVisible())await gate.click()
   await page.waitForSelector('[data-map=delta][aria-pressed=true]')
   await page.waitForFunction(()=>window.track?.readyState>=2)
   await page.click('#intro .eyebrow')
@@ -87,13 +81,8 @@ await Promise.all([false,true].map(async auto=>{
   }else{
    await page.reload()
    await page.waitForFunction(()=>window.track?.readyState>=2)
-   assert.ok(await page.evaluate(()=>track.paused))
-   await page.click('#start')
-   assert.ok(await page.evaluate(()=>track.paused&&track.volume===0))
-   await page.reload()
-   await page.waitForFunction(()=>window.track?.readyState>=2)
-   // Una tecla también la enciende, sin iniciar la partida.
-   await page.keyboard.press('Tab')
+   await gate.waitFor()
+   await page.keyboard.press('Enter')
    await page.waitForFunction(()=>track.currentTime>.1&&!track.paused)
    assert.equal(await page.evaluate(()=>JSON.parse(render_game_to_text()).mode),'intro')
    await page.click('#start')
