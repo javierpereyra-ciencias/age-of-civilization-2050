@@ -97,6 +97,12 @@ mortar.js dibuja proyectil, estela y explosión en un solo lote de puntos. falle
 
 `mineRules` en sim.js reúne los valores y `checkMines()` las activa. No entran en la grilla de caminos ni en la búsqueda automática de blancos. `hidden()` indica si una mina rival sigue sin descubrir: la vista no la dibuja, no le pone sombra, no despeja vegetación y no la ofrece al clic ni en el minimapa. `mines` en `levels` fija cuántas puede tener cada rival a la vez y en toda la partida; `team.laid` cuenta las ya usadas.
 
+## Paracaidistas
+
+`airborne` en sim.js reúne los valores y `drops` en `levels` fija primer salto, intervalo y cantidad. `airdrop()` crea el avión (`plane`) con los puntos que elige `landings()`: prueba 48 posiciones por edificio y prefiere las que ninguna defensa con energía alcanza. `fly()` recorre los puntos y suelta un `para` en cada uno; `fall` son los segundos que le faltan para tocar tierra. `aloft()` es la única consulta de «está en el aire»: la usan la antiaérea, el mortero y el RPG. `edge()` reúne las ventajas de cada arma según el blanco. El RPG no aprovecha la fragilidad de las fuentes de energía. Sin `rockets`, `withdraw()` los devuelve a su ciudad.
+
+Las unidades con `raid` no ocupan plazas ni entran en el ejército que administra `manage()`. El avión y los que caen quedan fuera de la separación entre unidades. Todo se guarda con la partida.
+
 ## Misil y radiación
 
 `strikeRules` y `fallout` en sim.js reúnen los valores del impacto y la radiación. El silo encola `missile`, que no ocupa plazas ni crea una entidad: al terminar deja `armed` en el silo. `g.launch(id,x,z)` agrega el vuelo a `g.missiles` y marca `wrath` en los rivales con energía. `detonate()` aplica el daño y suma una zona a `g.zones`. `hot()` es la única consulta de zona contaminada: la usan las obras, las órdenes y los oficios libres. Dos zonas superpuestas no duplican la dosis.

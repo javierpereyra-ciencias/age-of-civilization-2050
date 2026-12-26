@@ -168,6 +168,7 @@ export function createAudio(ctx,createRadio){
      y=.32*s(95*w)+.34*low+(.9*air+.48*s(312*w)+low)*Math.exp(-21*u)+.5*air*Math.sin(Math.PI*u*2)**8
      break
     }
+    case 'plane':y=(.4*s(92*w)+.28*s(97*w)+.55*low+.2*air)*(.8+.2*s(6*w));break
     case 'heli':y=(.32*s(73*w)+.65*low+.24*air)*(.22+.78*(.5+.5*s(19*w))**3);break
     case 'tank':y=.35*s(54*w+.6*s(12*w))+.22*s(108*w)+low*(.32+.18*s(24*w));break
     case 'drone':y=.24*s(164*w+1.4*s(5*w))+.13*s(333*w)+.28*air;break
@@ -205,7 +206,7 @@ export function createAudio(ctx,createRadio){
   pan.panningModel='HRTF'
   pan.rolloffFactor=0
   filter.Q.value=-3
-  const v={src,pan,gain,filter,level,x:e.x,z:e.z,height:kind==='heli'||kind==='drone'?3:0}
+  const v={src,pan,gain,filter,level,x:e.x,z:e.z,height:kind==='plane'?8:kind==='heli'||kind==='drone'?3:0}
   locate(v,true)
   if(loop){const target=gain.gain.value;gain.gain.value=0;ramp(gain.gain,target,.055)}
   else hits.add(v)
@@ -219,9 +220,9 @@ export function createAudio(ctx,createRadio){
   ramp(v.gain.gain,0,.025)
   v.src.stop(now()+.15)
  }
- const levels={heli:.052,tank:.055,boat:.05,drone:.032,river:.068,wind:.043,hydro:.052,nuclear:.035,factory:.026,press:.078}
+ const levels={heli:.052,plane:.075,tank:.055,boat:.05,drone:.032,river:.068,wind:.043,hydro:.052,nuclear:.035,factory:.026,press:.078}
  // Sonido y volumen de cada arma. Los cañones pesan más que las ametralladoras.
- const weapons={soldier:['rifle',.9],hq:['shot',.6],turret:['turret',.95],tower:['tower',.6],tank:['gun120',.66],gunner:['mortar',.6],heli:['chain',1.1],drone:['pulse',.6]}
+ const weapons={soldier:['rifle',.9],hq:['shot',.6],turret:['turret',.95],tower:['tower',.6],tank:['gun120',.66],gunner:['mortar',.6],heli:['chain',1.1],para:['mortar',.7],drone:['pulse',.6]}
  const structures=new Set(['hq','factory','house','lab','tower','turret','hydro','nuclear','silo'])
  function update(f,entities,riverX,env={},mountain,fires=[],elapsed=0){
   focus=f
@@ -247,7 +248,7 @@ export function createAudio(ctx,createRadio){
    if(e.progress<1)continue
    if(structures.has(e.type))urban+=Math.max(0,1-Math.hypot(e.x-f.x,e.z-f.z)/19)*.32
    if(e.type==='factory'||e.type==='wind'||e.type==='hydro'||e.type==='nuclear')add(e)
-   if(e.type==='heli'||e.type==='drone'||(e.type==='boat'&&e.task==='move')||(e.type==='tank'&&(e.task==='move'||e.task==='attack')))add(e)
+   if(e.type==='heli'||e.type==='plane'||e.type==='drone'||(e.type==='boat'&&e.task==='move')||(e.type==='tank'&&(e.task==='move'||e.task==='attack')))add(e)
   }
   ambience(env,Math.min(1,urban),relief,water)
   nearby.sort((a,b)=>a.dist-b.dist)
@@ -301,9 +302,9 @@ export function createAudio(ctx,createRadio){
   // Reservar margen para las explosiones aun durante una descarga de disparos.
   if(e.type==='destroy'){
    if(hits.size>=22)return
-   if(['soldier','gunner','architect','engineer','geologist'].includes(e.kind)){play('impact',e,.1);return}
+   if(['soldier','para','gunner','architect','engineer','geologist'].includes(e.kind)){play('impact',e,.1);return}
    play('boom',e,e.kind==='drone' ? .35 : .59)
-   if((e.kind==='heli'||e.kind==='drone')&&hits.size<22)
+   if((e.kind==='heli'||e.kind==='plane'||e.kind==='drone')&&hits.size<22)
     play('cannon',e,.38,false,e.kind==='heli' ? .85 : .58)
    return
   }

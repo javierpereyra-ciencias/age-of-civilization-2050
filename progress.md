@@ -5,7 +5,11 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 **Para iniciar con música automática en Windows, abrir [Jugar.cmd](Jugar.cmd) junto a [Jugar.html](Jugar.html).** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
-### Versión local · Nube radiactiva con viento
+### Versión publicada · Antiaérea, paracaidistas y portada sin botón
+
+La torre pasó a ser antiaérea y los rivales con Aeronáutica mandan aviones con paracaidistas que atacan edificios con RPG desde fuera del alcance de las defensas. La portada ya no tiene botón de música: suena sola o con el primer gesto, según el navegador, y se corta al empezar. Detalles en README.md, TECNICA.md y PRUEBAS.md. Pasaron las 122 pruebas de npm test y los recorridos de navegador, incluido paracaidas-check.mjs. SHA-256 de Jugar.html EA131B861823FDBCE33A224FD03181EF72538C5E89FDB38E0F62AE16A8E39404. Publicada en origin/main 11df9eb.
+
+### Versión anterior · Nube radiactiva con viento
 
 La radiación avanza con el viento, que ahora tiene rumbo. La puntería y el minimapa muestran el recorrido previsto y los ingenieros siguen a la nube. Detalles en README.md, TECNICA.md y PRUEBAS.md. Pasaron las 113 pruebas de npm test y los recorridos de navegador. SHA-256 de Jugar.html FF1329D29B722FC28568626B9AE04DF0E77ADC174825C8D974272D943796F1D4. Sin publicación remota.
 

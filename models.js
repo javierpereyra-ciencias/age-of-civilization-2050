@@ -119,7 +119,7 @@ function batch(parent){
 }
 
 const radii = {hq:4, factory:3, lab:2.5, house:2, solar:2, wind:2, hydro:2, nuclear:2, silo:2.4, tower:2, turret:1.45, mine:.6,
-  worker:.8,tank:.85,drone:.8,heli:1.6,metal:1.6,crystal:1.6,soldier:.85,gunner:.85,boat:1,architect:.85,engineer:.85,geologist:.85}
+  worker:.8,tank:.85,drone:.8,heli:1.6,metal:1.6,crystal:1.6,soldier:.85,gunner:.85,boat:1,para:.85,plane:2.5,architect:.85,engineer:.85,geologist:.85}
 function build(type,team){
   const root = new T.Group()
   const teamColor = teamPaint[team] ?? steel
@@ -242,7 +242,7 @@ function build(type,team){
     for(let j=0;j<4;j++)b(dark,x,y+.112,z,.016,.006,.138,[0,j*P/4,0])
     for(let j=-2;j<=2;j++)b(steel,x,y+.058+j*.012,z+.111,.145,.006,.006)
   }
-  if(radii[type]>=2)apron()
+  if(radii[type]>=2&&type!=='plane')apron()
   switch(type){
     case 'hq': {
       // Mirador del Sur. Doble piel de vidrio y dos pórticos inclinados.
@@ -741,10 +741,12 @@ function build(type,team){
       break
     }
     case 'soldier':
+    case 'para':
     case 'gunner': {
       const heavy=type==='gunner'
       // Infantería. La mochila y el visor permiten reconocer el frente desde arriba.
-      const cloth=heavy?0x5a5240:0x475846,armor=heavy?0x3a342a:0x293d37
+      const jumper=type==='para'
+      const cloth=heavy?0x5a5240:jumper?0x7b7355:0x475846,armor=heavy?0x3a342a:jumper?0x4a3b2a:0x293d37
       plinth(ink,0,.70,0,.345,.12,.229,.048)
       loft(cloth,[[.81,.32,.22,.046],[1.17,.414,.265,.066,0,.048],[1.24,.25,.19,.042,0,.06]])
       plinth(armor,0,.91,.059,.405,.27,.293,.078)
@@ -808,6 +810,25 @@ function build(type,team){
         tube.finish()
         mortar.add(barrel);root.add(mortar)
         for(const s of [-1,1])beam(0x7c8a55,[s*.08,.92,-.31],[s*.08,1.25,-.31],.05,8)
+      }else if(jumper){
+        // RPG al hombro: tubo, bocina trasera y granada cónica en la boca.
+        beam(0x4d5a3c,[.2,1.31,-.38],[.2,1.31,.5],.082,12)
+        beam(0x6b4a2b,[.2,1.31,-.12],[.2,1.31,.16],.1,12)
+        put(new T.CylinderGeometry(.062,.098,.16,12),ink,.2,1.31,-.44,1,1,1,[P/2,0,0])
+        put(new T.CylinderGeometry(.04,.085,.17,12),0x5d6b35,.2,1.31,.58,1,1,1,[P/2,0,0])
+        put(new T.CylinderGeometry(.008,.085,.2,12),0x5d6b35,.2,1.31,.76,1,1,1,[P/2,0,0])
+        // Campana con gajos alternados y cuerdas. Solo se ve durante la caída.
+        const canopy=new T.Group(),silk=batch(canopy)
+        canopy.name='paracaidas'
+        for(let i=0;i<12;i++){
+          const gore=new T.SphereGeometry(1.75,3,7,i*P/6,P/6,0,P*.43)
+          silk.put(gore,i%2?0xe8e2cf:teamColor,0,2.75,0,1,.72,1)
+          const under=new T.SphereGeometry(1.72,3,7,i*P/6,P/6,0,P*.43)
+          under.index.array.reverse();under.computeVertexNormals()
+          silk.put(under,i%2?0xbdb7a4:teamColor,0,2.75,0,1,.72,1)
+          if(i%2)silk.beam(0xd8d2c0,[.16*Math.cos(i*P/6),1.2,.1*Math.sin(i*P/6)],[1.7*Math.cos(i*P/6),3.02,1.7*Math.sin(i*P/6)],.011,4)
+        }
+        silk.finish();root.add(canopy)
       }else{
         b(ink,.083,1.121,.279,.092,.103,.447)
         b(steel,.083,1.129,.392,.097,.068,.157)
@@ -1005,6 +1026,31 @@ function build(type,team){
       })
       break
     }
+    case 'plane': {
+      // Bimotor de carga: fuselaje ancho, ala alta, rampa trasera y deriva única.
+      put(new T.CylinderGeometry(.21,.21,1.15,16),0x59645a,0,.02,.05,1,1,1,[P/2,0,0])
+      put(new T.SphereGeometry(.21,16,12),0x59645a,0,.02,.625,1,1,1.35)
+      put(new T.CylinderGeometry(.06,.21,.72,16),0x59645a,0,.075,-.875,1,1,1,[-P/2+.14,0,0])
+      put(new T.SphereGeometry(.15,14,8),glass,0,.1,.71,1,.62,1)
+      b(teamColor,0,.02,.2,.428,.07,.2)
+      b(dark,0,-.115,-.52,.23,.03,.36,[-.3,0,0])
+      b(0x4c574e,0,.225,.12,2.7,.045,.33)
+      for(const s of [-1,1]){
+        b(teamColor,s*1.22,.231,.12,.24,.05,.335)
+        put(new T.CylinderGeometry(.075,.06,.42,12),0x59645a,s*.52,.18,.24,1,1,1,[P/2,0,0])
+        lamp(s===1?0xff4435:0x52ff83,s*1.36,.225,.18,.03,.03,.07)
+        for(let i=0;i<3;i++)b(glass,s*.205,.08,.36-i*.2,.02,.06,.07)
+        b(ink,s*.17,-.2,.02,.07,.09,.24)
+        spin(s*.52,.18,.47,'z',s*31,({b,cyl})=>{
+          cyl(steel,0,0,0,.035,.05,10,.02,[P/2,0,0])
+          for(const a of [0,P/2])b(ink,0,0,0,.035,.5,.012,[0,0,a])
+        })
+      }
+      b(0x4c574e,0,.13,-1.12,.92,.03,.2)
+      b(0x59645a,0,.36,-1.13,.035,.46,.25,[-.28,0,0])
+      b(teamColor,0,.54,-1.19,.04,.12,.2,[-.28,0,0])
+      break
+    }
     case 'drone': {
       loft(dark,[[-.19,.392,.723,.113,0,.031],[.013,.704,1.055,.158],[.171,.498,.853,.117]])
       plinth(teamColor,0,.094,0,.623,.082,.975,.155)
@@ -1119,7 +1165,7 @@ export function model(type,team=0){
     const head=root.getObjectByName('turretHead')
     root.userData.aim=yaw=>{head.rotation.y=yaw}
   }
-  if(type==='soldier'||type==='gunner'||type==='architect'||type==='engineer'||type==='geologist'){
+  if(type==='soldier'||type==='para'||type==='gunner'||type==='architect'||type==='engineer'||type==='geologist'){
     const arm=root.children.find(o=>o.userData.hammer)
     const legs=root.children.filter(o=>o.userData.leg)
     root.userData.animate=(time,moving,swing=-1)=>{
@@ -1153,6 +1199,16 @@ export function model(type,team=0){
       }
     }
     root.userData.deploy(0,0)
+  }
+  if(type==='para'){
+    const canopy=root.getObjectByName('paracaidas')
+    // k va de 0 (recién salta) a 1 (toca el suelo). Se infla en el primer tramo.
+    root.userData.chute=k=>{
+      canopy.visible=k<1
+      const open=Math.min(1,.15+k*6)
+      canopy.scale.set(open,.55+.45*open,open)
+    }
+    root.userData.chute(1)
   }
   const rotors = root.children.filter(o=>o.userData.axis)
   if(rotors.length)root.userData.animate = (time,moving)=>{

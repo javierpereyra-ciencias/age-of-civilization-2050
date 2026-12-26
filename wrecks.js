@@ -4,7 +4,7 @@ import {defs} from './sim.js'
 import {mountain,river,bridge,delta,water} from './world.js'
 
 const limit=24,lifetime=7
-const sizes={tank:1,worker:.85,heli:1.3,drone:.55,boat:1.12,mortar:.52,bridge:1.35}
+const sizes={tank:1,worker:.85,heli:1.3,plane:2.1,drone:.55,boat:1.12,mortar:.52,bridge:1.35}
 const slab=new T.BoxGeometry(1,1,1)
 function remains(kind,material){
  if(kind==='bridge'){
@@ -96,9 +96,9 @@ export function wrecks(scene){
    slot.mesh.traverse(o=>{if(o.isMesh){o.material=slot.char;o.castShadow=false}})
    slot.kind=kind
   }
-  const fall=kind==='heli'?.85:kind==='drone'?.58:0
+  const fall=kind==='plane'?1.25:kind==='heli'?.85:kind==='drone'?.58:0
   const base=fall?((delta?water(x,z):Math.abs(x-river(z))<4.5)&&!bridge(z)?-.45:mountain(x,z)):0
-  const target=kind==='boat'?-.47:building||kind==='bridge'||kind==='mortar'?0:base+(kind==='heli'?.43:kind==='drone'?.15:-.07)
+  const target=kind==='boat'?-.47:building||kind==='bridge'||kind==='mortar'?0:base+(kind==='plane'?.5:kind==='heli'?.43:kind==='drone'?.15:-.07)
   const yaw=kind==='hydro'?Math.sign(river(z)-x)*Math.PI/2:e.yaw||0
   const progress=.1+.9*(e.progress??1)
   const size=building?Math.min(2.65,defs[kind].radius*.86)*(.6+.4*progress):sizes[kind]
@@ -117,7 +117,7 @@ export function wrecks(scene){
    const {mesh,char,fall,target,yaw,building,progress,size:s}=active[i]
    const u=fall?Math.min(1,age/fall):1
    const impact=Math.max(0,age-fall)
-   const y=target+(fall?3.15*(1-u*u):0)+.19*Math.sin(impact*15)*Math.exp(-6*impact)
+   const y=target+(fall?(kind==='plane'?8:3.15)*(1-u*u):0)+.19*Math.sin(impact*15)*Math.exp(-6*impact)
    mesh.position.set(x,y,z)
    mesh.rotation.set(fall?-.21*u:.055,yaw+(fall?u*2.1:0),(id%2?1:-1)*(fall?.51*u:.17),'YXZ')
    mesh.scale.y=mesh.scale.x*(1-.29*fade(0,.25,impact))

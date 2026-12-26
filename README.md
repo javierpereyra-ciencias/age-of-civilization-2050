@@ -4,7 +4,7 @@
 
 **Inicio predeterminado en Windows.** Hacé doble clic en [Jugar.cmd](Jugar.cmd) junto a Jugar.html. Abre la portada en una ventana de Chrome o Edge con un perfil exclusivo para el juego. Las partidas de ese perfil se guardan por separado. Si no encuentra esos navegadores, abre el HTML con el predeterminado.
 
-**Desde Jugar.html.** El parlante de arriba a la derecha permite silenciar la intro. Si aparece «Activar música», pulsalo. Si el navegador bloquea el sonido automático, un clic o toque en la portada o una tecla habilitan la melodía. Al iniciar o continuar una partida, la música se corta de inmediato. El parlante de la partida controla los efectos y la radio.
+**Desde Jugar.html.** La música empieza sola con la portada. Si el navegador bloquea el sonido automático, suena con el primer clic, toque o tecla en la portada. Al iniciar o continuar una partida, la música se corta de inmediato. El parlante de la partida controla los efectos y la radio.
 
 La versión HTML funciona en Chrome o Edge de escritorio con WebGL 2 y aceleración gráfica. Incluye el juego, las fuentes y las licencias. Funciona sin instalar Node, iniciar un servidor o conectarse a internet. Se juega con teclado y mouse o con los dedos. La cámara inicial recorre el escenario elegido mientras elegís si iniciar o consultar la ayuda.
 
@@ -94,9 +94,20 @@ Pulsá **G**, elegí la defensa y hacé clic en terreno libre. El círculo de al
 | Defensa | Metal | Cristal | Tiempo base | Consumo | Vida | Alcance | Daño por ráfaga |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Torreta automática | 75 | 10 | 6 s | 5 MW | 310 | 8 | 12 en 3 tiros |
-| Torre de defensa | 125 | 25 | 9 s | 9 MW | 550 | 13 | 27 en 2 tiros |
+| Torre antiaérea | 125 | 25 | 9 s | 9 MW | 550 | 13 | 27 en 2 tiros |
 
-La torreta cubre accesos cercanos y la torre protege una zona más amplia. Ambas aprovechan las mejoras de armamento y dejan de disparar durante un apagón.
+La torreta cubre accesos cercanos y la torre protege una zona más amplia. **La torre es antiaérea:** apunta primero a aviones, helicópteros, drones y paracaidistas en el aire, y les hace un 75 % más de daño. También tira a tierra. Ambas aprovechan las mejoras de armamento y dejan de disparar durante un apagón.
+
+## Paracaidistas rivales
+
+Un rival con Aeronáutica manda un avión de transporte sobre tu ciudad. Un aviso anuncia su salida y el minimapa lo marca con un aro blanco.
+
+- **Caen en puntos distintos y elegidos.** Buscan edificios separados y lugares que ninguna torre, torreta ni la capital alcance. Si no queda ningún hueco, saltan donde haya menos defensas.
+- **Lejos de una torre, no los ve ni los daña.** Dentro de su alcance les tira durante los 6 segundos de caída y también en tierra.
+- **Atacan edificios con RPG** a 7 de distancia, con 36 de daño por cohete. Contra tropas hacen 13. No alcanzan aeronaves.
+- **Llevan 8 cohetes.** Después se repliegan a pie. Tienen 80 de vida: un par de soldados o un blindado los sacan.
+- **El avión se puede derribar.** Tiene 420 de vida. Si cae antes de terminar el recorrido, no saltan los que faltan.
+- **Frecuencia por rival.** Tranquila: 2 cada 6 minutos, desde los 8. Normal: 3 cada 5 minutos, desde los 5 y medio. Difícil: 4 cada 3 min 50 s, desde los 4 y medio. El segundo rival empieza más tarde. Cada paracaidista les cuesta 45 de metal y 10 de cristal, y un apagón los deja sin saltos.
 
 ## Minas antitanque
 
@@ -115,7 +126,7 @@ El ingeniero (**G**) entierra minas por 40 de metal y 10 de cristal. Cada una ll
 | Minero (55 de metal) | N | Extrae metal y cristal. Libre, elige solo el yacimiento: uno en cristal cada tres en metal. Es quien paga todo lo demás |
 | Geólogo (90 de metal) | Centro cívico | Busca vetas en la zona que le marques. Lleva casco azul y chaleco verde |
 | Arquitecto (70 de metal) | B | Levanta edificios y repara estructuras a martillazos |
-| Ingeniero (80 de metal) | G | Reconstruye la capital, construye torres y torretas. En la fábrica arma blindados, drones y helicópteros. También repara vehículos |
+| Ingeniero (80 de metal) | G | Reconstruye la capital, construye torres antiaéreas y torretas. En la fábrica arma blindados, drones y helicópteros. También repara vehículos |
 
 - **Reparar lleva tiempo.** Cada martillazo devuelve 9 puntos de vida y cuesta metal. Recuperar media capital lleva algo más de un minuto. Nadie repara bajo fuego: la estructura tiene que pasar 15 segundos sin impactos.
 - **Sin ingeniero no hay vehículos.** El pedido espera hasta que haya uno en la fábrica. Con dos o tres, se arma más rápido.

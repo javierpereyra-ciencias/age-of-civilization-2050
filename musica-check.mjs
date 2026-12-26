@@ -36,21 +36,18 @@ await Promise.all([false,true].map(async auto=>{
   }
   await page.waitForFunction(()=>window.track?.readyState>=2)
   assert.equal(await page.evaluate(b64=>track.src.split(',')[1]===b64,source),true)
-  assert.equal(await page.locator('#enter,#introMusic').count(),0)
+  assert.equal(await page.locator('#enter,#introMusic,#portadaAudio').count(),0,'La portada no tiene botón de música')
   for(const id of ['#intro','#start','#level','[data-map=valle]'])assert.ok(await page.locator(id).isVisible())
   await page.waitForTimeout(1300)
   await page.screenshot({path:'output/entrada-'+(auto?'escritorio':'celular')+'.jpg'})
   if(!auto){
    assert.ok(await page.evaluate(()=>track.paused))
-   await page.getByRole('button',{name:'Activar música'}).click()
+   await page.click('#intro .eyebrow')
   }
   await page.waitForFunction(()=>track.currentTime>.12&&!track.paused)
   assert.ok(await page.locator('#start').isVisible())
-  await page.getByRole('button',{name:'Silenciar música'}).click()
   await page.click('#level')
-  assert.ok(await page.evaluate(()=>track.paused))
-  await page.getByRole('button',{name:'Activar música'}).click()
-  await page.waitForFunction(()=>!track.paused)
+  assert.ok(await page.evaluate(()=>!track.paused))
   await page.click('#intro .eyebrow')
   const peak=await page.evaluate(async()=>{
    const ctx=new AudioContext(),analyser=ctx.createAnalyser()

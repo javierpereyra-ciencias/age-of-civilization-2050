@@ -33,47 +33,33 @@ const factions=['Austral','Carmín','Índigo']
 Object.assign(icons,{turret:Crosshair,gunner:Rocket,soldier:ShieldUser,tank:Target,weapons:Crosshair,advanced:ChevronsUp})
 Object.assign(icons,{mine:CircleDot,silo:Radiation,missile:Bomb,ballistic:Radiation})
 names.turret='Torreta'
+names.tower='Antiaérea'
+Object.assign(names,{para:'Paracaidista',plane:'Avión'})
+Object.assign(icons,{para:Rocket,plane:Plane})
 Object.assign(names,{mine:'Mina',silo:'Silo',missile:'Armar misil'})
 Object.assign(names,{gunner:'Artillero',tank:'Blindado',heli:'Helicóptero',drone:'Dron',soldier:'Soldado'})
 const canvas=$('#world'),mini=$('#mini'),keys=new Set(),groups={},mouse={x:0,y:0}
 let mode='intro',modal='',selected=[1],build=null,drag=null,sound=true,mixer,elapsed=0,acc=0,lastUI='',timer
 // La música solo existe en la portada. El audio del combate usa otro canal.
 const music=new Audio(introTrack)
-const portadaAudio=$('#portadaAudio')
-let introClosed=false,quiet=false
-function musicStatus(playing){
- const label=playing?'Silenciar música':'Activar música'
- portadaAudio.title=label
- portadaAudio.setAttribute('aria-label',label)
- portadaAudio.setAttribute('aria-pressed',String(playing))
- portadaAudio.innerHTML=icon(playing?Volume2:VolumeX)+(playing?'':label)
-}
-// La portada arranca con la música habilitada. Sólo se ofrece activarla si falla el inicio.
+let introClosed=false
+// Arranca sola con la portada, sin controles, y se corta al empezar la partida.
 music.muted=false
-musicStatus(true)
-music.addEventListener('playing',()=>musicStatus(!quiet&&!introClosed&&!music.paused))
-music.addEventListener('pause',()=>musicStatus(false))
-portadaAudio.onclick=()=>{
- quiet=!music.paused
- if(quiet){music.autoplay=false;music.pause()}
- else playMusic()
-}
 music.autoplay=true
 music.preload='auto'
 music.loop=true
 music.volume=.78
 const introGestures=new AbortController()
 function playMusic(){
- if(introClosed||quiet||document.hidden||!music.paused)return
+ if(introClosed||document.hidden||!music.paused)return
  music.play().catch(error=>{
-  if(music.paused)musicStatus(false)
   if(!['NotAllowedError','AbortError'].includes(error.name))console.warn('Audio de portada',error.name)
  })
 }
-// La portada se muestra aunque el navegador espere una interacción para sonar.
+// Si el navegador bloquea el inicio automático, suena con el primer gesto en la portada.
 for(const event of ['pointerdown','pointerup','click','keydown']){
  document.addEventListener(event,e=>{
-  if(!e.target.closest?.('#start,#resume,#portadaAudio'))playMusic()
+  if(!e.target.closest?.('#start,#resume'))playMusic()
  },{capture:true,signal:introGestures.signal})
 }
 document.addEventListener('visibilitychange',()=>{
@@ -206,8 +192,9 @@ function popup(kind){
  <p><b>Elegir qué atacar (X).</b> Todo se hace con el <b>clic izquierdo</b>: uno sobre tus tropas y otro sobre lo que querés destruir, sea una unidad o un edificio como la eólica. El puntero dice qué vas a atacar y un círculo rojo marca el blanco. Con <b>X</b> aparece la lista de objetivos.</p>
  <p><b>Celular y tablet.</b> Tocá para elegir y para mandar. Arrastrá con un dedo para recorrer, con dos para acercar o girar. «Varias» permite rodear un grupo. Mantené apretado para mover o reparar sin cambiar la selección.</p>
  <p><b>Arquitecto (B)</b> levanta edificios y repara estructuras a martillazos. Elegí un edificio y hacé clic en suelo libre. Nadie repara bajo fuego: hay que esperar 15 segundos sin impactos.</p>
- <p><b>Ingeniero (G)</b> construye torretas rápidas de alcance 8 y torres de alcance 13. Sin un ingeniero en la fábrica, los vehículos esperan. <b>Minero (N)</b> extrae metal y cristal. Al salir va solo al yacimiento que más falta hace. Con clic derecho elegís otro.</p>
+ <p><b>Ingeniero (G)</b> construye torretas rápidas de alcance 8 y torres antiaéreas de alcance 13. Sin un ingeniero en la fábrica, los vehículos esperan. <b>Minero (N)</b> extrae metal y cristal. Al salir va solo al yacimiento que más falta hace. Con clic derecho elegís otro.</p>
  <p><b>Minas antitanque.</b> El ingeniero entierra hasta 12. Solo detonan bajo un blindado enemigo. En Normal y Difícil los rivales también las usan si juntás cinco blindados o más. Un soldado, un dron o cualquier otra unidad las descubre a 6 pasos; después podés atacarlas.</p>
+ <p><b>Paracaidistas.</b> Los rivales con Aeronáutica mandan aviones. Los soldados caen en distintos puntos, fuera del alcance de tus defensas si encuentran un hueco, y atacan edificios con RPG. La torre antiaérea les tira a ellos y al avión mientras estén a su alcance. Si caen lejos, no los ve: mandá tropas. En el minimapa llevan un aro blanco.</p>
  <p><b>Clima.</b> Las nubes reducen la energía solar, el viento aumenta la eólica y la lluvia frena a las unidades terrestres.</p>
  <p><b>Geólogo.</b> Formá uno en el centro cívico y marcá una zona libre. Excava solo y descubre metal o cristal. Cada geólogo espera dos minutos después de un hallazgo. Podés tener tres vetas nuevas activas.</p>
  <p><b>Reclutar (R).</b> Pedí mineros, soldados, artilleros, blindados y aeronaves desde cualquier lugar. «Pedir de a» cambia la cantidad por clic: 1, 3 o 5. Debajo de cada unidad, en rojo, está lo que te falta.</p>
@@ -827,7 +814,7 @@ for(const kind of ['pointerup','keydown'])window.addEventListener(kind,()=>mixer
 // El minimapa y los atajos se apoyan sobre el panel, que mide solo lo que necesita.
 new ResizeObserver(([e])=>document.body.style.setProperty('--dock',Math.round(e.borderBoxSize[0].blockSize)+'px')).observe($('#commands'))
 window.addEventListener('pagehide',keep)
-let shouted=-20,uiAt=0,lowPower=false,nextPower=0
+let landedAt=-20,shouted=-20,uiAt=0,lowPower=false,nextPower=0
 const defenseReports=new Map()
 let answered=false,callout,reprisalAt=Infinity
 function reportDefense(e){
@@ -900,6 +887,23 @@ function tick(dt){
    }
    if(e.type==='exhausted'){
     if(!e.team){notify('Ingeniero en peligro · Sacalo de la radiación');tone(210,.5)}
+    continue
+   }
+   if(e.type==='airdrop'){
+    notify('Avión de '+factions[e.team]+' con '+e.count+' paracaidistas · Prepará antiaéreas y tropas')
+    tone(300,.8)
+    shouted=elapsed
+    continue
+   }
+   if(e.type==='jump')continue
+   if(e.type==='landed'){
+    // Un solo aviso por salto, con el edificio que atacan primero.
+    if(elapsed-landedAt>8){
+     notify('Paracaidistas en tierra · '+(e.target?'Atacan '+defs[e.target].name.toLowerCase()+' con RPG':'Buscalos en el minimapa'))
+     tone(250,.6)
+     shouted=elapsed
+    }
+    landedAt=elapsed
     continue
    }
    if(e.type==='spotted'){notify('Mina rival descubierta · Atacala o rodeala');tone(520,.3);continue}
@@ -1001,5 +1005,5 @@ window.render_game_to_text=()=>JSON.stringify({
  mode:modal||mode,level:g.level,audio:mixer?.state(),profile:v.profile,seconds:g.time,hour:g.hour,weather:g.weather,winner:g.winner,lossReason:g.lossReason,selected,build,nuke,missiles:g.missiles,zones:g.zones,mushrooms:v.mushrooms,war,batch,aim,marked,touchMode:document.body.classList.contains('touch'),camera:f,teams:g.teams,
  map:{id:mapId,size,crossings,viaZ:f.viaZ??null},
  coordinates:`x este, z sur, 0..${size}. Río por x≈${size/2}, puentes en z ${crossings.join()}. screen en píxeles.`,
- entities:g.entities.map(({id,type,team,x,z,hp,maxHp,task,target,via,setup,dug,nextSurvey,foundBy,queue,progress,amount,cargo,armed,seen})=>({armed,seen,id,type,team,x,z,hp,maxHp,task,target,via,setup,dug,nextSurvey,foundBy,queue,progress,amount,cargo:cargo?.map(s=>s.id),damage:defs[type].hit?attackPower(type,g.teams[team]):undefined,screen:v.project({id,x,z},.6)}))
+ entities:g.entities.map(({id,type,team,x,z,hp,maxHp,task,target,via,setup,dug,nextSurvey,foundBy,queue,progress,amount,cargo,armed,seen,fall,rockets})=>({armed,seen,fall,rockets,id,type,team,x,z,hp,maxHp,task,target,via,setup,dug,nextSurvey,foundBy,queue,progress,amount,cargo:cargo?.map(s=>s.id),damage:defs[type].hit?attackPower(type,g.teams[team]):undefined,screen:v.project({id,x,z},.6)}))
 },(_,v)=>typeof v==='number'?Math.round(v*100)/100:v)

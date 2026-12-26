@@ -116,6 +116,24 @@ nube.test.js cubre rumbo, velocidad, giro gradual, pronóstico, zonas liberadas 
 
 En 60 partidas simuladas, la zona de un misil recorrió de 8,7 a 16,7 en 2 minutos, con mediana de 15. El lugar final se apartó del pronóstico 7,5 de mediana y 11,8 como máximo. El asalto con misil en Difícil mantuvo 11 victorias de 12.
 
+## Paracaidistas · 26 de diciembre de 2026
+
+El plan automático de misil-balance.mjs, sin misil, se jugó en el Valle con y sin saltos, seis semillas por nivel. Construye varias torres y asalta con doce unidades.
+
+| Nivel | Plan | Victorias sin saltos | Victorias con saltos | Aviones derribados | Paracaidistas caídos |
+|---|---|---:|---:|---:|---:|
+| Normal | Asalta | 6 de 6 | 6 de 6 | no llegó ninguno | no llegó ninguno |
+| Difícil | Asalta | 6 de 6 | 6 de 6 | 13 de 13 | 35 de 35 |
+| Normal | Solo defiende | 0 de 6 | 0 de 6 | 7 de 7 | 6 de 14 |
+| Difícil | Solo defiende | 0 de 6 | 0 de 6 | 6 de 6 | 12 de 18 |
+
+- En Normal el plan gana antes del primer salto (5 min 30 s), así que ese renglón no mide a los paracaidistas.
+- Quien solo defiende en Normal pierde antes en cinco de seis semillas: a los 528–597 s en vez de 577–800 s.
+- La primera versión no tenía límite de cohetes y tres soldados sin respuesta destruían una ciudad entera. De ahí salieron los 8 cohetes y la primera salida a los 330 s en Normal. Con 300 s, el plan de Cordillera de cordillera.test.js, que gana 11 s después de perder su propia capital, pasaba a perder.
+- Dos partidas de prueba sin jugador, sobre oleadas por tierra y reconstrucción, desactivan los saltos: un paracaidista volteaba la última fuente de energía.
+
+paracaidas.test.js cubre recorrido, puntos fuera de alcance, prioridad y daño antiaéreo, derribo, requisitos, RPG, repliegue y guardado. paracaidas-check.mjs lo recorre en Chrome.
+
 ## Recursos y licencias
 
 Se cotejaron los textos LICENSE instalados con [LICENCIAS.txt](LICENCIAS.txt). Three.js usa MIT, Lucide ISC con avisos MIT de Feather y Barlow y Barlow Condensed SIL OFL 1.1. Los avisos se distribuyen también dentro de Jugar.html. Las mallas, panorámicas, texturas y efectos nuevos se construyen por código. Los dos conceptos generados para este proyecto sólo se distribuyen como referencias en el visor. No se incorporaron recursos de Afterlight ni de otros videojuegos. No se instalaron herramientas adicionales en esta etapa.

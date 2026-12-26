@@ -52,7 +52,7 @@ export function mortars(scene){
   if(flying.length>=limit)return
   const shell=free.pop()||new T.Mesh(body,metal)
   scene.add(shell)
-  flying.push({shell,x:e.x,z:e.z,tx:e.tx,tz:e.tz,start,flight:e.flight,top:arcHeight(Math.hypot(e.tx-e.x,e.tz-e.z))})
+  flying.push({shell,x:e.x,z:e.z,tx:e.tx,tz:e.tz,start,flight:e.flight,top:e.top??arcHeight(Math.hypot(e.tx-e.x,e.tz-e.z)),burst:e.burst})
  }
  function blast(e,start){
   if(bursts.length<limit)bursts.push({x:e.x,z:e.z,start,dry:!water(e.x,e.z),seed:Math.abs(e.x*7.3+e.z*3.1)%6.28})
@@ -64,7 +64,7 @@ export function mortars(scene){
   light.value=.2+.8*day
   for(let i=flying.length-1;i>=0;i--){
    const s=flying[i],u=(t-s.start)/s.flight
-   if(u>=1||u<0){scene.remove(s.shell);free.push(s.shell);flying.splice(i,1);continue}
+   if(u>=1||u<0){if(u>=1&&s.burst)blast({x:s.tx,z:s.tz},t);scene.remove(s.shell);free.push(s.shell);flying.splice(i,1);continue}
    point(s,u,s.shell.position)
    s.shell.lookAt(point(s,Math.min(1,u+.02),ahead))
    // Estela fina que se ensancha y se disipa, con una brasa en la cola.

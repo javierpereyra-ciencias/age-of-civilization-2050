@@ -133,6 +133,8 @@ for(const team of [1,2])test('La fuerza terrestre inicial llega hasta la capital
 
 test('Los dos rivales investigan y alcanzan Austral por los tres pasos en sucesivas oleadas',()=>{
  const g=createGame(),hq=first(g,'hq'),shots=new Map(),routes=new Set()
+ // Mide las oleadas por tierra. Los saltos sobre una ciudad sin jugador se prueban aparte.
+ for(const t of g.teams)t.nextDrop=1e9
  for(let i=0;i<18000&&g.winner===null;i++){
   g.step(step)
   for(const e of g.entities){

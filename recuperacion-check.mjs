@@ -1,6 +1,13 @@
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
+import {createGame} from './sim.js'
+
+// Parte de una partida nueva sin saltos: nadie defiende la ciudad y los paracaidistas
+// voltean la última fuente, que hace falta para reconstruir.
+const g=createGame(0)
+for(const t of g.teams)t.nextDrop=1e9
+const save=JSON.stringify({game:g.save(),camera:{x:28,z:60,a:.1,d:46},groups:{}})
 
 await mkdir('output/dialogo',{recursive:true})
 const browser=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required','--enable-unsafe-swiftshader']})
@@ -9,13 +16,14 @@ try{
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
- await page.addInitScript(()=>{
+ await page.addInitScript(save=>{
   localStorage.setItem('austral-clima','0')
+  localStorage.setItem('austral-partida-valle',save)
   const raf=requestAnimationFrame.bind(window)
   window.requestAnimationFrame=cb=>raf(()=>cb(0))
- })
+ },save)
  await page.goto(new URL('./Jugar.html',import.meta.url).href)
- await page.click('#start')
+ await page.click('#resume')
  await page.waitForFunction(()=>JSON.parse(window.render_game_to_text()).audio.radio.ready,null,{timeout:6000})
  const step=ms=>page.evaluate(ms=>{
   window.advanceTime(ms)
@@ -53,7 +61,7 @@ try{
  await step(0)
  await page.screenshot({path:'output/dialogo/recuperada.jpg'})
  await page.reload()
- await page.click('#start')
+ await page.click('#resume')
  await page.waitForFunction(()=>JSON.parse(window.render_game_to_text()).audio.radio.ready)
  // Sin replegar al ingeniero, la derrota es directa.
  s=await step(480000)
@@ -64,7 +72,7 @@ try{
  assert.equal(s.audio.radio.last,'loss')
  // Con el ingeniero protegido también se puede decidir seguir al mando.
  await page.reload()
- await page.click('#start')
+ await page.click('#resume')
  await page.keyboard.press('g')
  await page.mouse.click(refuge.x+refuge.width*21/120,refuge.y+refuge.height*46/120,{button:'right'})
  s=await step(500000)

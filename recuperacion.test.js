@@ -128,6 +128,8 @@ test('Los centros rivales siguen siendo los objetivos de victoria durante la res
 
 test('En un combate real del Valle el ingeniero salva la partida replegándose al noroeste',()=>{
  const g=createGame(0),team=g.teams[0],initial=first(g,'hq')
+ // Sin antiaéreas ni tropas que respondan, los paracaidistas voltean la última fuente.
+ for(const t of g.teams)t.nextDrop=1e9
  // Los rivales también buscan al ingeniero: hay que ponerlo a salvo antes del asalto final.
  assert.equal(g.order([first(g,'engineer').id],21,46),undefined)
  // La IA ataca por su cuenta. No se modifica la vida ni la posición de ninguna unidad.

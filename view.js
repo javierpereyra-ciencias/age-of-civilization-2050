@@ -11,7 +11,7 @@ import {district} from './district.js'
 import {terrain} from './terrain.js'
 import {model,modelLight} from './models.js'
 import {environment,optics,profiles} from './optics.js'
-import {defs,hidden,isSource,hammerTime,strikeRules,fallout} from './sim.js'
+import {defs,hidden,isSource,hammerTime,strikeRules,fallout,airborne} from './sim.js'
 import {river,mountain,bridge,halfWidth,size,bases,cordillera,delta,water,crossings} from './world.js'
 
 export const colors=['#56ffd1','#ff554d','#cc83ff']
@@ -47,7 +47,7 @@ export function createView(g){
  const items=new Map(),ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0)
  const layer=document.querySelector('#bars'),visibleBars=[],placed=[],anchor=new T.Vector3()
  const heights={hq:10.8,factory:4,lab:4,house:3,solar:1.3,wind:7.7,hydro:2.4,nuclear:3.5,silo:3.7,mine:.3,tower:4.5,turret:1.49,
-  worker:1.15,tank:1.4,heli:1.2,drone:.55,boat:2.36,bridge:1.5,soldier:1.32,gunner:1.5,architect:1.36,engineer:1.36,geologist:1.36}
+  worker:1.15,tank:1.4,heli:1.2,plane:1.5,para:1.32,drone:.55,boat:2.36,bridge:1.5,soldier:1.32,gunner:1.5,architect:1.36,engineer:1.36,geologist:1.36}
  let allBars=false
  function toggleBars(on=!allBars){return allBars=on}
  function healthBar(item,active,d){
@@ -141,6 +141,17 @@ export function createView(g){
  function effect(e,start=clock){
   let o,duration=.6
   const c=colors[e.team]||colors[0]
+  if(e.type==='jump'||e.type==='airdrop'||e.type==='landed')return
+  if(e.type==='shot'&&e.weapon==='para'){
+   // El cohete sale casi recto, con estela, y estalla contra el edificio.
+   const d=Math.max(.01,Math.hypot(e.tx-e.x,e.tz-e.z)),r=defs[items.get(e.toId)?.e.type]?.radius||.5,k=Math.max(.2,1-r*.7/d)
+   shells.fire({...e,tx:e.x+(e.tx-e.x)*k,tz:e.z+(e.tz-e.z)*k,flight:.12+d*.045,top:.35,burst:true},start)
+   o=new T.Mesh(flashGeo,new T.MeshBasicMaterial({color:0xffc36b,transparent:true}))
+   o.position.set(e.x-(e.tx-e.x)/d*.6,1.2,e.z-(e.tz-e.z)/d*.6)
+   o.userData.size=1.1
+   scene.add(o);effects.push({o,duration:.14,start})
+   return
+  }
   if(e.type==='lightning')return climate.bolt(start)
   if(e.type==='blast')return shells.blast(e,start)
   if(e.type==='nuke')return nukes.blast(e,start)
@@ -304,6 +315,8 @@ export function createView(g){
    m.fillStyle=colors[e.team]||(e.type==='metal'?'#ffb87b':'#65dfff')
    m.beginPath();m.arc(2*e.x,2*e.z,r,0,7);m.fill()
    if(r===7){m.strokeStyle='white';m.stroke()}
+   // El avión y los paracaidistas llevan un aro para ubicarlos de un vistazo.
+   if(defs[e.type].raid){m.strokeStyle='#fff';m.lineWidth=2;m.beginPath();m.arc(2*e.x,2*e.z,e.type==='plane'?8:5,0,7);m.stroke()}
    // Las fuentes rivales llevan un núcleo amarillo para planear el corte de energía.
    if(e.team>0&&isSource(e.type)){m.fillStyle='#ffe45c';m.beginPath();m.arc(2*e.x,2*e.z,2,0,7);m.fill()}
   }
@@ -398,7 +411,7 @@ export function createView(g){
     i={mesh,e,ring:ring(colors[e.team]||'#ffffff')};items.set(e.id,i)
    }
    const {mesh,ring:r}=i,def=defs[e.type]
-   const flying=def.air?3.4+.25*Math.sin(2*t+e.id)+mountain(e.x,e.z):0
+   const flying=e.type==='plane'?8.4+.15*Math.sin(t+e.id)+mountain(e.x,e.z):e.fall>0?7.6*(e.fall/airborne.fall)**1.15+mountain(e.x,e.z):def.air?3.4+.25*Math.sin(2*t+e.id)+mountain(e.x,e.z):0
    if(e.type==='geologist'){
     if(e.task==='dig'&&e.dug>0){
      if(!i.mound){i.mound=new T.Mesh(soil,earth);scene.add(i.mound)}
@@ -420,6 +433,7 @@ export function createView(g){
    const boat=e.type==='boat'
    mesh.position.set(e.x,boat?-.47+.021*Math.sin(t*2.8+e.id):flying,e.z)
    if(boat)mesh.userData.sail(t,e.task==='move',e.cargo.length)
+   if(e.type==='para')mesh.userData.chute(e.fall>0?1-e.fall/airborne.fall:1)
    if(e.type==='silo')mesh.userData.load(e.armed?1:.85*(e.queue[0]?.progress||0))
    if(e.type==='turret')mesh.userData.aim(e.yaw)
    else mesh.rotation.y=e.type==='hydro'?Math.sign(river(e.z)-e.x)*Math.PI/2:e.team<0?e.id*2.39996:e.yaw

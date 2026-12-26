@@ -3,7 +3,7 @@ import {model} from './models.js'
 import {water,bridge} from './world.js'
 
 const limit=16,lifetime=7.5
-const people=['soldier','gunner','architect','engineer','geologist']
+const people=['soldier','para','gunner','architect','engineer','geologist']
 // Sólo visual: el caído no se selecciona, no estorba el paso ni recibe disparos.
 export function fallen(scene){
  const active=[],free=[]
