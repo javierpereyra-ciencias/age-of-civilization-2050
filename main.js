@@ -200,17 +200,18 @@ function popup(kind){
  <p><b>Elegir qué atacar (X).</b> Todo se hace con el <b>clic izquierdo</b>: uno sobre tus tropas y otro sobre lo que querés destruir, sea una unidad o un edificio como la eólica. El puntero dice qué vas a atacar y un círculo rojo marca el blanco. Con <b>X</b> aparece la lista de objetivos.</p>
  <p><b>Celular y tablet.</b> Tocá para elegir y para mandar. Arrastrá con un dedo para recorrer, con dos para acercar o girar. «Varias» permite rodear un grupo. Mantené apretado para mover o reparar sin cambiar la selección.</p>
  <p><b>Arquitecto (B)</b> levanta edificios y repara estructuras a martillazos. Elegí un edificio y hacé clic en suelo libre. Nadie repara bajo fuego: hay que esperar 15 segundos sin impactos.</p>
- <p><b>Ingeniero (G)</b> construye torretas de alcance 8 contra cualquier atacante y torres antiaéreas de alcance 13, que solo les tiran a aeronaves y paracaidistas. Sin un ingeniero en la fábrica, los vehículos esperan. <b>Minero (N)</b> extrae metal y cristal. Al salir va solo al yacimiento que más falta hace. Con clic derecho elegís otro.</p>
+ <p><b>Ingeniero (G)</b> construye torretas de alcance 8 contra cualquier atacante y torres antiaéreas de alcance 13, que solo les tiran a aeronaves y paracaidistas. Sin un ingeniero en la fábrica, los vehículos esperan. <b>Minero (N)</b> extrae metal y cristal. Marcale un terreno libre y excava 12 segundos: descubre un yacimiento nuevo y se queda a explotarlo. Libre, trabaja solo: va al yacimiento que más falta hace o abre una excavación si ya hay cuatro mineros ahí.</p>
  <p><b>Minas antitanque.</b> El ingeniero entierra hasta 12. Solo detonan bajo un blindado enemigo. En Normal y Difícil los rivales también las usan si juntás cinco blindados o más. Un soldado, un dron o cualquier otra unidad las descubre a 6 pasos; después podés atacarlas.</p>
  <p><b>Paracaidistas.</b> Los rivales con Aeronáutica mandan aviones. Los soldados caen en distintos puntos, fuera del alcance de tus defensas si encuentran un hueco, y atacan edificios con RPG. La torre antiaérea les tira a ellos y al avión mientras estén a su alcance. Si caen lejos, no los ve: mandá tropas. En el minimapa llevan un aro blanco.</p>
  <p><b>Cortina de humo (C).</b> Seleccioná un blindado y pulsá <b>Humo</b>. Tapa la visión 12 segundos: nadie ve ni apunta a lo que está adentro o detrás, ni vos ni los rivales. A 3 pasos se ven igual. Sirve para cruzar un puente, acercarte a las torretas o retirarte. Tarda 45 segundos en recargar y el viento la corre.</p>
  <p><b>Clima.</b> Las nubes reducen la energía solar, el viento aumenta la eólica y la lluvia frena a las unidades terrestres.</p>
  <p><b>Neblina.</b> Un día sí y uno no, a la mañana, hasta pasado el mediodía. Las tropas rivales aparecen recién a 13 pasos de tus unidades o edificios, y todas las armas pierden un tercio del alcance. La antiaérea y el centro cívico pierden menos, porque tienen radar. Los rivales también tardan más en verte: es buen momento para sorprenderlos.</p>
- <p><b>Geólogo.</b> Formá uno en el centro cívico y marcá una zona libre. Excava solo y descubre metal o cristal. Cada geólogo espera dos minutos después de un hallazgo. Podés tener tres vetas nuevas activas.</p>
+ <p><b>Geólogo.</b> Formá uno en el centro cívico y marcá una zona libre. Excava solo y descubre metal o cristal. Cada geólogo espera dos minutos después de un hallazgo. Podés tener tres vetas nuevas activas, sumando las que abren los mineros.</p>
  <p><b>Reclutar (R).</b> Pedí mineros, soldados, artilleros, blindados y aeronaves desde cualquier lugar. «Pedir de a» cambia la cantidad por clic: 1, 3 o 5. Debajo de cada unidad, en rojo, está lo que te falta.</p>
  <p><b>Infantería.</b> Seleccioná soldados y artilleros (I para todos) y hacé clic en el destino o en un rival. Con L alternás entre todas las barras de vida y solo selección o daños.</p>
  <p><b>Cortar la energía.</b> Los puntos con centro amarillo del minimapa son fuentes rivales. Si destruís todas las de una ciudad, se apagan su fábrica, su laboratorio y sus torres, y no puede reconstruirlas. Si queda una en pie, vuelve a levantar otras.</p>
  <p><b>Minas antitanque.</b> Mandá infantería adelante para descubrirlas. Seleccioná un ingeniero y tocá la mina descubierta para desactivarla en 3 segundos al llegar. También podés atacarla con tropas armadas o rodearla con tus blindados.</p>
+ <p><b>Drones, helicópteros, central y misil.</b> Todos piden un laboratorio: seleccioná un arquitecto (B) y construilo. En el laboratorio investigá Automatización para los drones y después Aeronáutica para los helicópteros. Red inteligente habilita la central nuclear. Debajo de cada botón, en rojo, está el próximo paso.</p>
  <p><b>Misil balístico.</b> Con la red inteligente, las dos mejoras de armas y una central nuclear, investigá el programa balístico y construí un silo. Armá el misil, pulsá <b>Lanzar</b> y marcá el blanco. Tarda 12 segundos en caer. El daño disminuye desde el centro hacia el borde rojo y afecta a ambos bandos. Una capital puede perder hasta la mitad de su vida máxima y siempre sobrevive al impacto directo. Los rivales con energía responden al lanzamiento.</p>
  <p><b>Radiación.</b> El área verde dura 2 minutos tras el impacto o 90 segundos tras la destrucción de una central terminada. El arco exterior indica el tiempo restante. La flecha muestra hacia dónde la llevaría el viento, que puede cambiar.</p>
  <p><b>Descontaminar.</b> Seleccioná un ingeniero y mandalo a la zona verde. La limpia tres veces más rápido, pero pierde vida mientras trabaja. Varios ingenieros terminan antes y se exponen menos.</p>
@@ -392,7 +393,7 @@ function option(key){
  }
  let err
  if(defs[e.type].unit){
-  if(d.requires&&!team.tech.includes(d.requires))err='Requiere '+techs[d.requires].name
+  if(d.requires&&!team.tech.includes(d.requires))err=d.name+' · '+g.needs(key).map(n=>n.text).join(' · ')
   else if(team.metal<d.metal||team.crystal<d.crystal)err='Recursos insuficientes'
   else{build=key;notify('Colocá '+d.name+(byTouch()?' · Tocá el terreno':' · Clic derecho para cancelar'))}
  }else err=techs[key]?g.research(e.id,key):g.train(e.id,key)
@@ -445,7 +446,9 @@ function updateNeeds(){
   const k=o.dataset.for,d=defs[k],list=g.needs(k,d.unit?place():undefined),hard=list.filter(n=>!n.soft)
   const room=d.unit?team.cap-team.pop-team.reserved:1
   const many=Math.min(room,d.metal?Math.floor(team.metal/d.metal):99,d.crystal?Math.floor(team.crystal/d.crystal):99)
-  const text=list.length?list.map(n=>n.short).join('\n'):d.unit?'Alcanza para '+many:'Listo'
+  // Mientras falte un paso previo, los recursos solo distraen. La ayuda los sigue listando.
+  const steps=list.filter(n=>!['metal','crystal'].includes(n.id)),brief=steps.some(n=>n.id==='tech'||n.id==='plant')?steps:list
+  const text=list.length?brief.map(n=>n.short).join('\n'):d.unit?'Alcanza para '+many:k==='hq'?'Listo':d.cap?'+'+d.cap+' plazas':d.power>0?'+'+d.power+' MW':'Listo'
   if(o.textContent!==text)o.textContent=text
   const state=hard.length?'no':list.length?'wait':'yes'
   if(o.dataset.state!==state)o.dataset.state=state
@@ -497,8 +500,6 @@ function hud(){
   lastUI=signature
   const foes=aim?squadTargets():null
   let opts=foes?[]:war?troopKeys:e?.team===0&&e.progress===1?(e.type==='lab'?['grid','shield','auto','flight','weapons','advanced','ballistic']:defs[e.type].options||[]):[]
-  // El silo aparece al completar su investigación, para no alargar el panel en el celular.
-  if(!team.tech.includes('ballistic'))opts=opts.filter(k=>k!=='silo')
   // Con el misil listo solo queda lanzarlo.
   if(e?.armed)opts=[]
   if(team.recovering&&!rebuilding&&!foes&&!war&&e?.team===0&&e.type==='engineer')opts=['hq',...opts]
@@ -532,10 +533,13 @@ function hud(){
    const d=defs[e.type]
    bar=health(e.hp,e.maxHp)
    sub=d.unit?tasks[e.task]:d.power?(e.mw>0?'+':'')+Math.round(e.mw??d.power)+' MW':''
-   if(e.type==='geologist'){
+   if(d.digTime){
     if(e.task==='dig'&&e.dug>0){
      bar+=track(e.dug/d.digTime,'#eabb59')
      sub='Excavando · '+pct(e.dug/d.digTime)
+    }else if(e.type==='worker'){
+     if(e.task==='dig')sub='En camino a excavar'
+     else if(e.task==='idle')sub=e.surveyStatus||(e.hold?'Detenido · Marcá una zona para excavar':'Buscando trabajo')
     }else if(e.task==='idle')sub=e.hold?'Detenido · Marcá una zona':e.nextSurvey>g.time?'Próxima búsqueda en '+Math.ceil(e.nextSurvey-g.time)+' s':e.surveyStatus||'Buscando una veta'
    }
    if(e.task==='disarm'){
@@ -579,7 +583,7 @@ function hud(){
  document.querySelector('#quick [data-act=area]').classList.toggle('on',marquee)
  if(build){label='Construcción';title=defs[build].name;sub=byTouch()?'Tocá el terreno para colocar':'Clic para colocar';bar=''}
  if(nuke){label='Misil balístico';title='Elegí el blanco';sub='Rojo: mayor daño al centro. Verde: radiación. El viento la lleva al '+downwind()+'.';bar=''}
- $('.info').classList.toggle('survey',nuke||(e?.type==='geologist'||e?.type==='silo'||e?.task==='clean')&&selected.length===1&&!war&&!aim)
+ $('.info').classList.toggle('survey',nuke||(e?.type==='geologist'||e?.type==='worker'||e?.type==='silo'||e?.task==='clean')&&selected.length===1&&!war&&!aim)
  $('.info').innerHTML='<small style="color:'+(colors[e?.team]||'white')+'">'+label+'</small><strong>'+title+'</strong>'+bar+'<div class="sub">'+sub+'</div>'
  $('#stats').innerHTML=[[Pickaxe,Math.floor(team.metal),'Metal','#ffbb78'],[Gem,Math.floor(team.crystal),'Cristal','#70dfff'],[Zap,team.demand+' / '+team.power,'Consumo / generación en MW · Producción al '+pct(team.rate),team.rate<1?'#ff6051':'#ffdc62'],[Users,team.pop+' / '+team.cap,'Población / plazas','#79fbd6']].map(([i,n,t,c])=>'<span title="'+t+'"><i style="color:'+c+'">'+icon(i)+'</i>'+n+'</span>').join('')
  const pad=n=>String(Math.floor(n)).padStart(2,'0')
@@ -621,7 +625,8 @@ function command(p,target){
  if(err)notify(err)
  else{
   const u=speaker(selected,true),air=defs[u.type].air
-  const line={attack:air?'strike':'attack',move:air?'fly':'move',board:'move',repair:'repair',build:'build',assemble:'build',gather:'gather',clean:'build',disarm:'build'}
+  const line={attack:air?'strike':'attack',move:air?'fly':'move',board:'move',repair:'repair',build:'build',assemble:'build',gather:'gather',dig:'gather',clean:'build',disarm:'build'}
+  if(selected.some(id=>byId(id)?.type==='worker'&&byId(id).task==='dig'))notify('A excavar · El minero descubre un yacimiento en 12 s y lo explota')
   if(selected.some(id=>byId(id)?.task==='clean'))notify('A descontaminar · El ingeniero pierde vida mientras limpia')
   if(transport(target)&&!target.team&&selected.some(id=>byId(id)?.task==='board'))notify('Embarcando · Seleccioná la lancha para ver las plazas')
   mixer?.say(disarming?'build':line[u.task],2)

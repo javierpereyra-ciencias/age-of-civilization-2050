@@ -41,6 +41,7 @@ small{font-size:10px;letter-spacing:1.5px}
 .sub{color:#bbced5;font-size:13px}
 .actions{display:flex;gap:6px;flex-wrap:wrap}
 .actions button{flex-direction:column;gap:5px;padding:8px 3px;width:clamp(62px,6vw,90px);font-size:12px;font-weight:600;background:#183341;min-height:72px}
+@media(min-width:1001px){.actions:has(>button:nth-child(9)) button{width:clamp(62px,5.5vw,90px)}}
 .actions svg{width:25px;height:25px;color:var(--mint);stroke-width:1.6}
 .actions button:hover{background:#255461}.locked{opacity:.58}
 #tip{bottom:145px;right:85px;padding:16px;width:270px;pointer-events:none;line-height:1.5}

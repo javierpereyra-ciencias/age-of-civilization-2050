@@ -27,7 +27,7 @@ function pop(heap) {
   return head[1]
 }
 import {blocked, river, bridge, size, crossings, bases, cordillera, delta, water, halfWidth, shore} from './world.js'
-const buildings = ['house','solar','wind','hydro','factory','lab','nuclear','silo']
+const buildings = ['nuclear','house','solar','wind','hydro','factory','lab','silo']
 // Oficios a pie. Cada uno tiene tareas exclusivas.
 export const crew = ['worker','architect','engineer']
 export const infantry = ['soldier','gunner']
@@ -51,7 +51,7 @@ export const defs = {
   nuclear:design('Central nuclear',290,125,21,2,700,155,'Aporta 155 MW en forma continua. Si la destruyen, contamina los alrededores durante 90 s: alejala de la ciudad.',{requires:'grid'}),
   silo:design('Silo',350,200,24,2.4,620,-10,'Arma y lanza un misil balístico a cualquier punto del mapa. Uno por ciudad.',{requires:'ballistic',plant:true,options:['missile']}),
   missile:design('Misil balístico',400,300,90,0,1,-60,'Inflige hasta 1200 de daño, que disminuye hacia el borde del radio de 9. Deja radiación por 2 minutos. No remata capitales. También daña a tus tropas y los rivales responden.',{plant:true,ammo:true}),
-  worker:design('Minero',55,0,6,.8,75,0,'Extrae metal y cristal. Libre, busca solo el yacimiento que más falta hace.',{unit:true,speed:4.2}),
+  worker:design('Minero',55,0,6,.8,75,0,'Extrae metal y cristal. En terreno libre excava 12 s, descubre un yacimiento y lo explota. Libre, busca trabajo solo.',{unit:true,speed:4.2,digTime:12}),
   architect:design('Arquitecto',70,0,8,.55,80,0,'Levanta edificios y repara estructuras a martillazos. Libre, busca solo qué arreglar.',{unit:true,speed:3.4,options:buildings}),
   engineer:design('Ingeniero',80,0,9,.55,80,0,'Construye defensas y desactiva minas descubiertas en 3 s. Arma y repara vehículos. Libre, atiende los pedidos.',{unit:true,speed:3.4,options:['tower','turret','mine']}),
   soldier:design('Soldado',45,0,5,.55,90,0,'Infantería ligera. Barata y rápida de formar.',{unit:true,speed:3,range:5.5,hit:8,delay:.9,burst:3,gap:.1}),
@@ -448,7 +448,10 @@ export function createGame(seed=0) {
     if(d.requires&&!t.tech.includes(d.requires)) {
       const steps=[]
       for(let k=d.requires;k&&!t.tech.includes(k);k=techs[k].requires) steps.unshift(techs[k].name)
-      add('tech',techs[d.requires].name,(own('lab').some(e=>e.progress===1)?'Investigá ':'Construí un laboratorio e investigá ')+steps.join(' y después '))
+      // El texto corto nombra el próximo paso, no la mejora final.
+      const labs=own('lab'),ready=labs.some(e=>e.progress===1),busy=labs.find(e=>e.queue.some(q=>q.key&&steps.includes(techs[q.key]?.name)))
+      add('tech',!labs.length?'Falta laboratorio':!ready?'Laboratorio en obra':busy?'Investigando '+techs[busy.queue[0].key].name:'Investigá '+steps[0],
+        (ready?'Investigá ':labs.length?'Esperá el laboratorio e investigá ':'Construí un laboratorio con el arquitecto (B) e investigá ')+steps.join(' y después '))
     }
     if(t.metal<d.metal) add('metal','−'+Math.ceil(d.metal-t.metal)+' metal','Faltan '+Math.ceil(d.metal-t.metal)+' de metal')
     if(t.crystal<d.crystal) add('crystal','−'+Math.ceil(d.crystal-t.crystal)+' cristal','Faltan '+Math.ceil(d.crystal-t.crystal)+' de cristal')
@@ -542,6 +545,7 @@ export function createGame(seed=0) {
   function assign(u,task='idle',target=null,dest=null) {
     if(u.task==='disarm') delete u.disarmProgress
     if(u.type==='geologist'){u.dug=0;u.surveyStatus='';u.look=0}
+    if(u.type==='worker'){u.dug=0;u.surveyStatus=''}
     u.task=task
     u.swing=0
     u.target=target?.id??null
@@ -653,9 +657,12 @@ export function createGame(seed=0) {
     }
     let n=0
     const cols=Math.ceil(Math.sqrt(units.length))
+    // Mineros solos en terreno libre: van a excavar. Junto a otras tropas, solo acompañan.
+    const prospect=units.every(u=>u.type==='worker')
     for(const u of units) {
       // Quien recibe una orden de traslado o de detención se queda ahí hasta la próxima.
       u.hold=false
+      if(u.type==='worker')u.camp=null
       const job=craft(u,target)
       if(x==null||z==null) {
         assign(u)
@@ -671,10 +678,15 @@ export function createGame(seed=0) {
       else {
         const clamp=v=>Math.min(size-1,Math.max(1,v))
         const p={x:clamp(x+2*(n%cols)-(cols-1)),z:clamp(z+2*Math.floor(n/cols)-(Math.ceil(units.length/cols)-1))}
-        assign(u,'move',null,defs[u.type].air?p:u.type==='boat'?sailingGoal(p):nearestOpen(grid,p))
-        u.hold=u.type!=='geologist'
-        if(u.type==='geologist')u.camp=null
         n++
+        if(prospect&&digAt(u,Math.round(p.x),Math.round(p.z))) continue
+        assign(u,'move',null,defs[u.type].air?p:u.type==='boat'?sailingGoal(p):nearestOpen(grid,p))
+        // Dentro de la ciudad no se excava: ahí es un simple traslado.
+        const dig=prospect&&!downtown(p.x,p.z)
+        u.hold=u.type!=='geologist'&&!dig
+        if(dig)u.camp=u.dest
+        else if(prospect)u.surveyStatus='Marcá un terreno fuera de la ciudad para excavar'
+        if(u.type==='geologist')u.camp=null
       }
       if(viaZ!=null&&(u.task==='move'||u.task==='attack')) crossingOrder(u,viaZ,u.dest||target)
     }
@@ -1006,49 +1018,79 @@ export function createGame(seed=0) {
     if(node) assign(e,'gather',node)
     else assign(e)
   }
+  const miners=team=>entities.filter(u=>u.team===team&&u.type==='worker'&&u.task==='gather')
+  // Va a otro yacimiento del mismo recurso. Si está lleno, abre uno nuevo.
+  const crowded=4
+  function gatherOrDig(e) {
+    gatherAgain(e)
+    if(!e.team&&e.task==='gather'&&miners(0).filter(u=>u!==e&&u.target===e.target).length>=crowded) findSite(e,byId.get(e.target))
+  }
   // Un minero propio sin tarea elige solo: uno en cristal cada tres en metal.
-  // Si no queda nada de ese recurso a su alcance, va por el otro.
+  // Si no queda nada de ese recurso a su alcance, va por el otro. Cuando el yacimiento
+  // está lleno, o no hay ninguno, abre una excavación nueva.
   function seekOre(e) {
-    const mates=entities.filter(u=>u.team===e.team&&u.type==='worker'&&u.task==='gather')
+    // Lo mandaron a un terreno y ya llegó: excava cerca, o espera ahí si no se puede.
+    if(e.camp){
+      if(!findSite(e))e.hold=true
+      return
+    }
+    const mates=miners(e.team)
     const crystal=mates.filter(u=>u.resource==='crystal').length
     const kinds=crystal*3<mates.length-crystal?['crystal','metal']:['metal','crystal']
     for(const kind of kinds) {
       e.resource=kind
-      gatherAgain(e)
-      if(e.task==='gather') return
+      gatherOrDig(e)
+      if(e.task!=='idle') return
     }
+    if(!findSite(e)) e.look=3
   }
   // Cada salida parte del último destino indicado. No deriva por todo el mapa.
-  const fullSurvey=team=>entities.filter(v=>v.foundBy===team&&v.amount>0).length>=3
+  const finds=team=>entities.filter(v=>v.foundBy===team&&v.amount>0).length
+  const fullSurvey=team=>finds(team)>=3
+  // Las calles de los barrios iniciales quedan reservadas para la circulación.
+  const downtown=(x,z)=>bases.some(b=>Math.max(Math.abs(x-b.x),Math.abs(z-b.z))<13)
+  // Empieza a excavar en ese punto si es apto y hay lugar para trabajar al lado.
+  function digAt(e,x,z) {
+    if(downtown(x,z)) return false
+    const digs=entities.filter(u=>u!==e&&u.task==='dig')
+    if(finds(e.team)+digs.filter(u=>u.team===e.team).length>=3) return false
+    if(siteError(e,'metal',x,z)||detached(e,{x,z})) return false
+    if(digs.some(u=>dist(u.dest,{x,z})<4)) return false
+    // El camión es más ancho que el geólogo: trabaja un poco más lejos del pozo.
+    const wide=e.type==='worker',path=plan(e,{x,z},wide?3.3:3),d=dist(path.at(-1)||e,{x,z})
+    if(d<(wide?2.95:2.7)||d>3.7) return false
+    assign(e,'dig',null,{x,z})
+    e.path=path;e.revision=revision;e.repath=15
+    return true
+  }
+  function findSite(e,camp=e.camp||{x:e.x,z:e.z}) {
+    const digging=entities.filter(u=>u!==e&&u.team===e.team&&u.task==='dig').length
+    if(finds(e.team)+digging>=3){
+      e.surveyStatus=fullSurvey(e.team)?'Hay 3 vetas activas':'Ya hay otras excavaciones en curso'
+      return false
+    }
+    for(let i=0;i<48;i++){
+      const a=(i+e.id)*Math.PI/6,r=5+3*Math.floor(i/12)
+      if(digAt(e,Math.round(camp.x+r*Math.cos(a)),Math.round(camp.z+r*Math.sin(a)))) return true
+    }
+    e.surveyStatus='Buscá terreno libre'
+    return false
+  }
   function survey(e,dt) {
-    const t=teams[e.team]
     if(e.hold||g.time<(e.nextSurvey||0))return
     if(e.task==='idle'){
       e.look=(e.look||0)-dt
       if(e.look>0)return
       e.look=3
-      if(fullSurvey(e.team)){
-        e.surveyStatus='Hay 3 vetas activas'
-        return
-      }
       e.camp??={x:e.x,z:e.z}
-      for(let i=0;i<48;i++){
-        const a=(i+e.id)*Math.PI/6,r=5+3*Math.floor(i/12)
-        const x=Math.round(e.camp.x+r*Math.cos(a)),z=Math.round(e.camp.z+r*Math.sin(a))
-        // Reservar las calles de los barrios iniciales para la circulación.
-        if(bases.some(b=>Math.max(Math.abs(x-b.x),Math.abs(z-b.z))<13))continue
-        if(siteError(e,'metal',x,z)||detached(e,{x,z}))continue
-        if(entities.some(u=>u.task==='dig'&&dist(u.dest,{x,z})<4))continue
-        const path=plan(e,{x,z},3),d=dist(path.at(-1)||e,{x,z})
-        if(d<2.7||d>3.7)continue
-        assign(e,'dig',null,{x,z})
-        e.path=path;e.revision=revision;e.repath=15
-        return
-      }
-      e.surveyStatus='Buscá terreno libre'
+      findSite(e)
       return
     }
-    const p=e.dest
+    excavate(e,dt)
+  }
+  function excavate(e,dt) {
+    const t=teams[e.team],p=e.dest
+    if(hot(p)) return assign(e)
     if(dist(e,p)>3.7){
       navigate(e,p,3,dt)
       if(!e.path.length&&dist(e,p)>3.7)assign(e)
@@ -1058,7 +1100,7 @@ export function createGame(seed=0) {
     e.yaw=Math.atan2(p.x-e.x,p.z-e.z)
     strike(e,p,dt)
     e.dug+=dt
-    if(e.dug+1e-9<defs.geologist.digTime)return
+    if(e.dug+1e-9<defs[e.type].digTime)return
     // Revalidar después de excavar por si llegó una unidad o se inició una obra.
     if(!siteError(e,'metal',p.x,p.z)&&!fullSurvey(e.team)){
       const kind=t.lastFind==='metal'?'crystal':'metal'
@@ -1068,6 +1110,11 @@ export function createGame(seed=0) {
       t.lastFind=kind
       refreshGrid()
       emit('complete',e,{text:'Nuevo yacimiento de '+defs[kind].name.toLowerCase()+' · '+node.amount+' disponibles'})
+      // El minero se queda a explotar lo que encontró.
+      if(e.type==='worker'){
+        e.camp=null
+        return assign(e,'gather',node)
+      }
       e.nextSurvey=g.time+120
     }
     assign(e)
@@ -1204,7 +1251,7 @@ export function createGame(seed=0) {
     }
     let v=byId.get(e.target)
     if(e.target&&(!v||v.hp<=0)) {
-      if(e.task==='gather') gatherAgain(e)
+      if(e.task==='gather') gatherOrDig(e)
       else if(e.team>0&&e.task==='attack'&&teams[0].recovering){
         // Recién caída la capital se reagrupan. Ese respiro permite empezar la reconstrucción.
         const respite=g.time-teams[0].fell<1
@@ -1220,6 +1267,7 @@ export function createGame(seed=0) {
       return
     }
     if(e.type==='geologist')return survey(e,dt)
+    if(e.task==='dig')return excavate(e,dt)
     if(e.task==='clean')return clean(e,dt)
     if(e.task==='board'){
       if(v.task==='move')return assign(e)

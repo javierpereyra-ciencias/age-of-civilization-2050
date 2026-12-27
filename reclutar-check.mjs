@@ -26,7 +26,7 @@ try{
  assert.equal(await page.locator('#commands [data-key]').count(),6)
  assert.equal(await need('tank').getAttribute('data-state'),'yes')
  assert.equal(await need('heli').getAttribute('data-state'),'no')
- assert.match(await need('heli').innerText(),/Aeronáutica/)
+ assert.match(await need('heli').innerText(),/laboratorio|Automatización|Aeronáutica/)
  await page.hover('[data-key=heli]')
  assert.match(await page.locator('#tip').innerText(),/Te falta[\s\S]*Construí un laboratorio/)
  await shot('faltantes')

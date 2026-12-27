@@ -330,3 +330,7 @@ Se añadieron 13 WAV mono PCM16 a 24 kHz en sonidos/ con tomas de Sound, mezclad
 
 Pasaron las 157 pruebas de npm test, explosiones-check, fuego-check, incendios-check, check, radio-check, delta-check y seguridad-check. Se revisaron la secuencia de destrucción, el estado del cliente Playwright y la mezcla de audio. Los tonos de la interfaz se conservan. El HTML funciona sin conexión.
 audio-check.mjs pasó también con 14 motores próximos y el cauce reservado. Medición Realista de esta compilación con nitidez 1 en el Valle (output/fases/sonido) de 59,9 FPS en calma y 48,3 FPS en batalla.
+
+## Mineros que excavan y requisitos visibles · 27/12/2026
+
+El minero enviado a terreno libre fuera de la ciudad excava 12 s, descubre un yacimiento y lo explota (digAt, findSite y excavate en sim.js, compartidos con el geólogo). Por su cuenta excava solo si el yacimiento tiene cuatro mineros: con tres, la partida guionada del Delta se perdía en 10 de 10 semillas. El silo y la central están siempre a la vista y needs() nombra el próximo paso. Pasaron 162 pruebas y 37 guiones de navegador.

@@ -471,7 +471,7 @@ export function createView(g){
    const {mesh,ring:r}=i,def=defs[e.type]
    if(i.plant)i.plant.userData.damageLevel.value=1-e.hp/e.maxHp
    const flying=e.type==='plane'?8.4+.15*Math.sin(t+e.id)+mountain(e.x,e.z):e.fall>0?7.6*(e.fall/airborne.fall)**1.15+mountain(e.x,e.z):def.air?3.4+.25*Math.sin(2*t+e.id)+mountain(e.x,e.z):0
-   if(e.type==='geologist'){
+   if(def.digTime){
     if(e.task==='dig'&&e.dug>0){
      if(!i.mound){i.mound=new T.Mesh(soil,earth);scene.add(i.mound)}
      const k=e.dug/def.digTime

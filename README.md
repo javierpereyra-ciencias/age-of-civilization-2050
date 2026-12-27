@@ -130,14 +130,15 @@ El ingeniero (**G**) entierra minas por 40 de metal y 10 de cristal. Cada una ll
 
 | Oficio | Tecla | Qué hace |
 |---|---|---|
-| Minero (55 de metal) | N | Extrae metal y cristal. Libre, elige solo el yacimiento: uno en cristal cada tres en metal. Es quien paga todo lo demás |
+| Minero (55 de metal) | N | Extrae metal y cristal, y excava yacimientos nuevos donde le marques. Libre, trabaja solo: uno en cristal cada tres en metal. Es quien paga todo lo demás |
 | Geólogo (90 de metal) | Centro cívico | Busca vetas en la zona que le marques. Lleva casco azul y chaleco verde |
 | Arquitecto (70 de metal) | B | Levanta edificios y repara estructuras a martillazos |
 | Ingeniero (80 de metal) | G | Reconstruye la capital, construye torres antiaéreas y torretas. En la fábrica arma blindados, drones y helicópteros. También repara vehículos |
 
 - **Reparar lleva tiempo.** Cada martillazo devuelve 9 puntos de vida y cuesta metal. Recuperar media capital lleva algo más de un minuto. Nadie repara bajo fuego: la estructura tiene que pasar 15 segundos sin impactos.
 - **Sin ingeniero no hay vehículos.** El pedido espera hasta que haya uno en la fábrica. Con dos o tres, se arma más rápido.
-- **Nuevos yacimientos.** El geólogo sale a explorar solo o podés mandarlo a otra zona con un clic. Camina hasta un sitio libre, excava 12 segundos y descubre una reserva neutral. Alterna 600 de metal y 350 de cristal. Los mineros de cualquier ciudad pueden extraerlos. Cada geólogo espera dos minutos tras un hallazgo. Con tres vetas nuevas activas, espera a que se agote alguna. Detener interrumpe la búsqueda hasta que lo vuelvas a mover.
+- **El minero también excava.** Seleccionalo con **N** y hacé clic en terreno libre, fuera del centro de la ciudad. Excava 12 segundos, descubre un yacimiento y se queda a explotarlo. Si el punto no sirve, busca uno cerca. Por su cuenta abre una excavación cuando el yacimiento que le toca ya tiene cuatro mineros o cuando no queda ninguno a su alcance. Si va en grupo con otras tropas, solo las acompaña.
+- **Nuevos yacimientos.** El geólogo sale a explorar solo o podés mandarlo a otra zona con un clic. Camina hasta un sitio libre, excava 12 segundos y descubre una reserva neutral. Alterna 600 de metal y 350 de cristal. Los mineros de cualquier ciudad pueden extraerlos. Cada geólogo espera dos minutos tras un hallazgo. Con tres vetas nuevas activas, contando las de los mineros, espera a que se agote alguna. Detener interrumpe la búsqueda hasta que lo vuelvas a mover.
 - Los arquitectos, ingenieros y mineros libres buscan trabajo solos. Si los mandás a un lugar o los detenés, se quedan ahí hasta la próxima orden.
 - Los rivales siguen las mismas reglas, pero no reparan sus fuentes de energía ni trabajan durante un apagón.
 
@@ -209,7 +210,7 @@ Las barras sobre las unidades y edificios muestran vida en el color de cada equi
 
 1. Investigá Red inteligente, construí la **central nuclear** y completá Armamento I y II.
 2. Investigá **Programa balístico** (260 de metal, 160 de cristal, 32 s). Exige la central en pie.
-3. Con un arquitecto construí el **silo** (350 y 200, 24 s). El botón aparece al terminar la investigación. Hay uno por ciudad.
+3. Con un arquitecto construí el **silo** (350 y 200, 24 s). El botón está siempre a la vista y dice en rojo qué paso falta. Hay uno por ciudad.
 4. Seleccioná el silo y pulsá **Armar misil** (400 y 300, 90 s con energía completa). Mientras se arma consume 60 MW.
 5. Pulsá **Lanzar** y hacé clic en el blanco, o clic derecho en el minimapa. Esc o clic derecho en el terreno cancelan antes de lanzar.
 
@@ -299,6 +300,7 @@ node mortero-check.mjs
 node misil-check.mjs
 node mina-check.mjs
 node materiales-check.mjs
+node excavacion-check.mjs
 node limpieza-check.mjs
 node fps.mjs valle realista
 node dialogo-check.mjs
