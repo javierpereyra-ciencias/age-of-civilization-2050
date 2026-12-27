@@ -43,6 +43,13 @@ let mode='intro',modal='',selected=[1],build=null,drag=null,sound=true,mixer,ela
 // La música solo existe en la portada. El audio del combate usa otro canal.
 const music=new Audio(introTrack)
 let introClosed=false
+// La portada se muestra recién cuando la escena está dibujada y los botones responden.
+const loaded=()=>document.body.classList.remove('loading')
+addEventListener('error',()=>{
+ if(!document.body.classList.contains('loading'))return
+ document.body.classList.add('failed')
+ $('#loader p').textContent='No se pudo iniciar el juego. Recargá la página o probá con otro navegador.'
+})
 // Arranca sola con la portada, sin controles, y se corta al empezar la partida.
 music.muted=false
 music.autoplay=true
@@ -1038,10 +1045,12 @@ function tags(){
 const draw=()=>{paint();tags()}
 const paint=()=>v.draw(elapsed,mode==='intro',photo?[]:touch?.ids??drag?.preview??selected,build,mouse,photo)
 let last=performance.now()
+let shown=false
 function frame(now){
  const dt=clamp((now-last)/1000,0,.2);last=now
  if(!modal&&!document.hidden)v.pace(dt)
  if(!modal){tick(dt);draw()}
+ if(!shown){shown=true;loaded()}
  requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)

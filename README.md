@@ -4,7 +4,7 @@
 
 **Inicio predeterminado en Windows.** Hacé doble clic en [Jugar.cmd](Jugar.cmd) junto a Jugar.html. Abre la portada en una ventana de Chrome o Edge con un perfil exclusivo para el juego. Las partidas de ese perfil se guardan por separado. Si no encuentra esos navegadores, abre el HTML con el predeterminado.
 
-**Desde Jugar.html.** La música empieza sola con la portada. Si el navegador bloquea el sonido automático, suena con el primer clic, toque o tecla en la portada. Al iniciar o continuar una partida, la música se corta de inmediato. El parlante de la partida controla los efectos y la radio.
+**Desde Jugar.html.** La música empieza sola con la portada. Si el navegador bloquea el sonido automático, suena con el primer clic, toque o tecla. También vale tocar la pantalla mientras carga: en ese caso la portada aparece ya con música. Para que empiece siempre sola, permití el sonido de la página en los ajustes de sitio del navegador. Al iniciar o continuar una partida, la música se corta de inmediato. El parlante de la partida controla los efectos y la radio.
 
 La versión HTML funciona en Chrome o Edge de escritorio con WebGL 2 y aceleración gráfica. Incluye el juego, las fuentes y las licencias. Funciona sin instalar Node, iniciar un servidor o conectarse a internet. Se juega con teclado y mouse o con los dedos. La cámara inicial recorre el escenario elegido mientras elegís si iniciar o consultar la ayuda.
 
@@ -307,6 +307,7 @@ node mina-check.mjs
 node materiales-check.mjs
 node excavacion-check.mjs
 node tormenta-check.mjs
+node carga-check.mjs
 node limpieza-check.mjs
 node fps.mjs valle realista
 node dialogo-check.mjs

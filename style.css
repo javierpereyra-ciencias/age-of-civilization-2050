@@ -62,6 +62,17 @@ article button{margin:4px}
 @media(max-width:880px){.tree .actions button{width:124px}.actions button{font-size:11px}#time{padding:0}#tools button{padding:5px}}
 @keyframes appear{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:none}}
 #intro section{animation:appear 1.2s ease-out both}
+#loader{display:none}
+.loading #intro{visibility:hidden}.loading #intro section{animation:none}
+.loading #loader{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#061622}
+#loader .logo{width:40px;height:31px;margin-bottom:6px}
+#loader b{font:800 clamp(26px,5vw,40px)/1 'Barlow Condensed';letter-spacing:.02em}#loader em{font-size:1em}
+#loader p{margin:0;color:#b9d0d6}
+#loader small{text-transform:none;letter-spacing:.3px;font-size:14px}
+#loader .bar{width:min(260px,60vw);height:3px;border-radius:2px;background:#ffffff1c;overflow:hidden}
+#loader .bar:before{content:'';display:block;width:40%;height:100%;border-radius:2px;background:var(--mint);animation:slide 1.3s ease-in-out infinite}
+.failed #loader .bar,.failed #loader small{display:none}
+@keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
 .vitals{display:flex;align-items:center;gap:8px;font-size:12px;font-variant-numeric:tabular-nums;margin:6px 0}
 .vitals .track{flex:1;height:6px;margin:0;border-radius:3px;overflow:hidden}
 .seats{display:flex;gap:5px;margin:6px 0;color:var(--mint)}

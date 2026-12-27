@@ -338,3 +338,7 @@ El minero enviado a terreno libre fuera de la ciudad excava 12 s, descubre un ya
 ## Geólogo sin pausas, complejo militar y tormentas · 27/12/2026
 
 El geólogo sale a buscar otra veta a los 2 s de cada hallazgo, con tope de seis por ciudad (maxFinds). Con el tope completo estudia un yacimiento y ahí se extrae un 25 % más. barracks reemplaza a house: forma infantería a 1,5 veces la velocidad del centro. Cada ciudad admite 64 unidades (maxUnits) y las partidas viejas se convierten al cargar. storm.js dibuja rayos y granizo; los charcos salen de groundMarks.js y biomeGround.js. Pasaron 169 pruebas y 38 guiones de navegador. Falta escuchar los truenos y medir la fluidez de la tormenta en un teléfono real.
+
+## Pantalla de carga · 27/12/2026
+
+La portada queda oculta (body.loading) hasta el primer cuadro dibujado; mientras tanto se ve #loader. No es una pantalla para entrar: no espera a nadie. Un toque durante la carga habilita la música en Chrome. carga-check.mjs sirve la página en dos partes y mide sin consultar antes la página, porque Playwright cuenta como un gesto. Falta probar en Safari de iPhone.
