@@ -342,3 +342,7 @@ El geólogo sale a buscar otra veta a los 2 s de cada hallazgo, con tope de seis
 ## Pantalla de carga · 27/12/2026
 
 La portada queda oculta (body.loading) hasta el primer cuadro dibujado; mientras tanto se ve #loader. No es una pantalla para entrar: no espera a nadie. Un toque durante la carga habilita la música en Chrome. carga-check.mjs sirve la página en dos partes y mide sin consultar antes la página, porque Playwright cuenta como un gesto. Falta probar en Safari de iPhone.
+
+## Final con explosión completa y tiro directo · 27/12/2026
+
+Al caer la última capital el cartel espera 5,6 s (finish() en main.js): la torre estalla por tramos, se derrumba y levanta polvo (collapse en wrecks.js). La cámara se acerca si quedó lejos. La derrota sin capital que caiga en ese paso sigue mostrando el cartel al instante. Los trazos de color del tiro directo pasaron a proyectiles (rounds.js). final-check.mjs cubre ambas cosas.

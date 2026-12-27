@@ -308,6 +308,7 @@ node materiales-check.mjs
 node excavacion-check.mjs
 node tormenta-check.mjs
 node carga-check.mjs
+node final-check.mjs
 node limpieza-check.mjs
 node fps.mjs valle realista
 node dialogo-check.mjs

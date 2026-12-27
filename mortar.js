@@ -5,10 +5,9 @@ import {water} from './world.js'
 // Humo, fuego y tierra comparten un único lote de puntos suaves.
 const limit=24,puffs=16,sparks=46,capacity=limit*(puffs+1+sparks)
 export const arcHeight=distance=>3.6+distance*.34
-export function mortars(scene){
- const flying=[],bursts=[],free=[]
- const body=new T.CapsuleGeometry(.075,.25,3,8).rotateX(Math.PI/2)
- const metal=new T.MeshStandardMaterial({color:0x2f352b,roughness:.45,metalness:.65})
+// Lote de puntos suaves que usan el mortero y el tiro directo.
+export function cloud(scene,capacity){
+ let n=0
  const geometry=new T.BufferGeometry()
  const positions=new T.BufferAttribute(new Float32Array(capacity*3),3).setUsage(T.DynamicDrawUsage)
  const data=new T.BufferAttribute(new Float32Array(capacity*4),4).setUsage(T.DynamicDrawUsage)
@@ -46,6 +45,24 @@ export function mortars(scene){
  points.renderOrder=3
  points.visible=false
  scene.add(points)
+ return {
+  begin(height,day){n=0;scale.value=height*1.41;light.value=.2+.8*day},
+  put(x,y,z,size,alpha,kind,turn){
+   if(n>=capacity)return
+   positions.setXYZ(n,x,y,z);data.setXYZW(n++,size,alpha,kind,turn)
+  },
+  end(){
+   points.visible=n>0
+   geometry.setDrawRange(0,n)
+   if(n)positions.needsUpdate=data.needsUpdate=true
+  }
+ }
+}
+export function mortars(scene){
+ const flying=[],bursts=[],free=[]
+ const body=new T.CapsuleGeometry(.075,.25,3,8).rotateX(Math.PI/2)
+ const metal=new T.MeshStandardMaterial({color:0x2f352b,roughness:.45,metalness:.65})
+ const smoke=cloud(scene,capacity),{put}=smoke
  const at=new T.Vector3(),ahead=new T.Vector3()
  const point=(s,u,out)=>out.set(s.x+(s.tx-s.x)*u,1.1*(1-u)+4*s.top*u*(1-u),s.z+(s.tz-s.z)*u)
  function fire(e,start){
@@ -58,11 +75,8 @@ export function mortars(scene){
   if(bursts.length<limit)bursts.push({x:e.x,z:e.z,start,mine:e.kind==='mine',dry:!water(e.x,e.z),seed:Math.abs(e.x*7.3+e.z*3.1)%6.28})
  }
  function update(t,height,day,blow){
-  let n=0
+  smoke.begin(height,day)
   const wind=bursts.length&&blow?blow(1.5):{x:.25,z:0}
-  const put=(x,y,z,size,alpha,kind,turn)=>{positions.setXYZ(n,x,y,z);data.setXYZW(n++,size,alpha,kind,turn)}
-  scale.value=height*1.41
-  light.value=.2+.8*day
   for(let i=flying.length-1;i>=0;i--){
    const s=flying[i],u=(t-s.start)/s.flight
    if(u>=1||u<0){if(u>=1&&s.burst)blast({x:s.tx,z:s.tz},t);scene.remove(s.shell);free.push(s.shell);flying.splice(i,1);continue}
@@ -109,9 +123,7 @@ export function mortars(scene){
     if(y>0)put(x+r*Math.cos(a),y,z+r*Math.sin(a),.09+.07*Math.abs(Math.sin(j*5)),.95,1,a)
    }
   }
-  points.visible=n>0
-  geometry.setDrawRange(0,n)
-  if(n)positions.needsUpdate=data.needsUpdate=true
+  smoke.end()
  }
  return {fire,blast,update,get flying(){return flying.length}}
 }

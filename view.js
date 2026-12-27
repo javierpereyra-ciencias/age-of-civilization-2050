@@ -8,6 +8,7 @@ import {wrecks} from './wrecks.js'
 import {smokes} from './smoke.js'
 import {weather} from './weather.js'
 import {mortars} from './mortar.js'
+import {rounds} from './rounds.js'
 import {missiles} from './missile.js'
 import {fallen} from './fallen.js'
 import {district} from './district.js'
@@ -33,7 +34,7 @@ export function createView(g){
  renderer.shadowMap.autoUpdate=false
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(39,1,.3,240)
  const vehicles=fleet(scene)
- const debris=wrecks(scene),climate=weather(scene),shells=mortars(scene),bodies=fallen(scene),nukes=missiles(scene),screens=smokes(scene)
+ const debris=wrecks(scene),climate=weather(scene),shells=mortars(scene),direct=rounds(scene),bodies=fallen(scene),nukes=missiles(scene),screens=smokes(scene)
  // Minas sin descubrir y tropas rivales tapadas por el humo: no se dibujan ni se pueden elegir.
  const unseen=e=>hidden(e)||g.concealed(e)
  const reach={blast:strikeRules.radius,fallout:fallout.strike.radius,time:fallout.strike.time}
@@ -108,7 +109,7 @@ export function createView(g){
    if(bar.hidden)bar.hidden=false
   }
  }
- const flight=new T.Vector3(),flashGeo=new T.IcosahedronGeometry(.13)
+ const flashGeo=new T.IcosahedronGeometry(.13)
  const ringGeo=new T.RingGeometry(.986,1.014,80).rotateX(-Math.PI/2)
  // Un solo borde graduado. El centro queda libre y el indicador no participa en pick().
  const arcSteps=144,coverageGeo=new T.RingGeometry(.8,1,arcSteps,3)
@@ -133,7 +134,7 @@ export function createView(g){
  }
  const soil=new T.DodecahedronGeometry(1),earth=new T.MeshStandardMaterial({color:0x945b36,flatShading:true})
  const effects=[],holo=new T.MeshBasicMaterial({color:0x55ffbc,transparent:true,opacity:.55})
- const flashes=[],lines=[]
+ const flashes=[]
  function muzzle(color){
   const o=flashes.pop()||new T.Mesh(flashGeo,new T.MeshBasicMaterial({transparent:true}))
   o.material.color.setHex(color)
@@ -144,7 +145,6 @@ export function createView(g){
  function recycle(o){
   scene.remove(o)
   if(o.geometry===flashGeo&&flashes.length<128)return flashes.push(o)
-  if(o.isLine&&lines.length<128)return lines.push(o)
   o.material.dispose()
   if(o.geometry!==ringGeo&&o.geometry!==flashGeo)o.geometry.dispose()
  }
@@ -196,8 +196,12 @@ export function createView(g){
    scene.add(o)
   }else if(e.type==='shot'){
    const pos=(id,x,z)=>new T.Vector3(x,(items.get(id)?.mesh.position.y||0)+.9,z)
-   const from=pos(e.fromId,e.x,e.z),to=pos(e.toId,e.tx,e.tz),spread=e.rounds>1?.5:.15
-   if(e.weapon==='turret'){
+   const from=pos(e.fromId,e.x,e.z),to=pos(e.toId,e.tx,e.tz),spread=e.rounds>1?.5:.15,target=items.get(e.toId)?.e
+   const span=Math.max(.01,Math.hypot(e.tx-e.x,e.tz-e.z))
+   if(e.weapon==='tank'){
+    // Boca del cañón del blindado.
+    from.x+=(e.tx-e.x)/span*1.25;from.z+=(e.tz-e.z)/span*1.25;from.y+=.05
+   }else if(e.weapon==='turret'){
     const a=Math.atan2(e.tx-e.x,e.tz-e.z),side=(e.round%2?1:-1)*.276
     from.x+=defs.turret.radius*(1.085*Math.sin(a)+side*Math.cos(a))
     from.z+=defs.turret.radius*(1.085*Math.cos(a)-side*Math.sin(a))
@@ -211,19 +215,11 @@ export function createView(g){
     from.set(e.x+reach*Math.sin(a)+side*Math.cos(a),3.76+1.9*Math.sin(pitch),e.z+reach*Math.cos(a)-side*Math.sin(a))
    }
    for(const k of ['x','y','z'])to[k]+=(Math.random()-.5)*spread
-   // Cada bala es un trazo corto que viaja. Los cañones usan uno más largo y otro fogonazo.
-   const heavy=['tank','tower'].includes(e.weapon)
-   o=lines.pop()||new T.Line(new T.BufferGeometry().setFromPoints([from,from]),new T.LineBasicMaterial({transparent:true}))
-   o.material.color.set(c)
-   o.frustumCulled=false
-   o.userData.flight={from,to,tail:heavy?.5:.28}
-   duration=heavy?.18:.12
-   const flash=muzzle(0xffe2a0)
-   flash.position.copy(from)
-   if(e.weapon!=='turret')flash.position.lerp(to,Math.min(.5,.7/Math.max(.01,from.distanceTo(to))))
-   flash.userData.size=heavy?1.5:.8
-   scene.add(o,flash)
-   effects.push({o:flash,duration:.08,start})
+   // El proyectil llega a la fachada o al casco, no al centro del blanco.
+   to.lerp(from,Math.min(.6,(defs[target?.type]?.radius||.4)*.62/span))
+   if(!['tank','turret','tower'].includes(e.weapon))from.lerp(to,Math.min(.4,.7/Math.max(.01,from.distanceTo(to))))
+   direct.fire(e.weapon,from,to,start,!!defs[target?.type]?.air||target?.fall>0)
+   return
   }else if(e.type==='destroy'){
    if(e.kind==='mine')shells.blast(e,start)
    else if(e.kind==='bridge'){
@@ -542,17 +538,11 @@ export function createView(g){
   for(let j=effects.length-1;j>=0;j--){
    const {o,duration,start}=effects[j],v=(t-start)/duration
    if(v>=1){recycle(o);effects.splice(j,1)}
-   else if(o.userData.flight){
-    const {from,to,tail}=o.userData.flight,p=o.geometry.attributes.position,head=(1+tail)*Math.max(0,v)
-    flight.lerpVectors(from,to,Math.max(0,head-tail));p.setXYZ(0,flight.x,flight.y,flight.z)
-    flight.lerpVectors(from,to,Math.min(1,head));p.setXYZ(1,flight.x,flight.y,flight.z)
-    p.needsUpdate=true
-   }
    else{o.material.opacity=1-v;o.scale.setScalar((o.userData.size||1)*(.4+v*2.6))}
   }
   field.refresh(t,shown,dir,sun,l,profile.id==='rendimiento')
   debris.update(t,canvas.height,g.blow)
-  shells.update(t,canvas.height,l,g.blow);bodies.update(t)
+  shells.update(t,canvas.height,l,g.blow);direct.update(t,canvas.height,l,g.blow);bodies.update(t)
   screens.update(t,g.time,g.clouds,canvas.height,l)
   nukes.update(t,g.time,g.missiles,g.zones,striking&&!photo?ground(mouse.x,mouse.y):null,reach,canvas.height,l,g.entities.filter(e=>e.task==='clean'&&e.swing>0),g.blow)
   vehicles.draw(items)
@@ -561,7 +551,7 @@ export function createView(g){
   if(!intro) minimap(shown)
  }
  function quality(){profile=profiles[(profiles.indexOf(profile)+1)%profiles.length];level=0;patience=10;resize();return profile.name}
- return {pace,get sharpness(){return steps[level]},get bodies(){return bodies.bodies},get shells(){return shells.flying},get mushrooms(){return nukes.bursts},strike(on){striking=on},draw,pick,project,ground,focus,effect,impact:update.impact,renderer,quality,toggleBars,fires:debris.fires,
+ return {pace,get sharpness(){return steps[level]},get bodies(){return bodies.bodies},get shells(){return shells.flying},get rounds(){return direct.flying},get mushrooms(){return nukes.bursts},strike(on){striking=on},draw,pick,project,ground,focus,effect,impact:update.impact,renderer,quality,toggleBars,fires:debris.fires,
   get rangeRadius(){return coverage.visible?coverage.scale.x:0},
   get wreckCount(){return debris.fires.length},get allBars(){return allBars},get profile(){return profile.name}}
 }

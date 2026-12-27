@@ -902,6 +902,7 @@ function tick(dt){
   f.z=clamp(f.z+(-dx*s+dz*c)*dt*f.d*.68,5,size-5)
   // Al reconstruir se puede explorar el mapa sin consumir tiempo de combate.
   if(team.recovering&&build==='hq'){elapsed-=dt;return}
+  watch(dt)
   acc+=dt
   const wasRecovering=team.recovering
   while(acc>=.05){
@@ -917,7 +918,9 @@ function tick(dt){
   // Sirena mientras haya un misil en vuelo.
   if(g.missiles.length&&elapsed>=sirenAt){tone(430,.95,.035,760);sirenAt=elapsed+1.15}
   const events=g.events.splice(0)
+  for(let i=booms.length-1;i>=0;i--)if(elapsed>=booms[i].at)mixer?.effect(booms.splice(i,1)[0].e)
   for(const e of events){
+   if(e.type==='destroy'&&e.kind==='hq')for(const [wait,type] of [[.55,'blast'],[1.05,'blast'],[1.5,'blast'],[2.3,'destroy']])booms.push({at:elapsed+wait,e:{type,kind:'hq',x:e.x,z:e.z}})
    if(['shot','destroy','hammer','lightning','blast','launch','nuke','smoke'].includes(e.type))mixer?.effect(e)
    if(e.type==='lightning'){v.effect(e,elapsed);continue}
    if(e.type==='nuke'){v.effect(e,elapsed);notify('Impacto · El viento lleva la radiación al '+downwind());continue}
@@ -1009,9 +1012,31 @@ function tick(dt){
   }
   if(elapsed>=reprisalAt){reprisalAt=Infinity;notify('Los rivales preparan una represalia conjunta');tone(230,.5)}
   if(g.time>=nextSave)keep()
-  if(g.winner!==null){forget();hud();popup('end');tone(g.winner===0?740:145,1);mixer?.say(g.winner===0?'win':'loss',5)}
+  if(g.winner!==null)finish(events)
   if(elapsed>=uiAt){hud();uiAt=elapsed+.13}
  }
+}
+// Al caer la última capital el combate se detiene, pero la explosión se ve completa antes del cartel.
+const finaleTime=5.6,booms=[]
+let finale=null
+function finish(events){
+ if(!finale){
+  forget();hud()
+  const fallen=events.filter(e=>e.type==='destroy'&&e.kind==='hq').pop()
+  finale={at:elapsed+(fallen?finaleTime:0),fallen}
+  build=null;aim=false;nuke=false;war=false;cancelDrag();select([])
+  // Nadie marcha en el lugar mientras termina la escena.
+  for(const e of g.entities)if(e.path)e.path=[]
+ }
+ if(elapsed<finale.at)return
+ popup('end');tone(g.winner===0?740:145,1);mixer?.say(g.winner===0?'win':'loss',5)
+}
+// Lleva la cámara a la capital si quedó lejos de lo que se estaba mirando.
+function watch(dt){
+ const e=finale?.fallen
+ if(!e||elapsed>finale.at-finaleTime+1.8||Math.hypot(e.x-f.x,e.z-f.z)<f.d*.18)return
+ const k=1-Math.exp(-dt*3.4)
+ f.x+=(e.x-f.x)*k;f.z+=(e.z-f.z)*k
 }
 let photo=false
 // Marca el blanco ordenado y nombra lo que hay bajo el puntero antes de atacar.
@@ -1059,7 +1084,7 @@ window.advanceTime=ms=>{
  hud();draw();last=performance.now()
 }
 window.render_game_to_text=()=>JSON.stringify({
- defenseRange:v.rangeRadius,sharpness:v.sharpness,bodies:v.bodies,shells:v.shells,
+ ending:!!finale,rounds:v.rounds,defenseRange:v.rangeRadius,sharpness:v.sharpness,bodies:v.bodies,shells:v.shells,
  wrecks:v.fires.map(({id,x,z,kind,start,lit})=>({id,x,z,kind,lit:lit-start,age:elapsed-start})),
  mode:modal||mode,level:g.level,audio:mixer?.state(),profile:v.profile,seconds:g.time,hour:g.hour,weather:g.weather,winner:g.winner,lossReason:g.lossReason,selected,build,nuke,missiles:g.missiles,zones:g.zones,clouds:g.clouds,concealed:g.entities.filter(g.concealed).map(e=>e.id),mushrooms:v.mushrooms,war,batch,aim,marked,touchMode:document.body.classList.contains('touch'),camera:f,teams:g.teams,
  map:{id:mapId,size,crossings,viaZ:f.viaZ??null},

@@ -70,7 +70,13 @@ try{
    else await skip(5100)
    if(i===5)await page.screenshot({path:'output/battle.jpg'})
  }
+ // La explosión se ve completa: el cartel aparece recién al final.
+ if((await state()).mode==='play'){
+  assert.ok((await state()).ending)
+  await skip(6000)
+ }
  await page.screenshot({path:'output/victory.jpg'})
+ assert.equal((await state()).mode,'end')
  assert.equal((await state()).winner,0)
  assert.deepEqual(errors,[])
  if(!historic){

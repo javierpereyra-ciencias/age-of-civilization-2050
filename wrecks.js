@@ -7,7 +7,9 @@ import {mountain,river,bridge,delta,water} from './world.js'
 const limit=24,ignition=.18,out=5.7,black=9.4,gray=12.4,lifetime=14
 const gravity=11
 const sizes={tank:1,worker:.85,heli:1.3,plane:2.1,drone:.55,boat:1.12,mortar:.52,bridge:1.35}
-const slots=84,fragments=9
+// La capital estalla por tramos y después se derrumba.
+const collapse={from:.75,to:2.9,charges:9,every:.24}
+const slots=84,extra=3*(collapse.charges*7+26),fragments=9
 const slab=new T.BoxGeometry(1,1,1)
 function remains(kind,material){
  if(kind==='bridge'){
@@ -47,8 +49,8 @@ export function wrecks(scene){
  scene.add(rubble)
  const chunk=new T.Object3D(),tint=new T.Color()
  const geometry=new T.BufferGeometry()
- const positions=new T.BufferAttribute(new Float32Array(limit*slots*3),3).setUsage(T.DynamicDrawUsage)
- const data=new T.BufferAttribute(new Float32Array(limit*slots*4),4).setUsage(T.DynamicDrawUsage)
+ const positions=new T.BufferAttribute(new Float32Array((limit*slots+extra)*3),3).setUsage(T.DynamicDrawUsage)
+ const data=new T.BufferAttribute(new Float32Array((limit*slots+extra)*4),4).setUsage(T.DynamicDrawUsage)
  geometry.setAttribute('position',positions)
  geometry.setAttribute('particle',data)
  const scale={value:1}
@@ -177,7 +179,7 @@ export function wrecks(scene){
     x=toss.x0+(toss.x-toss.x0)*v;z=toss.z0+(toss.z-toss.z0)*v
    }else if(building){
     // Colapso del cuerpo sin levantar los cimientos. Una obra no crece al destruirse.
-    const drop=fade(0,.82,age)
+    const drop=kind==='hq'?fade(collapse.from,collapse.to,age)**1.6:fade(0,.82,age)
     mesh.scale.y=mesh.scale.x*progress*(1-.84*drop)
     mesh.rotation.set(.07*drop,yaw,(id%2?1:-1)*.11*drop,'YXZ')
     mesh.position.y=-.17*drop
@@ -189,7 +191,7 @@ export function wrecks(scene){
    }else if(kind==='mortar')mesh.rotation.z=1.15*fade(0,.3,age)
    if(fall&&!toss)mesh.userData.animate?.(start+fall*(u-.5*u*u),false)
    char.opacity=1-fade(gray,lifetime,impact)
-   char.emissiveIntensity=.55*Math.exp(-9*age)+.032*(1-fade(3,black,impact))*(1+.22*Math.sin(age*19))
+   char.emissiveIntensity=(building?.16:.55)*Math.exp(-9*age)+.032*(1-fade(3,black,impact))*(1+.22*Math.sin(age*19))
    const low=fall||kind==='mortar'||kind==='bridge'
    const root=building ? .38*s : kind==='boat' ? Math.max(-.45,mesh.position.y+.62) : y+(low ? .2 : .64)
    // Desprendimiento balístico, un rebote amortiguado y reposo.
@@ -215,6 +217,26 @@ export function wrecks(scene){
      rubble.setMatrixAt(pieces,chunk.matrix)
      tint.setHex(beam?0x453930:masonry?0x8f8472:0x59656b).multiplyScalar(.75+.24*Math.sin(a))
      rubble.setColorAt(pieces++,tint)
+    }
+   }
+   if(kind==='hq'&&age<6&&n+extra/3<positions.count){
+    const h=10.5*progress*(1-.84*fade(collapse.from,collapse.to,age)**1.6)
+    for(let c=0;c<collapse.charges;c++){
+     const old=age-.1-c*collapse.every
+     if(old<=0||old>=1.1)continue
+     const a=id+c*2.4,k=old/1.1,reach=2.7-.13*c,cx=x+reach*Math.sin(a),cz=z+reach*Math.cos(a),cy=.7+h*(c*4%collapse.charges)/collapse.charges
+     for(let j=0;j<7;j++){
+      const b=a+j*2.4,r=2.2*(1-Math.exp(-old*5))*(.35+.65*(j%3)/2),fire=j<5
+      positions.setXYZ(n,cx+r*Math.sin(b)+wind.x*k*k*.5,cy+r*Math.cos(b*1.7)*.6+1.6*k*k,cz+r*Math.cos(b)+wind.z*k*k*.5)
+      data.setXYZW(n++,fire?2.7-.7*k:2+2.8*k,(fire?Math.max(0,1-k*1.7):.85*(1-k))*Math.min(1,old*22),fire?.98-.7*k:-1.1,b+old)
+     }
+    }
+    // Polvareda que rueda hacia afuera cuando la torre toca el suelo.
+    const dust=age-collapse.to+.7
+    if(dust>0)for(let j=0;j<26;j++){
+     const a=id+j*2.4,k=dust/3.8,r=1.4+4.6*(1-Math.exp(-dust*1.5))*(.55+.45*Math.sin(j*3.1)**2)
+     positions.setXYZ(n,x+r*Math.sin(a)+wind.x*k,.45+.9*k*(1+j%3),z+r*Math.cos(a)+wind.z*k)
+     data.setXYZW(n++,1.7+2.6*k,.62*Math.min(1,dust*4)*Math.max(0,1-k),-1.75,a+dust*.4)
     }
    }
    // Escape breve de vapor de las torres al colapsar una central operativa.

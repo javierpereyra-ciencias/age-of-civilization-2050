@@ -91,7 +91,7 @@ El panel distingue salud y progreso. Las barras en pantalla reutilizan elementos
 
 En sim.js, `e.setup` va de 0 a 1 mientras el artillero despliega y vuelve a 0 al caminar. `round()` agrega el proyectil a `g.shells`, `lead()` adelanta la puntería sobre el camino del blanco y `land()` reparte el daño al caer. Los proyectiles en vuelo se guardan con la partida.
 
-mortar.js dibuja proyectil, estela y explosión en un solo lote de puntos. fallen.js conserva hasta 16 caídos durante 7,5 segundos: se desploman por disparos y salen despedidos por explosiones, más lejos y más alto según `from.blast`. Ninguno de los dos interviene en la simulación.
+mortar.js dibuja proyectil, estela y explosión en un solo lote de puntos. rounds.js dibuja el tiro directo con el mismo tipo de lote: obús sólido con estela para el blindado, trazadoras cortas para el resto, bocanada gris de la antiaérea en el aire, fogonazo e impacto. El daño se aplica al disparar; el vuelo dura menos de 0,3 s. fallen.js conserva hasta 16 caídos durante 7,5 segundos: se desploman por disparos y salen despedidos por explosiones, más lejos y más alto según `from.blast`. Ninguno de los dos interviene en la simulación.
 
 ## Minas
 
