@@ -58,9 +58,9 @@ test('Acorta el alcance de los dos bandos y menos el de la antiaérea',()=>{
 })
 
 test('Las tropas rivales aparecen al acercarse; edificios, avión y paracaídas se ven siempre',()=>{
- const [g,mine,near,distant,house,plane,jumper]=field([['soldier',0,46,40],['tank',1,57,40],['tank',1,66,40],['house',1,66,46],['plane',1,68,40],['para',1,68,44,{fall:5}]])
+ const [g,mine,near,distant,barracks,plane,jumper]=field([['soldier',0,46,40],['tank',1,57,40],['tank',1,66,40],['barracks',1,66,46],['plane',1,68,40],['para',1,68,44,{fall:5}]])
  assert.equal(g.weather.fog,1)
- assert.deepEqual([mine,near,distant,house,plane,jumper].map(g.concealed),[false,false,true,false,false,false])
+ assert.deepEqual([mine,near,distant,barracks,plane,jumper].map(g.concealed),[false,false,true,false,false,false])
  mine.x=56
  assert.equal(g.concealed(distant),false)
  const [day,,far]=field([['soldier',0,46,40],['tank',1,66,40]],100)
@@ -68,11 +68,11 @@ test('Las tropas rivales aparecen al acercarse; edificios, avión y paracaídas 
 })
 
 test('Quien ataca en la neblina se acerca hasta tener alcance',()=>{
- const [g,tank,house]=field([['tank',0,42,44],['house',1,54,44]],230)
- g.order([tank.id],house.x,house.z,house.id)
+ const [g,tank,barracks]=field([['tank',0,42,44],['barracks',1,54,44]],230)
+ g.order([tank.id],barracks.x,barracks.z,barracks.id)
  run(g,8)
- assert.ok(house.hp<house.maxHp)
- assert.ok(Math.hypot(tank.x-house.x,tank.z-house.z)-defs.house.radius<=reach('tank',1)+.01)
+ assert.ok(barracks.hp<barracks.maxHp)
+ assert.ok(Math.hypot(tank.x-barracks.x,tank.z-barracks.z)-defs.barracks.radius<=reach('tank',1)+.01)
 })
 
 test('Los rivales ven venir el ataque más tarde, salvo que ya les peguen',()=>{

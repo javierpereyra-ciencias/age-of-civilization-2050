@@ -56,12 +56,12 @@ test('Los límites físicos y las zonas de construcción abarcan las 160 unidade
  const g=createGame(),a=first(g,'architect')
  for(const [x,z] of [[-1,80],[161,80],[80,-1],[80,161]]){
   assert.ok(blocked(x,z))
-  assert.match(g.canBuild(a.id,'house',x,z),/Fuera del mapa/)
+  assert.match(g.canBuild(a.id,'barracks',x,z),/Fuera del mapa/)
  }
  for(const z of crossings){
   assert.ok(bridge(z))
   assert.ok(!blocked(river(z),z))
-  assert.match(g.canBuild(a.id,'house',river(z),z),/puente/i)
+  assert.match(g.canBuild(a.id,'barracks',river(z),z),/puente/i)
   for(const side of [-1,1]){
    const deposits=g.entities.filter(e=>e.team===-1&&Math.abs(e.z-z)<10&&Math.abs(e.x-river(z)-side*14)<3)
    assert.deepEqual(new Set(deposits.map(e=>e.type)),new Set(['metal','crystal']))
@@ -164,7 +164,6 @@ test('Austral puede ganar en Cordillera mediante órdenes públicas',()=>{
  const count=type=>g.entities.filter(e=>e.team===0&&e.type===type).length
  // Economía, tres torretas contra los blindados y ataques de a diez, que también rinden con neblina. La antiaérea no frena tropas.
  for(let i=0;i<600&&g.winner===null;i++){
-  if(i===15)assert.equal(g.build(architect.id,'house',29,68),undefined)
   if(i===34)assert.equal(g.build(architect.id,'wind',24,68),undefined)
   if(i===54)assert.equal(g.build(architect.id,'lab',35,68),undefined)
   const hq=first(g,'hq'),engineer=first(g,'engineer'),lab=first(g,'lab'),factory=first(g,'factory')

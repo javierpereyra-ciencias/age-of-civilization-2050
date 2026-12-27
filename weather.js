@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {size,shore} from './world.js'
+import {strikes,hailstones} from './storm.js'
 
 // Estrato bajo de niebla. El cauce y las islas quedan fijos, el vapor se desplaza.
 // El ruido periódico se hornea una vez, evitando ruido procedural por píxel.
@@ -67,7 +68,7 @@ function banks(scene){
 // de la cámara, así que no hay trabajo por gota en la CPU.
 const COUNT=3200,AREA=64,TOP=30
 export function weather(scene){
- const mist=banks(scene)
+ const mist=banks(scene),ray=strikes(scene),hail=hailstones(scene),center={x:size/2,z:size/2}
  const seeds=new Float32Array(COUNT*6),tail=new Float32Array(COUNT*2)
  let n=18731
  const rand=()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296)
@@ -110,18 +111,21 @@ export function weather(scene){
  scene.add(drops)
  let last=0,flash=-10,turbine=0
  return {
-  bolt(t){flash=t},
+  bolt(t,e){flash=t;if(e)ray.fall(center,e)},
   // Un resplandor único que decae, sin parpadeo repetido.
   glow:t=>t>=flash&&t<flash+.7?Math.exp(-(t-flash)*6.5):0,
   // Reloj propio de los aerogeneradores: acelera con el viento sin saltar de ángulo.
   get turbine(){return turbine},
-  update(t,sky,focus,day,light){
+  update(t,sky,focus,day,light,pixels=720){
    const dt=Math.min(.2,Math.max(0,t-last));last=t
    turbine+=dt*(.75+.72*sky.wind)
    uniforms.fall.value=(uniforms.fall.value+dt*(.78+.25*sky.wind))%1000
    // La lluvia cae inclinada hacia donde sopla el viento.
    uniforms.heading.value.set(Math.cos(sky.heading||0),Math.sin(sky.heading||0))
    mist(sky,dt,day,uniforms.heading.value)
+   Object.assign(center,focus)
+   hail(sky,dt,focus,day,light,pixels,uniforms.heading.value)
+   ray.show(t>=flash&&t<flash+.55&&sky.rain>0?Math.exp(-(t-flash)*5):0)
    uniforms.drift.value.addScaledVector(uniforms.heading.value,dt*sky.wind*7.5)
    uniforms.slant.value=sky.wind*.53
    uniforms.center.value.set(focus.x,focus.z)

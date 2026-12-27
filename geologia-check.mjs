@@ -31,7 +31,15 @@ try{
   assert.match(await page.locator('#commands').innerText(),/excavando/i)
   const after=await step(12000)
   assert.ok(after.entities.some(e=>e.foundBy===0&&e.amount===600))
-  assert.match(await page.locator('#commands').innerText(),/próxima búsqueda/i)
+  assert.match(await page.locator('#commands').innerText(),/nueva búsqueda|buscando|excavar|explorando|excavando/i)
+  if(map==='valle'){
+   // Sigue abriendo minas hasta el tope y después ayuda a los mineros.
+   let s=after
+   for(let i=0;i<24&&!(s.entities.find(e=>e.id===geo.id).task==='study'&&/Estudiando/.test(await page.locator('#commands').innerText()));i++)s=await step(6000)
+   assert.equal(s.entities.filter(e=>e.foundBy===0).length,6)
+   assert.match(await page.locator('#commands').innerText(),/Estudiando · Extracción \+25 %/)
+   await page.screenshot({path:'output/geologia/estudio.jpg',quality:94})
+  }
   assert.deepEqual(errors,[])
   await page.close()
  }

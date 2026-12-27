@@ -35,7 +35,7 @@ try{
  for(const w of (await own('worker')).slice(3)){
    await click(w);await mapAt(metal,'right')
  }
- for(const [name,x,y] of [['tower',851,531],['house',850,210],['wind',698,160]]){
+ for(const [name,x,y] of [['tower',851,531],['barracks',850,210],['wind',698,160]]){
    await key(name==='tower'?'g':'b');await button(name);await mapAt({x:28,z:60});await skip(100);await page.mouse.click(x,y);if((await state()).build&&name==='tower')await page.mouse.click(937,586);assert.equal((await state()).build,null);await skip(18000)
    console.log(name,(await own(name)).length)
    await key('Escape')

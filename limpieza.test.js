@@ -78,18 +78,18 @@ test('Solo limpia quien recibe la orden: nadie entra por su cuenta y otras unida
 })
 
 test('Sobre un edificio propio contaminado primero limpia y después repara',()=>{
- const {g,team:[e]}=scene(1,{time:1}),w=first(g,'architect'),house=first(g,'house')
+ const {g,team:[e]}=scene(1,{time:1}),w=first(g,'architect'),barracks=first(g,'barracks')
  run(g,2)
- house.hp-=50
- g.zones.push({x:house.x,z:house.z,r:9,start:g.time,until:g.time+90,warned:false})
- Object.assign(e,{x:house.x-11,z:house.z,task:'idle',path:[]})
- assert.match(g.order([w.id],house.x,house.z,house.id),/Limpiala con un ingeniero/)
- assert.equal(g.order([e.id],house.x,house.z,house.id),undefined)
+ barracks.hp-=50
+ g.zones.push({x:barracks.x,z:barracks.z,r:9,start:g.time,until:g.time+90,warned:false})
+ Object.assign(e,{x:barracks.x-11,z:barracks.z,task:'idle',path:[]})
+ assert.match(g.order([w.id],barracks.x,barracks.z,barracks.id),/Limpiala con un ingeniero/)
+ assert.equal(g.order([e.id],barracks.x,barracks.z,barracks.id),undefined)
  assert.equal(e.task,'clean')
  const time=until(g)
  assert.ok(time<45,'tarda '+time)
  run(g,20)
- assert.ok(house.hp>house.maxHp-50,'el arquitecto retoma la reparación')
+ assert.ok(barracks.hp>barracks.maxHp-50,'el arquitecto retoma la reparación')
 })
 
 test('Con zonas superpuestas termina una y sigue con la otra',()=>{

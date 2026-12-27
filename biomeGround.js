@@ -126,6 +126,8 @@ export function groundMaterial(marks){
     shader.uniforms.meadowMap={value:micro}
     shader.uniforms.groundScars={value:marks.map}
     shader.uniforms.soaked=marks.moisture
+    shader.uniforms.flooded=marks.flood
+    shader.uniforms.iced=marks.ice
     shader.uniforms.hasMarks=marks.enabled
     const vars='varying vec3 vSite; varying vec3 vLand;\n'
     shader.vertexShader=vars+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -133,7 +135,7 @@ export function groundMaterial(marks){
       vSite=position;
       vLand=vec3(uv,normal.y);
     `)
-    shader.fragmentShader=vars+'uniform sampler2D biomeMap,meadowMap,groundScars; uniform float soaked,hasMarks;\n'+shader.fragmentShader
+    shader.fragmentShader=vars+'uniform sampler2D biomeMap,meadowMap,groundScars; uniform float soaked,hasMarks,flooded,iced;\n'+shader.fragmentShader
       .replace('#include <color_fragment>',`
         #include <color_fragment>
         vec2 valley=vSite.xz;
@@ -211,12 +213,24 @@ export function groundMaterial(marks){
         float tread=scars.r*(1.-rock);
         float basin=clamp(.16+.76*max(bed*rut,tread)+.55*scars.b+.25*shore,0.,1.);
         float puddle=soaked*smoothstep(.38,.91,basin-wet*.78-dust*.57);
+        // Charcos en los bajos del campo: crecen desde el centro y tienen orilla de barro.
+        // Se lee el relieve desenfocado para que la orilla sea redondeada, no una mancha recortada.
+        float hollow=(texture2D(biomeMap,valley*.031,3.6).r-.5)*2.+dust*.1-hills*9.-rock*2.;
+        float level=.5-.36*flooded;
+        float pool=step(.01,flooded)*smoothstep(level,level+.06,hollow);
+        float mud=step(.01,flooded)*smoothstep(level-.13,level,hollow);
+        meadow*=1.-.42*mud*(1.-pool);
+        meadow=mix(meadow,vec3(.045,.05,.047),.9*pool);
+        puddle=max(puddle,pool);
         meadow=mix(meadow,vec3(.105,.071,.041)*(.83+gravel+grit*.39),tread*.86);
         meadow*=1.-soaked*(.12+.16*bed)-.31*puddle;
         cliff*=1.-.17*soaked;
         diffuseColor.rgb=max(vec3(.007),mix(mix(meadow,cliff,rock),frost,snow));
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.034,.025,.019)*(.9+grit),scars.g);
         diffuseColor.rgb*=1.-.68*scars.b;
+        // Granos de hielo sueltos sobre el pasto y el barro.
+        float grain=texture2D(meadowMap,valley*.83).r*.6+texture2D(meadowMap,valley.yx*.47).g*.4;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.78,.83),iced*(1.-pool)*(.1+.75*smoothstep(.44,.6,grain)));
         diffuseColor.rgb+=vec3(.124,.082,.042)*scars.a*(.8+gravel);
       `)
       .replace('#include <normal_fragment_maps>',`
@@ -234,6 +248,10 @@ export function groundMaterial(marks){
       .replace('#include <opaque_fragment>',`
         float glint=1.-max(0.,dot(normalize(vViewPosition),normal));
         outgoingLight+=puddle*(.15+glint*glint)*vec3(.22,.29,.34)*min(1.,outgoingLight.g*7.);
+        #ifdef USE_FOG
+          // El agua quieta devuelve el color del cielo de ese momento.
+          outgoingLight=mix(outgoingLight,fogColor*vec3(.78,.94,1.1)*(.2+.62*glint),pool*.78);
+        #endif
         #include <opaque_fragment>
       `)
   }

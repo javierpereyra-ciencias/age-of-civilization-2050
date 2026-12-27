@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createGame,defs} from './sim.js'
+import {maxUnits,createGame,defs} from './sim.js'
 
 const own=(g,type)=>g.entities.filter(e=>e.team===0&&(!type||e.type===type))
 const first=(g,type)=>own(g,type)[0]
@@ -30,7 +30,7 @@ test('Austral conserva su ejército y economía sin capital, incluso con la úni
  resisting(g)
  assert.equal(team.power,0)
  assert.equal(team.reserved,0)
- assert.equal(team.cap,defs.house.cap)
+ assert.equal(team.cap,maxUnits)
  assert.ok(!first(g,'hq'))
  assert.ok(g.entities.includes(tank))
  const metal=team.metal
@@ -62,11 +62,11 @@ test('Un ingeniero sin recursos ni arquitecto puede reconstruir un único centro
  g.step(5)
  resisting(g)
  assert.ok(h.progress>0&&h.progress<1)
- assert.equal(team.cap,defs.house.cap)
+ assert.equal(team.cap,maxUnits)
  g.step(defs.hq.time+5)
  assert.equal(h.progress,1)
  assert.equal(team.recovering,false)
- assert.equal(team.cap,defs.house.cap+defs.hq.cap)
+ assert.equal(team.cap,maxUnits)
  assert.ok(g.build(eng.id,'hq',28,48))
  destroy(g,'engineer','wind','solar')
  assert.equal(g.winner,null)

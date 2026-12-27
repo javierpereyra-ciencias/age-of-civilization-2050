@@ -21,7 +21,7 @@ try{
   await step(100)
   await page.keyboard.press('b');await step(100)
   assert.match(await need('nuclear'),/Falta laboratorio/)
-  assert.equal(await need('house'),'+8 plazas')
+  assert.equal(await need('barracks'),'Forma tropas')
   assert.equal(await page.locator('#commands [data-key]').first().getAttribute('data-key'),'nuclear')
   assert.match(await need('silo'),/Sin central[^]*Falta laboratorio/)
   await shot('arquitecto')

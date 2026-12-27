@@ -53,7 +53,7 @@ export function createView(g){
  const focus={x:29,z:bases[0].z,a:.55,d:39}
  const items=new Map(),ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0)
  const layer=document.querySelector('#bars'),visibleBars=[],placed=[],anchor=new T.Vector3()
- const heights={hq:10.8,factory:4,lab:4,house:3,solar:1.3,wind:7.7,hydro:2.4,nuclear:3.5,silo:3.7,mine:.3,tower:5,turret:1.49,
+ const heights={hq:10.8,factory:4,lab:4,barracks:2.6,solar:1.3,wind:7.7,hydro:2.4,nuclear:3.5,silo:3.7,mine:.3,tower:5,turret:1.49,
   worker:1.15,tank:1.4,heli:1.2,plane:1.5,para:1.32,drone:.55,boat:2.36,bridge:1.5,soldier:1.32,gunner:1.5,architect:1.36,engineer:1.36,geologist:1.36}
  let allBars=false
  function toggleBars(on=!allBars){return allBars=on}
@@ -175,7 +175,7 @@ export function createView(g){
    scene.add(o);effects.push({o,duration:.14,start})
    return
   }
-  if(e.type==='lightning')return climate.bolt(start)
+  if(e.type==='lightning')return climate.bolt(start,e)
   if(e.type==='blast')return shells.blast(e,start)
   if(e.type==='nuke')return nukes.blast(e,start)
   if(e.type==='hammer'){
@@ -366,7 +366,7 @@ export function createView(g){
  }
  // Fase del martillazo entre 0 y 1, o -1 si no está golpeando.
  function working(e){
-  return e.swing>0&&!e.path.length&&(e.task==='build'||e.task==='repair'||e.task==='assemble'||e.task==='dig'||e.task==='clean'||e.task==='disarm')?Math.min(1,e.swing/hammerTime):-1
+  return e.swing>0&&!e.path.length&&(e.task==='build'||e.task==='repair'||e.task==='assemble'||e.task==='dig'||e.task==='study'||e.task==='clean'||e.task==='disarm')?Math.min(1,e.swing/hammerTime):-1
  }
  let previousTime=0
  function draw(t,intro,selected,build,mouse,photo=false){
@@ -398,7 +398,7 @@ export function createView(g){
   const night=1-l
   modelLight(l)
   const air=intro||neutral?{cloud:0,rain:0,wind:.35}:g.weather,cover=air.cloud,mist=air.fog||0
-  climate.update(t,air,{x,z},l,profile.id==='rendimiento')
+  climate.update(t,air,{x,z},l,profile.id==='rendimiento',canvas.height)
   const bolt=Math.max(climate.glow(t),1.6*nukes.glow(t))*(intro?0:1)
   renderer.toneMappingExposure=neutral?1:.99+.38*night
   scene.environmentIntensity=.48*l+.085*night
@@ -442,7 +442,7 @@ export function createView(g){
   if(delta)update.setBridges(g.entities.filter(e=>e.type==='bridge').map(e=>e.z))
   // Sin sombra ni hueco en la vegetación: nada delata una mina rival sin descubrir.
   const shown=g.entities.filter(e=>!unseen(e))
-  update(t,shown,l,air.wind,air.rain||0,g.time,profile.id);urban(shown,l,t,g.teams,air.wind);steam(t,l,g.entities,canvas.height,g.blow)
+  update(t,shown,l,air.wind,air.rain||0,g.time,profile.id,air.hail||0);urban(shown,l,t,g.teams,air.wind);steam(t,l,g.entities,canvas.height,g.blow)
   const alive=new Set(g.entities)
   for(const [id,i] of items)if(!alive.has(i.e)){
    if(i.mound)scene.remove(i.mound)

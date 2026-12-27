@@ -86,7 +86,7 @@ Dirigís Austral, la ciudad turquesa. Carmín e Índigo se expanden al otro lado
 
 1. Tus tres mineros ya extraen metal y cristal. Encargá dos más en el centro cívico o con **R**. Al salir van solos a un yacimiento.
 2. Con **B** elegís al arquitecto y con **G** al ingeniero, que arma torres y torretas. Seleccioná un edificio y buscá un terreno donde su silueta se vea verde. Hacé clic para iniciar la obra. Si recibe otra orden, la construcción se interrumpe. Podés reanudarla con clic derecho o sumar varios especialistas a la misma obra.
-3. Expandí la población con residencias y protegé el acceso a la ciudad. Revisá el rayo de la barra superior. El primer número es el consumo y el segundo, la generación. Cada día dura cuatro minutos. Reservá energía para la noche.
+3. Sumá complejos militares para formar más infantería a la vez y protegé el acceso a la ciudad. Revisá el rayo de la barra superior. El primer número es el consumo y el segundo, la generación. Cada día dura cuatro minutos. Reservá energía para la noche.
 4. Construí un laboratorio para mejorar el suministro, automatizar la extracción o investigar armamento. Pasá el puntero por los botones para conocer costos, duración y requisitos.
 5. Hacé clic izquierdo sobre una unidad y otro en el suelo para moverla. Para formar un grupo, mantené apretado el izquierdo y arrastrá un marco sobre tus unidades. El número indica cuántas seleccionás. Soltá y hacé clic en el destino. El grupo sigue seleccionado para la próxima orden. Con Esc lo deseleccionás.
 6. Seleccioná tus tropas y hacé clic izquierdo o derecho sobre una unidad o edificio rival para atacar. Para consultar los datos de un rival, deseleccioná antes con Esc. Las unidades terrestres buscan los puentes, las aéreas cruzan directamente. En reposo las unidades militares responden automáticamente a amenazas cercanas.
@@ -131,20 +131,24 @@ El ingeniero (**G**) entierra minas por 40 de metal y 10 de cristal. Cada una ll
 | Oficio | Tecla | Qué hace |
 |---|---|---|
 | Minero (55 de metal) | N | Extrae metal y cristal, y excava yacimientos nuevos donde le marques. Libre, trabaja solo: uno en cristal cada tres en metal. Es quien paga todo lo demás |
-| Geólogo (90 de metal) | Centro cívico | Busca vetas en la zona que le marques. Lleva casco azul y chaleco verde |
+| Geólogo (90 de metal) | Centro cívico | Busca vetas en la zona que le marques y acelera la extracción cuando ya hay seis. Lleva casco azul y chaleco verde |
 | Arquitecto (70 de metal) | B | Levanta edificios y repara estructuras a martillazos |
 | Ingeniero (80 de metal) | G | Reconstruye la capital, construye torres antiaéreas y torretas. En la fábrica arma blindados, drones y helicópteros. También repara vehículos |
 
 - **Reparar lleva tiempo.** Cada martillazo devuelve 9 puntos de vida y cuesta metal. Recuperar media capital lleva algo más de un minuto. Nadie repara bajo fuego: la estructura tiene que pasar 15 segundos sin impactos.
 - **Sin ingeniero no hay vehículos.** El pedido espera hasta que haya uno en la fábrica. Con dos o tres, se arma más rápido.
 - **El minero también excava.** Seleccionalo con **N** y hacé clic en terreno libre, fuera del centro de la ciudad. Excava 12 segundos, descubre un yacimiento y se queda a explotarlo. Si el punto no sirve, busca uno cerca. Por su cuenta abre una excavación cuando el yacimiento que le toca ya tiene cuatro mineros o cuando no queda ninguno a su alcance. Si va en grupo con otras tropas, solo las acompaña.
-- **Nuevos yacimientos.** El geólogo sale a explorar solo o podés mandarlo a otra zona con un clic. Camina hasta un sitio libre, excava 12 segundos y descubre una reserva neutral. Alterna 600 de metal y 350 de cristal. Los mineros de cualquier ciudad pueden extraerlos. Cada geólogo espera dos minutos tras un hallazgo. Con tres vetas nuevas activas, contando las de los mineros, espera a que se agote alguna. Detener interrumpe la búsqueda hasta que lo vuelvas a mover.
+- **Nuevos yacimientos.** El geólogo sale a explorar solo o podés mandarlo a otra zona con un clic. Camina hasta un sitio libre, excava 12 segundos y descubre una reserva neutral. Alterna 600 de metal y 350 de cristal. Los mineros de cualquier ciudad pueden extraerlos. Tras cada hallazgo sale enseguida a buscar otro, para que los mineros tengan adónde ir cuando se agota el suyo. Con seis vetas nuevas activas, contando las de los mineros, no abre otra hasta que se agote alguna. Mientras tanto estudia el yacimiento donde haya más mineros tuyos, que extraen ahí un 25 % más rápido. Varios geólogos no suman más en el mismo yacimiento. Detener interrumpe la búsqueda hasta que lo vuelvas a mover.
 - Los arquitectos, ingenieros y mineros libres buscan trabajo solos. Si los mandás a un lugar o los detenés, se quedan ahí hasta la próxima orden.
 - Los rivales siguen las mismas reglas, pero no reparan sus fuentes de energía ni trabajan durante un apagón.
 
 ## Día y noche
 
 Un día completo dura cuatro minutos y la partida empieza a las 9. El mediodía llega a los 30 segundos, el atardecer a 1 min 20 s, la noche a 1 min 50 s y el amanecer a los 3 min 30 s. Cada momento tiene su luz, y de noche se encienden ventanas y faroles.
+
+## Complejo militar
+
+Reemplaza a las viviendas. Cada ciudad empieza con uno y el arquitecto puede construir más (140 de metal y 20 de cristal, 12 s). Forma soldados y artilleros un 50 % más rápido que el centro cívico, tiene su propia cola de cinco pedidos y sigue trabajando si el centro cae. Los pedidos hechos con **R** se reparten solos entre el centro y los complejos. Cada ciudad admite hasta 64 unidades, sin depender de los edificios. Las viviendas de partidas guardadas se convierten en complejos.
 
 ## Clima
 
@@ -153,6 +157,7 @@ El cielo cambia cada 55 segundos entre despejado, nublado, viento, lluvia y torm
 - Las nubes reducen hasta un 60 % la energía solar.
 - El viento fuerte lleva cada parque eólico hasta unos 35 MW.
 - La lluvia frena hasta un 15 % a las unidades terrestres.
+- En las tormentas caen rayos con su trueno y el campo se llena de charcos, que tardan cerca de un minuto en secarse. En una de cada dos, además, graniza durante unos 35 segundos. No dañan nada.
 - El viento arrastra la radiación. Cada partida tiene un rumbo dominante; pasá el cursor por el reloj para verlo.
 
 ### Neblina
@@ -187,7 +192,7 @@ Pulsá **R** o el cohete de la derecha para abrir **Mineros y tropas** desde cua
 
 1. Elegí con **Pedir de a** si cada clic encarga 1, 3 o 5 unidades.
 2. Hacé clic en la unidad. Mineros, soldados y artilleros salen del centro cívico. Blindados, drones y helicópteros salen de la fábrica y necesitan un ingeniero.
-3. Mirá el texto debajo de cada botón. En verde dice para cuántas alcanza. En rojo marca lo que falta: metal, cristal, plazas, fábrica o investigación. En amarillo, el pedido entra pero espera, por ejemplo por falta de ingeniero. Pasá el puntero para ver cómo resolver cada faltante.
+3. Mirá el texto debajo de cada botón. En verde dice para cuántas alcanza. En rojo marca lo que falta: metal, cristal, fábrica o investigación. En amarillo, el pedido entra pero espera, por ejemplo por falta de ingeniero. Pasá el puntero para ver cómo resolver cada faltante.
 
 El **artillero** (75 de metal y 10 de cristal) pelea con mortero. Al llegar a distancia se arrodilla, lo apoya en 1,5 segundos y dispara en arco cada 3 segundos:
 
@@ -301,6 +306,7 @@ node misil-check.mjs
 node mina-check.mjs
 node materiales-check.mjs
 node excavacion-check.mjs
+node tormenta-check.mjs
 node limpieza-check.mjs
 node fps.mjs valle realista
 node dialogo-check.mjs

@@ -52,7 +52,7 @@ test('Detener corta la excavación',()=>{
  assert.equal(finds(g).length,0)
 })
 
-test('Los mineros respetan el tope de tres vetas y solo acompañan si van con tropas',()=>{
+test('Los mineros respetan el tope de seis vetas y solo acompañan si van con tropas',()=>{
  const g=calm(),[a,b,c]=units(g,'worker'),tank=first(g,'tank')
  g.order([a.id,tank.id],44,65)
  assert.equal(a.task,'move')
@@ -63,12 +63,15 @@ test('Los mineros respetan el tope de tres vetas y solo acompañan si van con tr
  wait(g,8)
  for(const [u,z] of [[a,65],[b,58],[c,72]])g.order([u.id],44,z)
  until(g,()=>finds(g).length===3)
+ // Tres vetas más, como si las hubiera hallado un geólogo.
+ const other=g.entities.filter(v=>v.team<0&&v.foundBy==null).slice(-3)
+ for(const v of other)v.foundBy=0
  g.order([a.id],38,80)
  assert.equal(a.task,'move')
  until(g,()=>a.task==='idle'&&a.hold)
- assert.match(a.surveyStatus,/3 vetas/)
+ assert.match(a.surveyStatus,/6 vetas/)
  wait(g,15)
- assert.equal(finds(g).length,3)
+ assert.equal(finds(g).length,6)
 })
 
 test('Con el yacimiento lleno, el minero que sobra abre otro al lado',()=>{
@@ -103,4 +106,40 @@ test('El requisito de cada unidad nombra el próximo paso',()=>{
  until(g,()=>t.tech.includes('auto'))
  assert.equal(step('drone'),undefined)
  assert.equal(step('heli'),'Investigá Aeronáutica')
+})
+
+test('El geólogo busca minas sin parar y con el tope completo acelera a los mineros un 25 %',()=>{
+ const g=calm()
+ g.train(first(g,'hq').id,'geologist')
+ until(g,()=>first(g,'geologist'))
+ const geo=first(g,'geologist')
+ let still=0
+ for(let i=0;i<20*200&&finds(g).length<6;i++){g.step(.05);if(geo.task==='idle')still+=.05}
+ assert.equal(finds(g).length,6,'Seis minas nuevas en menos de 200 s')
+ assert.ok(still<15,'Solo descansa 2 s entre minas. Quieto '+still+' s')
+ until(g,()=>geo.task==='study'&&geo.swing>0,30)
+ const ore=g.entities.find(e=>e.id===geo.target)
+ assert.ok(units(g,'worker').some(u=>u.target===ore.id),'Va donde hay mineros')
+ wait(g,5)
+ const rate=()=>{const a=ore.amount;wait(g,1);return a-ore.amount}
+ const fast=rate()
+ g.order([geo.id],null,null)
+ assert.ok(Math.abs(fast/rate()-1.25)<.01)
+ // Detenido se queda quieto. Con una zona marcada vuelve a trabajar.
+ wait(g,30)
+ assert.equal(geo.task,'idle')
+ finds(g)[0].hp=0
+ g.order([geo.id],44,65)
+ until(g,()=>geo.task==='dig',30)
+})
+
+test('Al agotarse las minas conocidas, los mineros pasan solos a las que halló el geólogo',()=>{
+ const g=calm()
+ g.train(first(g,'hq').id,'geologist')
+ until(g,()=>finds(g).length>=2)
+ const found=finds(g).map(v=>v.id)
+ for(const v of g.entities)if(v.team<0&&v.foundBy==null)v.hp=0
+ wait(g,10)
+ assert.ok(units(g,'worker').every(u=>finds(g).some(v=>v.id===u.target)))
+ assert.ok(units(g,'worker').some(u=>found.includes(u.target)))
 })

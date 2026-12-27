@@ -47,7 +47,7 @@ try{
  await test([['bridge',96,80]],96,80,55)
  assert.equal((await step(600)).filter(k=>k==='bridge').length,2)
  await shot('estribos')
- const types=['hq','factory','house','lab','solar','wind','nuclear','hydro']
+ const types=['hq','factory','barracks','lab','solar','wind','nuclear','hydro']
  await test(types.map((k,i)=>[k,40+8*(i%4),59+9*Math.floor(i/4)]),52,64,38)
  assert.deepEqual((await step(1100)).slice(-types.length),types)
  await shot('edificios')

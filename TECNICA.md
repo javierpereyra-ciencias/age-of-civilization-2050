@@ -45,7 +45,7 @@ build.mjs agrega una política CSP: solo se ejecuta el código cuyo SHA-256 coin
 - El plano XZ mide 120 por 120 unidades. X crece hacia el este, Z hacia el sur. El terreno usa una semilla fija. El mapa táctico dibuja las mismas coordenadas y proyecta las cuatro esquinas de la cámara sobre el suelo.
 - A* usa una cuadrícula de 121 × 121, ocho vecinos y una cola de prioridad binaria. Se evitan diagonales que cortan esquinas. Los edificios y yacimientos modifican la grilla. Las órdenes grupales reparten destinos y la separación suave reduce la superposición. El bosque es decorativo. Las aeronaves van en línea directa y ajustan su altura al relieve.
 - Cada IA revisa su ciudad cada dos segundos. Repone obreros, asigna extracción, construye según población, energía y edificios disponibles, investiga y arma grupos. Reacciona ante unidades cercanas y envía oleadas contra Austral. Ambas usan las mismas reglas de costos, con distintos tiempos de salida.
-- La producción admite cinco encargos por edificio. Cada residencia agrega ocho plazas, hasta 64 unidades por ciudad. El metal y el cristal se acreditan durante la extracción, sin viajes a depósitos. Los obreros reparan estructuras consumiendo metal.
+- La producción admite cinco encargos por edificio. Cada ciudad admite `maxUnits` unidades (64), sin depender de los edificios. `barracks` forma infantería a 1,5 veces la velocidad del centro. Las partidas viejas convierten `house` en `barracks` al cargar. El metal y el cristal se acreditan durante la extracción, sin viajes a depósitos. Los obreros reparan estructuras consumiendo metal.
 - El ciclo de 240 segundos comienza a las 09:00. La solar aporta de 0 a 34 MW, la eólica de 14 a 24, la hidroeléctrica 65 y la nuclear 155. El centro cívico aporta 20. La tasa de producción e investigación se ajusta a la relación oferta/demanda, entre 20 % y 100 %. También afecta la frecuencia de las defensas fijas. Son valores de balance del juego.
 - Red inteligente aumenta la generación un 25 % y habilita la central nuclear y Materiales avanzados, que mejora la resistencia de unidades militares. Automatización aumenta la extracción un 60 % y desbloquea drones y Aeronáutica. Esta última permite fabricar helicópteros. El inicial es una unidad de reconocimiento disponible desde el comienzo.
 - Al caer el centro cívico, desaparecen las entidades de su facción. La partida finaliza si cae Austral o ambas capitales rivales.
@@ -116,6 +116,8 @@ Las unidades con `raid` no ocupan plazas ni entran en el ejército que administr
 missile.js dibuja el cohete, el hongo, el chorro de limpieza, las zonas y los círculos de puntería. Usa un único lote de partículas y no participa en la simulación ni en pick().
 
 ## Neblina
+
+`g.weather.hail` va de 0 a 1 y sale del tramo del cielo y de `phase`, sin consumir azar. storm.js dibuja el rayo (una cinta) y las piedras (un lote de puntos). groundMarks.js lleva `flood` y `ice`, y biomeGround.js los convierte en charcos y granos de hielo.
 
 `g.weather.fog` va de 0 a 1 y depende solo de la hora y de `phase`, la paridad de la semilla. No usa el azar del clima, así que no altera la secuencia de lluvia y viento. `reach(tipo,fog)` da el alcance vigente para la simulación y para el círculo de la vista. `concealed()` suma la distancia `fogRules.sight`. `manage()` achica el radio de vigilancia rival, salvo que la ciudad haya recibido un impacto en los últimos 3 s. La vista usa la niebla de la escena, sin partículas.
 

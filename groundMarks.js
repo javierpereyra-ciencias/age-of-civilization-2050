@@ -16,7 +16,7 @@ export function groundMarks(){
   let previous=new Map(),next=0,last=-1,cursor=0,full=true,activeRows=0
   const active=new Uint8Array(n),left=new Int16Array(n).fill(n),right=new Int16Array(n)
   const dirty=new Set()
-  const moisture={value:0},enabled={value:0}
+  const moisture={value:0},flood={value:0},ice={value:0},enabled={value:0}
   function touch(y,a,b){
     if(a>b)return
     if(!active[y])activeRows++
@@ -79,15 +79,19 @@ export function groundMarks(){
     bytes.fill(0)
     active.fill(0)
     previous.clear()
-    cursor=activeRows=enabled.value=moisture.value=0
+    cursor=activeRows=enabled.value=moisture.value=flood.value=ice.value=0
     full=true
     next=0
     last=-1
   }
-  function update(time,live,rain,profile){
+  function update(time,live,rain,profile,hail=0){
     if(time<last)reset()
     const dt=time-last
     moisture.value=last<0?rain:rain+(moisture.value-rain)*Math.exp(-dt/(rain>moisture.value?3:24))
+    // Los charcos se llenan con lluvia fuerte y tardan en irse. El granizo se derrite antes.
+    const settle=(u,goal,rise,fall)=>{u.value=last<0?goal:goal+(u.value-goal)*Math.exp(-dt/(goal>u.value?rise:fall))}
+    settle(flood,Math.max(0,(rain-.45)/.55),9,40)
+    settle(ice,hail,7,13)
     last=time
     if(time>=next){
       const interval=profile==='rendimiento'?.2:.12
@@ -131,5 +135,5 @@ export function groundMarks(){
     dirty.clear()
     map.needsUpdate=true
   }
-  return {map,moisture,enabled,impact,update,reset}
+  return {map,moisture,flood,ice,enabled,impact,update,reset}
 }

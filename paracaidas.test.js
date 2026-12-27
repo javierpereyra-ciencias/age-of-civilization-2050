@@ -129,7 +129,7 @@ test('Sin Aeronáutica, sin energía o sin recursos no hay salto',()=>{
 })
 
 test('El RPG pesa en edificios, poco en tropas, y no arrasa las fuentes de energía',()=>{
- for(const [type,factor] of [['house',airborne.siege],['wind',airborne.siege],['tank',airborne.soft]]){
+ for(const [type,factor] of [['barracks',airborne.siege],['wind',airborne.siege],['tank',airborne.soft]]){
   const g=ready()
   g.teams[1].nextDrop=1e9
   const v=add(g,type,0,50,36)

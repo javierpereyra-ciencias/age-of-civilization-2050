@@ -21,7 +21,7 @@ export function createAudio(ctx,createRadio){
  limiter.threshold.value=-12
  limiter.ratio.value=6
  const loops=new Map(),hits=new Set(),buffers=new Map()
- let focus,muted=false,paused=false,nextScan=0,nextCall=ctx.currentTime+2,wind,rain
+ let focus,muted=false,paused=false,nextScan=0,nextCall=ctx.currentTime+2,wind,rain,ice
  let environment={}
  const now=()=>ctx.currentTime
  const ramp=(param,value,tau=.02)=>param.setTargetAtTime(value,now(),tau)
@@ -90,6 +90,12 @@ export function createAudio(ctx,createRadio){
    ramp(rain.filter.frequency,2600+1500*environment.rain,.4)
    ramp(rain.gain.gain,.085*environment.rain*(1-.25*urban),.4)
   }else if(rain){ramp(rain.gain.gain,0,.2);rain.src.stop(now()+1);rain=null}
+  // El granizo repiquetea: el mismo ruido, solo agudos.
+  environment.hail=sky?.hail??0
+  if(environment.hail>.02){
+   if(!ice){ice=breeze();ice.filter.type='highpass';ice.filter.frequency.value=5200;ice.filter.Q.value=.6}
+   ramp(ice.gain.gain,.05*environment.hail*(.8+.2*Math.sin(t*9)),.12)
+  }else if(ice){ramp(ice.gain.gain,0,.2);ice.src.stop(now()+1);ice=null}
   environment.day=day
   // Con lluvia o temporal callan los pájaros y los grillos.
   if(now()>=nextCall&&hits.size<10&&environment.rain<.15&&blow<.4){
@@ -213,7 +219,7 @@ export function createAudio(ctx,createRadio){
  const levels={heli:.052,plane:.075,tank:.055,boat:.05,drone:.032,wind:.043,hydro:.052,nuclear:.035,factory:.026,press:.078}
  // Sonido y volumen de cada arma. Los cañones pesan más que las ametralladoras.
  const weapons={soldier:['rifle',.77],hq:['shot',.52],turret:['turret',.58],tower:['tower',.66],tank:['gun120',.64],gunner:['mortar',.76],heli:['chain',.42],para:['rocket',.73],drone:['droneShot',.5]}
- const structures=new Set(['hq','factory','house','lab','tower','turret','hydro','nuclear','silo'])
+ const structures=new Set(['hq','factory','barracks','lab','tower','turret','hydro','nuclear','silo'])
  function update(f,entities,waterSource,env={},mountain,fires=[],elapsed=0){
   focus=f
   if(muted||paused)return
@@ -291,7 +297,10 @@ export function createAudio(ctx,createRadio){
   if(!focus||muted||paused)return
   if(e.type==='lightning'){
    // El trueno llega después del resplandor.
-   if(hits.size<20)play('boom',{x:focus.x+(e.x-60)*.12,z:focus.z+(e.z-60)*.12},.3,false,.7+Math.random()*1.1).src.playbackRate.value=.42
+   // Cuanto más cerca cae, antes y más fuerte suena. Un segundo golpe grave deja el retumbo.
+   const at={x:focus.x+(e.x-60)*.12,z:focus.z+(e.z-60)*.12},far=Math.min(1,Math.hypot(e.x-60,e.z-60)/57),wait=.35+1.5*far
+   if(hits.size<20)play('boom',at,.62-.27*far,false,wait).src.playbackRate.value=.5-.1*far
+   if(hits.size<20)play('boom',at,.34-.1*far,false,wait+.55).src.playbackRate.value=.27
    return
   }
   if(e.type==='launch'||e.type==='nuke'){
@@ -338,6 +347,7 @@ export function createAudio(ctx,createRadio){
   radio?.stop()
   if(wind){wind.src.stop(now()+.05);wind=null}
   if(rain){rain.src.stop(now()+.05);rain=null}
+  if(ice){ice.src.stop(now()+.05);ice=null}
   nextCall=now()+2
   for(const [id,v] of loops)retire(id,v)
   for(const v of hits)v.src.stop(now()+.05)

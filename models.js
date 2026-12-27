@@ -121,7 +121,7 @@ function batch(parent){
   return {b,cyl,lamp,beam,ring,dome,finish,put,loft}
 }
 
-const radii = {hq:4, factory:3, lab:2.5, house:2, solar:2, wind:2, hydro:2, nuclear:2, silo:2.4, tower:2, turret:1.45, mine:.6,
+const radii = {hq:4, factory:3, lab:2.5, barracks:2, solar:2, wind:2, hydro:2, nuclear:2, silo:2.4, tower:2, turret:1.45, mine:.6,
   worker:.8,tank:.85,drone:.8,heli:1.6,metal:1.6,crystal:1.6,soldier:.85,gunner:.85,boat:1,para:.85,plane:2.5,architect:.85,engineer:.85,geologist:.85}
 function build(type,team){
   const root = new T.Group()
@@ -139,7 +139,7 @@ function build(type,team){
   }
   function plinth(c,x,y,z,w,h,d,ch=.044){
     const bevel=Math.min(.006,h*.19,ch*.16)
-    const round=['house','hq','worker'].includes(type)
+    const round=['hq','worker'].includes(type)
     const base=[y,w,d,ch,x,z],top=[y+h,w,d,ch,x,z]
     const profile=round&&c!==curtain&&c!==glass?
       [base,[y+h-bevel,w,d,ch,x,z],[y+h,w-2*bevel,d-2*bevel,ch-bevel,x,z]]:[base,top]
@@ -165,7 +165,7 @@ function build(type,team){
   // Losas de acceso, juntas, drenajes, pilonas de iluminación y señalética vial.
   function apron(){
     const rural=type==='wind'||type==='solar'
-    const core=type==='hq'||type==='house'||type==='lab'
+    const core=type==='hq'||type==='lab'
     const c=rural?.26:.108
     loft(concrete,[[-.215,1.74,1.7,c],[.07,1.697,1.65,c],[.09,1.66,1.61,c]])
     plinth(rural?0x847f68:core?0x918f84:0x5a6060,0,.09,0,1.636,.015,1.584,c)
@@ -214,7 +214,7 @@ function build(type,team){
   }
   function block(x,y,z,w,d,floors,step=.15){
     const top=y+floors*step,ch=Math.min(.063,w*.12,d*.12)
-    loft(curtain,[[y,w,d,ch,x,z],[top,w,d,ch,x,z]],step*.5,type==='house'||type==='hq'?3:1)
+    loft(curtain,[[y,w,d,ch,x,z],[top,w,d,ch,x,z]],step*.5,type==='hq'?3:1)
     for(let i=1;i<=floors;i++){
       plinth(i===floors?white:ice,x,y+i*step-.014,z,w+.024,.017,d+.024,ch)
     }
@@ -353,30 +353,41 @@ function build(type,team){
       }
       break
     }
-    case 'house': {
-      const top=block(-.289,.11,-.176,.606,.862,7,.166)
-      const roof=block(.329,.11,-.037,.501,.879,5,.174)
-      vent(-.26,top,-.401)
-      vent(.349,roof,-.243)
-      for(let i=0;i<3;i++)planter(-.287,top,-.166+i*.127,.429,.093)
-      planter(.313,roof,.175,.364,.167)
-      for(let i=1;i<=6;i++){
-        const y=.11+i*.166
-        b(white,-.29,y,.313,.538,.024,.143)
-        b(glass,-.29,y+.042,.378,.516,.053,.013)
-        b(trim,-.29,y+.076,.378,.521,.012,.015)
-        if(i%2===0)planter(-.432,y+.015,.317,.153,.069)
+    case 'barracks': {
+      // Dos pabellones de techo curvo, torre de vigilancia, polígono y mástil.
+      const olive=0x5d6547,khaki=0x8a8260
+      for(const [x,z,w,d] of [[-.36,-.2,.58,1.02],[.33,-.38,.52,.62]]){
+        plinth(concrete,x,.106,z,w+.05,.05,d+.05,.03)
+        plinth(khaki,x,.156,z,w,.25,d,.03)
+        // Bóveda en tramos: cada escalón achica el ancho.
+        for(let k=0;k<6;k++){
+          const at=a=>[.4+.2*Math.sin(a),w*Math.max(.05,Math.cos(a))+.03,d+.05,.004,x,z]
+          loft(olive,[at(k/6*P/2),at((k+1)/6*P/2)])
+        }
+        const n=Math.round(d/.17)
+        for(let k=0;k<=n;k++)for(const s of [-1,1])b(steel,x+s*(w/2+.012),.28,z-d/2+k*d/n,.02,.26,.022)
+        for(let k=0;k<n;k++)for(const s of [-1,1])lamp(0xffd79a,x+s*(w/2+.004),.3,z-d/2+(k+.5)*d/n,.008,.062,.09)
+        b(ink,x,.27,z+d/2+.006,.2,.22,.016)
+        b(teamColor,x,.4,z+d/2+.014,w*.8,.045,.02)
+        lamp(0xffdda5,x,.45,z+d/2+.018,.11,.016,.014)
       }
-      for(let i=1;i<=4;i++){
-        const y=.11+i*.174
-        b(white,.599,y,-.017,.142,.023,.764)
-        b(glass,.664,y+.047,-.017,.011,.061,.739)
-        b(trim,.664,y+.081,-.017,.014,.013,.745)
+      for(const s of [-1,1])for(const t of [-1,1])beam(steel,[.55+s*.11,.1,.22+t*.11],[.55+s*.075,.82,.22+t*.075],.012)
+      for(let k=0;k<3;k++)for(const s of [-1,1])beam(steel,[.45,.16+k*.22,.22+s*.1],[.64,.36+k*.22,.22+s*.085],.006,4)
+      b(khaki,.55,.86,.22,.27,.1,.27)
+      b(ink,.55,.95,.22,.22,.09,.22)
+      plinth(teamColor,.55,.99,.22,.31,.035,.31,.03)
+      lamp(light,.55,.9,.362,.1,.03,.012)
+      antenna(.62,1.02,.16,.3)
+      // Bolsas de arena, cajones y blancos de práctica.
+      for(let k=0;k<7;k++)for(let y=0;y<2;y++)b(0x9a8a62,-.03+k*.078+(y?.03:0),.128+y*.042,.56,.07,.038,.06)
+      for(const [x,z,h] of [[.12,.06,.1],[.23,.07,.07],[.14,.17,.07]])b(olive,x,.106+h/2,z,.1,h,.09)
+      for(let k=0;k<3;k++){
+        b(0x6b4c2c,.08+k*.13,.18,.38,.014,.15,.014)
+        cyl(white,.08+k*.13,.27,.38,.05,.014,16)
+        cyl(0xc93a26,.08+k*.13,.279,.38,.026,.012,12)
       }
-      plinth(curtain,.013,.11,.427,.501,.243,.356,.074)
-      plinth(white,.013,.353,.427,.579,.04,.429,.079)
-      b(teamColor,0,.339,.632,.384,.034,.036)
-      lamp(0xffdda5,0,.317,.628,.352,.016,.021)
+      cyl(ice,-.62,.5,.5,.01,.8,8)
+      b(teamColor,-.51,.82,.5,.21,.13,.008)
       break
     }
     case 'factory': {
@@ -1178,7 +1189,7 @@ function build(type,team){
     default: throw new Error('Tipo de modelo desconocido '+type)
   }
   finish()
-  if(['worker','tank','heli','plane','boat','drone','turret','tower','nuclear','factory','hq','house','lab','silo','hydro'].includes(type)){
+  if(['worker','tank','heli','plane','boat','drone','turret','tower','nuclear','factory','hq','barracks','lab','silo','hydro'].includes(type)){
     const paint=['worker','tank','heli','plane','boat','drone','turret','tower'].includes(type)
     root.traverse(o=>{
       const attr=o.geometry?.attributes.finish

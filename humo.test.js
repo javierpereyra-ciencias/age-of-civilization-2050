@@ -76,14 +76,14 @@ test('El blindado gasta la carga, la recupera, y los ya cubiertos la guardan',()
 })
 
 test('Quien ataca a través del humo se acerca hasta ver el blanco',()=>{
- const [g,tank,house]=field([['tank',0,44,44],['house',1,52,44]])
- g.order([tank.id],house.x,house.z,house.id)
+ const [g,tank,barracks]=field([['tank',0,44,44],['barracks',1,52,44]])
+ g.order([tank.id],barracks.x,barracks.z,barracks.id)
  wall(g,48,44,40)
  run(g,.5)
- assert.equal(house.hp,house.maxHp)
+ assert.equal(barracks.hp,barracks.maxHp)
  run(g,8)
- assert.ok(house.hp<house.maxHp)
- assert.ok(Math.hypot(tank.x-house.x,tank.z-house.z)-defs.house.radius<=smokeRules.near+.1)
+ assert.ok(barracks.hp<barracks.maxHp)
+ assert.ok(Math.hypot(tank.x-barracks.x,tank.z-barracks.z)-defs.barracks.radius<=smokeRules.near+.1)
 })
 
 test('Un blindado quemado estorba la puntería pero no oculta a nadie',()=>{

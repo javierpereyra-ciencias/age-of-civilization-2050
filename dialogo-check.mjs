@@ -21,13 +21,13 @@ try{
  const step=ms=>page.evaluate(ms=>{
   window.advanceTime(ms)
   const s=JSON.parse(window.render_game_to_text())
-  const home=s.entities.find(e=>e.team===0&&e.type==='house')
+  const home=s.entities.find(e=>e.team===0&&e.type==='barracks')
   return {hp:home.hp,max:home.maxHp,radio:s.audio.radio,toast:document.querySelector('#toast').textContent}
  },ms)
  const report=await step(135500)
  console.log(report)
  assert.ok(report.hp>0&&report.hp<report.max)
- assert.match(report.toast,/¡Defiendan, boludos! · Residencia bajo ataque/)
+ assert.match(report.toast,/¡Defiendan, boludos! · Complejo militar bajo ataque/)
  assert.equal(report.radio.last,'defiendan')
  assert.equal(report.radio.queued,'strike')
  await page.screenshot({path:'output/dialogo/aviso.jpg',quality:90})

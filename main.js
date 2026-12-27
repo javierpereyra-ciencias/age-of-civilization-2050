@@ -9,20 +9,20 @@ import introTrack from './music/intro_menu.mp3?inline'
 import {waterSound,mountain,size,cordillera,delta,crossings,halfWidth} from './world.js'
 import {createGame,levels,defs,techs,attackPower,isSource,infantry,strikeRules,hidden,cleanup,smokeRules} from './sim.js'
 import {armed,targets} from './targets.js'
-import {CloudFog,CircleDot,Bomb,Radiation,Ship,BoxSelect,ZapOff,Rocket,Layers,DraftingCompass,Wrench,Cloud,CloudRain,CloudLightning,ShieldUser,Crosshair,ChevronsUp,LogOut} from 'lucide'
+import {CloudFog,CircleDot,Bomb,Radiation,Ship,BoxSelect,ZapOff,Rocket,Layers,DraftingCompass,Wrench,Cloud,CloudRain,CloudLightning,CloudHail,Tent,ShieldUser,Crosshair,ChevronsUp,LogOut} from 'lucide'
 import {createView,colors,clamp} from './view.js'
 // Cada partida nueva cambia la secuencia del clima.
 let season=0
 try{season=Number(localStorage.getItem('austral-clima'))||0;}catch{}
-import {createElement,ArrowRight,CircleQuestionMark,Pause,Gem,Pickaxe,Zap,Users,Sun,Moon,Volume2,VolumeX,House,Factory,FlaskConical,Wind,Waves,Atom,Helicopter,Bot,Shield,Cpu,Network,Plane,Building2,Square,HardHat,Focus,Swords,Target,RadioTower,PanelsTopLeft} from 'lucide'
+import {createElement,ArrowRight,CircleQuestionMark,Pause,Gem,Pickaxe,Zap,Users,Sun,Moon,Volume2,VolumeX,Factory,FlaskConical,Wind,Waves,Atom,Helicopter,Bot,Shield,Cpu,Network,Plane,Building2,Square,HardHat,Focus,Swords,Target,RadioTower,PanelsTopLeft} from 'lucide'
 const $=s=>document.querySelector(s)
 const svgCache=new Map()
 function icon(i){
  if(!svgCache.has(i))svgCache.set(i,createElement(i).outerHTML)
  return svgCache.get(i)
 }
-const icons={geologist:Gem,worker:Pickaxe,architect:DraftingCompass,engineer:Wrench,house:House,lab:FlaskConical,wind:Wind,solar:PanelsTopLeft,hydro:Waves,nuclear:Atom,tower:RadioTower,factory:Factory,heli:Helicopter,drone:Bot,grid:Network,auto:Cpu,shield:Shield,flight:Plane,hq:Building2}
-const names={worker:'Minero',architect:'Arquitecto',engineer:'Ingeniero',solar:'Solar',wind:'Eólica',hydro:'Hídrica',nuclear:'Nuclear',house:'Vivienda',lab:'Laboratorio',tower:'Torre',grid:'Red',auto:'Automatizar',shield:'Materiales',flight:'Aeronáutica'}
+const icons={geologist:Gem,worker:Pickaxe,architect:DraftingCompass,engineer:Wrench,barracks:Tent,lab:FlaskConical,wind:Wind,solar:PanelsTopLeft,hydro:Waves,nuclear:Atom,tower:RadioTower,factory:Factory,heli:Helicopter,drone:Bot,grid:Network,auto:Cpu,shield:Shield,flight:Plane,hq:Building2}
+const names={worker:'Minero',architect:'Arquitecto',engineer:'Ingeniero',solar:'Solar',wind:'Eólica',hydro:'Hídrica',nuclear:'Nuclear',barracks:'Complejo militar',lab:'Laboratorio',tower:'Torre',grid:'Red',auto:'Automatizar',shield:'Materiales',flight:'Aeronáutica'}
 const mapId=delta?'delta':cordillera?'cordillera':'valle'
 const nextMap=cordillera?'delta':'cordillera'
 const crossingNames=['Norte','Centro','Sur']
@@ -136,6 +136,7 @@ tasks.board='Embarcando'
 tasks.assemble='Armando vehículos'
 tasks.clean='Descontaminando'
 tasks.disarm='Desactivando mina'
+tasks.study='Estudiando un yacimiento'
 const climates={despejado:['Despejado',null],nublado:['Nublado',Cloud],viento:['Viento fuerte',Wind],lluvia:['Lluvia',CloudRain],tormenta:['Tormenta',CloudLightning]}
 const moment=h=>h<6||h>=20?'Noche':h<8?'Amanecer':h<12?'Mañana':h<14?'Mediodía':h<17?'Tarde':'Atardecer'
 const pct=n=>Math.floor(100*n)+' %'
@@ -204,9 +205,10 @@ function popup(kind){
  <p><b>Minas antitanque.</b> El ingeniero entierra hasta 12. Solo detonan bajo un blindado enemigo. En Normal y Difícil los rivales también las usan si juntás cinco blindados o más. Un soldado, un dron o cualquier otra unidad las descubre a 6 pasos; después podés atacarlas.</p>
  <p><b>Paracaidistas.</b> Los rivales con Aeronáutica mandan aviones. Los soldados caen en distintos puntos, fuera del alcance de tus defensas si encuentran un hueco, y atacan edificios con RPG. La torre antiaérea les tira a ellos y al avión mientras estén a su alcance. Si caen lejos, no los ve: mandá tropas. En el minimapa llevan un aro blanco.</p>
  <p><b>Cortina de humo (C).</b> Seleccioná un blindado y pulsá <b>Humo</b>. Tapa la visión 12 segundos: nadie ve ni apunta a lo que está adentro o detrás, ni vos ni los rivales. A 3 pasos se ven igual. Sirve para cruzar un puente, acercarte a las torretas o retirarte. Tarda 45 segundos en recargar y el viento la corre.</p>
- <p><b>Clima.</b> Las nubes reducen la energía solar, el viento aumenta la eólica y la lluvia frena a las unidades terrestres.</p>
+ <p><b>Clima.</b> Las nubes reducen la energía solar, el viento aumenta la eólica y la lluvia frena a las unidades terrestres. En las tormentas caen rayos, el campo se encharca y a veces graniza. Nada de eso hace daño.</p>
+ <p><b>Complejo militar.</b> Forma soldados y artilleros más rápido que el centro cívico. Empezás con uno y el arquitecto puede construir más: los pedidos de <b>R</b> se reparten solos. Cada ciudad admite 64 unidades.</p>
  <p><b>Neblina.</b> Un día sí y uno no, a la mañana, hasta pasado el mediodía. Las tropas rivales aparecen recién a 13 pasos de tus unidades o edificios, y todas las armas pierden un tercio del alcance. La antiaérea y el centro cívico pierden menos, porque tienen radar. Los rivales también tardan más en verte: es buen momento para sorprenderlos.</p>
- <p><b>Geólogo.</b> Formá uno en el centro cívico y marcá una zona libre. Excava solo y descubre metal o cristal. Cada geólogo espera dos minutos después de un hallazgo. Podés tener tres vetas nuevas activas, sumando las que abren los mineros.</p>
+ <p><b>Geólogo.</b> Formá uno en el centro cívico y marcá una zona libre. Excava solo y descubre metal o cristal. Busca minas nuevas sin parar y tus mineros las extraen a medida que se agotan las otras. Podés tener seis vetas nuevas activas, sumando las que abren los mineros. Con el tope completo, el geólogo estudia un yacimiento y ahí se extrae un 25 % más rápido.</p>
  <p><b>Reclutar (R).</b> Pedí mineros, soldados, artilleros, blindados y aeronaves desde cualquier lugar. «Pedir de a» cambia la cantidad por clic: 1, 3 o 5. Debajo de cada unidad, en rojo, está lo que te falta.</p>
  <p><b>Infantería.</b> Seleccioná soldados y artilleros (I para todos) y hacé clic en el destino o en un rival. Con L alternás entre todas las barras de vida y solo selección o daños.</p>
  <p><b>Cortar la energía.</b> Los puntos con centro amarillo del minimapa son fuentes rivales. Si destruís todas las de una ciudad, se apagan su fábrica, su laboratorio y sus torres, y no puede reconstruirlas. Si queda una en pie, vuelve a levantar otras.</p>
@@ -448,7 +450,7 @@ function updateNeeds(){
   const many=Math.min(room,d.metal?Math.floor(team.metal/d.metal):99,d.crystal?Math.floor(team.crystal/d.crystal):99)
   // Mientras falte un paso previo, los recursos solo distraen. La ayuda los sigue listando.
   const steps=list.filter(n=>!['metal','crystal'].includes(n.id)),brief=steps.some(n=>n.id==='tech'||n.id==='plant')?steps:list
-  const text=list.length?brief.map(n=>n.short).join('\n'):d.unit?'Alcanza para '+many:k==='hq'?'Listo':d.cap?'+'+d.cap+' plazas':d.power>0?'+'+d.power+' MW':'Listo'
+  const text=list.length?brief.map(n=>n.short).join('\n'):d.unit?'Alcanza para '+many:k==='hq'?'Listo':k==='barracks'?'Forma tropas':d.power>0?'+'+d.power+' MW':'Listo'
   if(o.textContent!==text)o.textContent=text
   const state=hard.length?'no':list.length?'wait':'yes'
   if(o.dataset.state!==state)o.dataset.state=state
@@ -540,7 +542,8 @@ function hud(){
     }else if(e.type==='worker'){
      if(e.task==='dig')sub='En camino a excavar'
      else if(e.task==='idle')sub=e.surveyStatus||(e.hold?'Detenido · Marcá una zona para excavar':'Buscando trabajo')
-    }else if(e.task==='idle')sub=e.hold?'Detenido · Marcá una zona':e.nextSurvey>g.time?'Próxima búsqueda en '+Math.ceil(e.nextSurvey-g.time)+' s':e.surveyStatus||'Buscando una veta'
+    }else if(e.task==='study')sub=(e.swing>0?'Estudiando · Extracción +25 %':'En camino a un yacimiento')+' · '+(e.nextSurvey>g.time?'Nueva búsqueda en '+Math.ceil(e.nextSurvey-g.time)+' s':e.surveyStatus||'Buscando una veta')
+    else if(e.task==='idle')sub=e.hold?'Detenido · Marcá una zona':e.nextSurvey>g.time?'Próxima búsqueda en '+Math.ceil(e.nextSurvey-g.time)+' s':e.surveyStatus||'Buscando una veta'
    }
    if(e.task==='disarm'){
     const progress=e.disarmProgress||0
@@ -585,9 +588,9 @@ function hud(){
  if(nuke){label='Misil balístico';title='Elegí el blanco';sub='Rojo: mayor daño al centro. Verde: radiación. El viento la lleva al '+downwind()+'.';bar=''}
  $('.info').classList.toggle('survey',nuke||(e?.type==='geologist'||e?.type==='worker'||e?.type==='silo'||e?.task==='clean')&&selected.length===1&&!war&&!aim)
  $('.info').innerHTML='<small style="color:'+(colors[e?.team]||'white')+'">'+label+'</small><strong>'+title+'</strong>'+bar+'<div class="sub">'+sub+'</div>'
- $('#stats').innerHTML=[[Pickaxe,Math.floor(team.metal),'Metal','#ffbb78'],[Gem,Math.floor(team.crystal),'Cristal','#70dfff'],[Zap,team.demand+' / '+team.power,'Consumo / generación en MW · Producción al '+pct(team.rate),team.rate<1?'#ff6051':'#ffdc62'],[Users,team.pop+' / '+team.cap,'Población / plazas','#79fbd6']].map(([i,n,t,c])=>'<span title="'+t+'"><i style="color:'+c+'">'+icon(i)+'</i>'+n+'</span>').join('')
+ $('#stats').innerHTML=[[Pickaxe,Math.floor(team.metal),'Metal','#ffbb78'],[Gem,Math.floor(team.crystal),'Cristal','#70dfff'],[Zap,team.demand+' / '+team.power,'Consumo / generación en MW · Producción al '+pct(team.rate),team.rate<1?'#ff6051':'#ffdc62'],[Users,team.pop+' / '+team.cap,'Unidades / límite','#79fbd6']].map(([i,n,t,c])=>'<span title="'+t+'"><i style="color:'+c+'">'+icon(i)+'</i>'+n+'</span>').join('')
  const pad=n=>String(Math.floor(n)).padStart(2,'0')
- const [climate,mark]=g.weather.misty?['Neblina',CloudFog]:climates[g.weather.kind]
+ const [climate,mark]=g.weather.misty?['Neblina',CloudFog]:g.weather.hail>.3?['Granizo',CloudHail]:climates[g.weather.kind]
  $('#time').innerHTML=icon(mark||(g.hour>=6&&g.hour<20?Sun:Moon))+pad(g.hour)+':'+pad(g.hour%1*60)+'<small>'+moment(g.hour)+' · '+climate+'</small>'
  $('#time').title='Las nubes reducen la energía solar, el viento aumenta la eólica y la lluvia frena a las unidades terrestres. Sopla hacia el '+downwind()
  $('#goal').innerHTML=icon(Target)+' Destruí las capitales rivales &nbsp; '+g.teams.slice(1).filter(t=>!t.alive).length+' / 2'+g.teams.map((t,i)=>!i||!t.alive?'':'<span class="grid" data-dark="'+t.dark+'" style="color:'+colors[i]+'" title="'+factions[i]+(t.dark?' · Sin energía, no puede recuperarse':' · Fuentes de energía por destruir')+'">'+icon(t.dark?ZapOff:Zap)+(t.dark?'Apagón':t.sources)+'</span>').join('')+(team.dark?' · Sin energía · Construí una fuente':team.rate<1?' · Déficit eléctrico · Producción al '+pct(team.rate):'')+

@@ -95,7 +95,7 @@ const gestures=async s=>{
  assert.ok(Math.abs(c.a-b.a)<.01,'Acercar no gira')
  assert.deepEqual((await state()).selected,before)
  // El giro acompaña a los dedos: un punto a la derecha baja al torcer en sentido horario.
- const mark=async()=>(await own('house'))[0].screen
+ const mark=async()=>(await own('barracks'))[0].screen
  await page.tap('#quick [data-act=home]');await step(50)
  const p0=await mark(),h0=(await own('hq'))[0].screen
  await send('touchStart',[[400,400],[600,400]])
@@ -124,7 +124,7 @@ const gestures=async s=>{
  assert.ok((await state()).selected.length>=3,'El marco táctil elige varias')
  // Construir tocando.
  await page.tap('#quick [data-act=builder]');await step(50)
- await page.tap('[data-key=house]')
+ await page.tap('[data-key=barracks]')
  for(const [x,y] of [[700,480],[300,480],[760,300],[250,300],[600,560]]){
   if(!(await state()).build)break
   await page.touchscreen.tap(x,y);await step(50)

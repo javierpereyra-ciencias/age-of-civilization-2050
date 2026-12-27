@@ -162,8 +162,8 @@ test('Victoria por órdenes públicas después de cortar todos los puentes',()=>
  const attackers=new Set()
  // El helicóptero inicial corta las tres rutas mientras la base prepara la aviación.
  const plan=[
-  ['lab',35,68],['house',29,68],['wind',24,68],['house',19,67],
-  ['wind',16,80],['wind',15,73],['wind',26,91],['house',34,93],['wind',16,92]
+  ['lab',35,68],['wind',24,68],
+  ['wind',16,80],['wind',15,73],['wind',26,91],['wind',16,92]
  ]
  for(let i=0;i<500&&g.winner===null;i++){
   const bridge=bridges(g)[0],heli=first(g,'heli')

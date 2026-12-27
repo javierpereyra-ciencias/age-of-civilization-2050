@@ -29,10 +29,10 @@ try{
  await key('n');assert.match(await info(),/Minero/);assert.deepEqual(await options(),[])
  await key('g');assert.match(await info(),/Ingeniero/);assert.deepEqual(await options(),['tower','turret','mine'])
  await key('b');assert.match(await info(),/Arquitecto/)
- assert.ok((await options()).includes('house')&&!(await options()).includes('tower'))
+ assert.ok((await options()).includes('barracks')&&!(await options()).includes('tower'))
 
  // Obra a martillazos, vista de cerca.
- await page.click('[data-key=house]')
+ await page.click('[data-key=barracks]')
  await page.mouse.click(965,523);await step(4300)
  const [architect]=await own('architect')
  assert.equal(architect.task,'build')

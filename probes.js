@@ -47,7 +47,7 @@ export function probeField(scene,lamps,enabled=true){
   for(const e of entities){
    if(defs[e.type].unit||e.team<0||e.type==='mine')continue
    const r=defs[e.type].radius*.76
-   const h=({hq:7.3,solar:.76,wind:.8,house:3.6,factory:2.4,tower:3.3,nuclear:3.1,silo:1}[e.type]||2)*Math.ceil(e.progress*4)/4
+   const h=({hq:7.3,solar:.76,wind:.8,barracks:2.2,factory:2.4,tower:3.3,nuclear:3.1,silo:1}[e.type]||2)*Math.ceil(e.progress*4)/4
    for(let z=Math.ceil(e.z-r);z<=e.z+r;z++)for(let x=Math.ceil(e.x-r);x<=e.x+r;x++){
     const k=idx(x,z);height[k]=h;occluders[k]=2
    }

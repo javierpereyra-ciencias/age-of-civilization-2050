@@ -334,3 +334,7 @@ audio-check.mjs pasó también con 14 motores próximos y el cauce reservado. Me
 ## Mineros que excavan y requisitos visibles · 27/12/2026
 
 El minero enviado a terreno libre fuera de la ciudad excava 12 s, descubre un yacimiento y lo explota (digAt, findSite y excavate en sim.js, compartidos con el geólogo). Por su cuenta excava solo si el yacimiento tiene cuatro mineros: con tres, la partida guionada del Delta se perdía en 10 de 10 semillas. El silo y la central están siempre a la vista y needs() nombra el próximo paso. Pasaron 162 pruebas y 37 guiones de navegador.
+
+## Geólogo sin pausas, complejo militar y tormentas · 27/12/2026
+
+El geólogo sale a buscar otra veta a los 2 s de cada hallazgo, con tope de seis por ciudad (maxFinds). Con el tope completo estudia un yacimiento y ahí se extrae un 25 % más. barracks reemplaza a house: forma infantería a 1,5 veces la velocidad del centro. Cada ciudad admite 64 unidades (maxUnits) y las partidas viejas se convierten al cargar. storm.js dibuja rayos y granizo; los charcos salen de groundMarks.js y biomeGround.js. Pasaron 169 pruebas y 38 guiones de navegador. Falta escuchar los truenos y medir la fluidez de la tormenta en un teléfono real.

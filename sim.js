@@ -27,7 +27,7 @@ function pop(heap) {
   return head[1]
 }
 import {blocked, river, bridge, size, crossings, bases, cordillera, delta, water, halfWidth, shore} from './world.js'
-const buildings = ['nuclear','house','solar','wind','hydro','factory','lab','silo']
+const buildings = ['nuclear','barracks','solar','wind','hydro','factory','lab','silo']
 // Oficios a pie. Cada uno tiene tareas exclusivas.
 export const crew = ['worker','architect','engineer']
 export const infantry = ['soldier','gunner']
@@ -37,9 +37,9 @@ const design = (name, metal, crystal, time, radius, hp, power, desc, extra={}) =
   ({name,metal,crystal,time,radius,hp,power,desc,...extra})
 
 export const defs = {
-  hq:design('Centro cívico',0,0,18,4,1500,20,'Forma personal y aporta 10 plazas. Si cae, un ingeniero puede reconstruirlo gratis mientras quede una fuente terminada.',{options:['worker','architect','engineer','geologist','soldier','gunner'],cap:10,range:12.5,hit:15,delay:1.2,burst:3,gap:.15}),
-  geologist:design('Geólogo',90,0,10,.55,75,0,'Mandalo a terreno libre. Excava durante 12 s y descubre metal o cristal. Vuelve a explorar a los 2 min. Hasta 3 yacimientos nuevos activos por ciudad.',{unit:true,speed:3.4,digTime:12}),
-  house:design('Residencia',85,0,8,2,340,-3,'Suma 8 plazas de población.',{cap:8}),
+  hq:design('Centro cívico',0,0,18,4,1500,20,'Forma personal y tropas. Si cae, un ingeniero puede reconstruirlo gratis mientras quede una fuente terminada.',{options:['worker','architect','engineer','geologist','soldier','gunner'],range:12.5,hit:15,delay:1.2,burst:3,gap:.15}),
+  geologist:design('Geólogo',90,0,10,.55,75,0,'Busca minas nuevas sin parar: excava 12 s y descubre metal o cristal para tus mineros. Con 6 activas, estudia una y ahí se extrae un 25 % más rápido.',{unit:true,speed:3.4,digTime:12}),
+  barracks:design('Complejo militar',140,20,12,2,420,-3,'Forma soldados y artilleros un 50 % más rápido que el centro cívico, y sigue formándolos si el centro cae. Podés tener varios.',{options:['soldier','gunner']}),
   factory:design('Fábrica',180,30,14,3,660,-18,'Taller de vehículos terrestres y aéreos. Necesita un ingeniero para armarlos.',{options:['tank','drone','heli']}),
   lab:design('Laboratorio',145,55,12,2.5,460,-16,'Investiga mejoras permanentes para toda tu ciudad.'),
   tower:design('Torre antiaérea',125,25,9,2,550,-9,'Protege un radio de 13. Solo les tira a aviones, helicópteros, drones y paracaidistas que estén a su alcance, con un 75 % más de daño mientras vuelan. No frena tropas ni blindados: para eso está la torreta.',{flak:true,range:13,hit:27,delay:1.25,burst:2,gap:.2}),
@@ -128,6 +128,8 @@ export const skies={
   lluvia:{cloud:.85,rain:.55,wind:.55,next:['tormenta','tormenta','tormenta','nublado']},
   tormenta:{cloud:1,rain:1,wind:.95,next:['lluvia','nublado']}
 }
+// Unidades que puede tener cada ciudad. No depende de los edificios.
+export const maxUnits=64
 const skyTime=55,skyBlend=12
 // Un martillazo cada hammerTime segundos devuelve hammerHeal puntos de vida.
 // Nadie repara bajo fuego: hay que esperar calmTime segundos sin impactos.
@@ -226,7 +228,7 @@ export function createGame(seed=0) {
   const mapFor=u=>u.type==='boat'?channels:grid
   const entities=[], events=[], shells=[], missiles=[], zones=[], clouds=[], byId=new Map()
   const teams=bases.map((b,i)=>({
-    metal:365,crystal:125,power:0,demand:0,pop:0,cap:0,tech:[],alive:true,
+    metal:365,crystal:125,power:0,demand:0,pop:0,cap:maxUnits,tech:[],alive:true,
     wave:(i===1?115:185)-(cordillera?10:0), nextBuild:15+i*9, reserved:0
   }))
   // Las órdenes de interfaz solo operan sobre el equipo local. Los rivales
@@ -234,7 +236,7 @@ export function createGame(seed=0) {
   const local=action=>(id,...args)=>byId.get(id)?.team===0?action(id,...args):'Seleccioná una entidad propia'
   teams[0].recovering=false
   const g={level:'normal',setLevel,entities,teams,events,shells,missiles,zones,clouds,time:0,hour:9,day:1,winner:null,lossReason:'',step,order,hot:p=>hot(p),blow,buyBoat,save,load,smoke,concealed,
-    weather:{kind:'despejado',cloud:0,rain:0,wind:.35,fog:0,misty:false,phase:Math.abs(Math.round(seed))%2},
+    weather:{kind:'despejado',cloud:0,rain:0,wind:.35,hail:0,fog:0,misty:false,phase:Math.abs(Math.round(seed))%2},
     build:local(build),canBuild:local(canBuild),train:local(train),research:local(research),unload:local(unload),launch:local(strikeAt),
     needs:(key,id)=>needs(0,key,id),recruit:(key,n,id)=>recruit(0,key,n,id)}
   // Rumbo inicial según la semilla, sin gastar el azar que decide el cielo.
@@ -289,6 +291,9 @@ export function createGame(seed=0) {
     // Gira de a poco alrededor del rumbo de la partida: 0 es el este y crece hacia el sur.
     w.heading=w.turn+.6*Math.sin(g.time/60)
     for(const p of ['cloud','rain','wind']) w[p]=skies[before][p]+(skies[sky][p]-skies[before][p])*k
+    // En una de cada dos tormentas graniza un rato. Solo se ve y se oye: no daña nada.
+    const since=g.time-skyAt,ramp=(from,to)=>Math.min(1,Math.max(0,(since-from)/(to-from)))
+    w.hail=sky==='tormenta'&&(Math.round(skyAt/skyTime)+w.phase)%2===0?ramp(12,17)*(1-ramp(42,50)):0
     const hours=9+g.time/10,h=hours%24,[a,b,c,d]=fogRules.hours
     const ease=(from,to)=>{const v=Math.min(1,Math.max(0,(h-from)/(to-from)));return v*v*(3-2*v)}
     w.fog=hours>=24&&(Math.floor(hours/24)+w.phase)%2===1?ease(a,b)*(1-ease(c,d)):0
@@ -304,7 +309,7 @@ export function createGame(seed=0) {
   function updateTeams() {
     g.hour=(9+g.time/10)%24
     g.day=Math.min(1,Math.max(0,Math.sin((g.hour-6)*Math.PI/12)*2))
-    teams.forEach(t=>{t.power=t.demand=t.pop=t.cap=t.reserved=t.sources=0})
+    teams.forEach(t=>{t.power=t.demand=t.pop=t.reserved=t.sources=0})
     for(const e of entities) {
       if(e.team>=0&&e.hp>0&&isSource(e.type)) teams[e.team].sources++
       if(e.team<0 || e.progress<1 || e.hp<=0) continue
@@ -312,7 +317,6 @@ export function createGame(seed=0) {
       // Los paracaidistas y su avión no ocupan plazas de la ciudad.
       if(d.unit&&!d.raid) t.pop+=1+(e.cargo?.length||0)
       t.reserved+=e.type==='lab'||e.type==='silo'?0:e.queue.length
-      t.cap+=d.cap||0
       e.mw=e.type==='solar'?g.day*d.power*(1-.6*g.weather.cloud):
         e.type==='wind'?19+5*Math.sin(g.time*.12)+17*(g.weather.wind-.35):
         e.type==='silo'&&e.queue.length?defs.missile.power:d.power
@@ -328,7 +332,6 @@ export function createGame(seed=0) {
       const dark=t.alive&&(!t.sources||(i>0&&!!t.dark))
       if(dark&&!t.dark) emit('blackout',{...bases[i],team:i,id:0})
       t.dark=dark
-      t.cap=Math.min(t.cap,64)
       t.power=Math.round(t.power)
       t.rate=t.dark?0:Math.max(.2,Math.min(1,t.power/Math.max(1,t.demand)))
     })
@@ -412,7 +415,7 @@ export function createGame(seed=0) {
       if(!(d.unit||d.ammo)||!defs[e.type].options?.includes(key)) return 'Producción incompatible'
       if(d.ammo&&e.armed) return 'El misil ya está listo'
       if(d.ammo&&e.queue.length) return 'Ya hay un misil en armado'
-      if(d.unit&&t.pop+t.reserved>=t.cap) return t.cap>=64?'Límite de 64 unidades':'Sin plazas. Construí una residencia'
+      if(d.unit&&t.pop+t.reserved>=t.cap) return 'Límite de '+maxUnits+' unidades'
     }
     if(e.queue.length>=5) return 'Cola llena'
     pay(t,d)
@@ -435,7 +438,7 @@ export function createGame(seed=0) {
       else if(ready.every(e=>e.queue.length>=5)) add('queue','Cola llena','La cola está llena: esperá a que salga una unidad')
       if(shop==='factory'&&!own('engineer').length) add('engineer','Sin ingeniero','Formá un ingeniero en el centro cívico para armar vehículos',true)
       if(shop==='factory'&&t.dark) add('power','Sin energía','Construí una fuente de energía',true)
-      if(t.pop+t.reserved>=t.cap) add('room','Sin plazas',t.cap>=64?'Llegaste al límite de 64 unidades':'Construí una vivienda para sumar 8 plazas')
+      if(t.pop+t.reserved>=t.cap) add('room','Límite','Llegaste al límite de '+maxUnits+' unidades')
     }
     if(key==='silo'&&own('silo').length) add('unique','Ya construido','Solo podés tener un silo')
     if(key==='mine'&&mines(team)>=mineRules.limit) add('unique','Límite','Ya enterraste '+mineRules.limit+' minas')
@@ -477,6 +480,7 @@ export function createGame(seed=0) {
       dt*=1.25+.35*(Math.min(3,e.crew)-1)
     }
     const d=q.tech?techs[q.key]:defs[q.key]
+    if(e.type==='barracks') dt*=1.5
     q.progress+=dt*rateOf(e)/d.time
     if(q.progress<1) return
     if(q.tech) {
@@ -516,7 +520,7 @@ export function createGame(seed=0) {
     const hq=entities.find(e=>e.team===0&&e.type==='hq'),t=teams[0]
     const err=check(hq,defs.boat)
     if(err)return err
-    if(t.pop+t.reserved>=t.cap)return 'Sin plazas. Construí una residencia'
+    if(t.pop+t.reserved>=t.cap)return 'Límite de '+maxUnits+' unidades'
     const boat=launch()
     if(!boat)return 'Despejá la costa de salida'
     pay(t,defs.boat)
@@ -1046,14 +1050,16 @@ export function createGame(seed=0) {
   }
   // Cada salida parte del último destino indicado. No deriva por todo el mapa.
   const finds=team=>entities.filter(v=>v.foundBy===team&&v.amount>0).length
-  const fullSurvey=team=>finds(team)>=3
+  // Tope de vetas nuevas por ciudad. Hay lugar para que el geólogo se adelante a los mineros.
+  const maxFinds=6
+  const fullSurvey=team=>finds(team)>=maxFinds
   // Las calles de los barrios iniciales quedan reservadas para la circulación.
   const downtown=(x,z)=>bases.some(b=>Math.max(Math.abs(x-b.x),Math.abs(z-b.z))<13)
   // Empieza a excavar en ese punto si es apto y hay lugar para trabajar al lado.
   function digAt(e,x,z) {
     if(downtown(x,z)) return false
     const digs=entities.filter(u=>u!==e&&u.task==='dig')
-    if(finds(e.team)+digs.filter(u=>u.team===e.team).length>=3) return false
+    if(finds(e.team)+digs.filter(u=>u.team===e.team).length>=maxFinds) return false
     if(siteError(e,'metal',x,z)||detached(e,{x,z})) return false
     if(digs.some(u=>dist(u.dest,{x,z})<4)) return false
     // El camión es más ancho que el geólogo: trabaja un poco más lejos del pozo.
@@ -1065,11 +1071,12 @@ export function createGame(seed=0) {
   }
   function findSite(e,camp=e.camp||{x:e.x,z:e.z}) {
     const digging=entities.filter(u=>u!==e&&u.team===e.team&&u.task==='dig').length
-    if(finds(e.team)+digging>=3){
-      e.surveyStatus=fullSurvey(e.team)?'Hay 3 vetas activas':'Ya hay otras excavaciones en curso'
+    if(finds(e.team)+digging>=maxFinds){
+      e.surveyStatus=fullSurvey(e.team)?'Hay '+maxFinds+' vetas activas':'Ya hay otras excavaciones en curso'
       return false
     }
-    for(let i=0;i<48;i++){
+    // El geólogo recorre una zona más amplia que el minero.
+    for(let i=0;i<(e.type==='geologist'?84:48);i++){
       const a=(i+e.id)*Math.PI/6,r=5+3*Math.floor(i/12)
       if(digAt(e,Math.round(camp.x+r*Math.cos(a)),Math.round(camp.z+r*Math.sin(a)))) return true
     }
@@ -1077,17 +1084,44 @@ export function createGame(seed=0) {
     return false
   }
   function survey(e,dt) {
-    if(e.hold||g.time<(e.nextSurvey||0))return
-    if(e.task==='idle'){
-      e.look=(e.look||0)-dt
-      if(e.look>0)return
+    if(e.hold)return
+    if(e.task==='dig')return excavate(e,dt)
+    if(g.time<(e.nextSurvey||0))return
+    e.look=(e.look||0)-dt
+    if(e.look<=0){
       e.look=3
       e.camp??={x:e.x,z:e.z}
-      findSite(e)
-      return
+      if(findSite(e))return
+      const v=studySite(e)
+      if(v&&e.target!==v.id){
+        const status=e.surveyStatus
+        assign(e,'study',v)
+        Object.assign(e,{look:3,surveyStatus:status})
+      }
     }
-    excavate(e,dt)
+    if(e.task!=='study')return
+    const v=byId.get(e.target)
+    if(hot(v))return assign(e)
+    if(dist(e,v)>radius(v)+(e.swing>0?studyReach:2))return navigate(e,v,radius(v)+1.15,dt)
+    e.path=[]
+    e.yaw=Math.atan2(v.x-e.x,v.z-e.z)
+    strike(e,v,dt)
   }
+  // Se acerca como un minero y, si los camiones lo empujan, sigue trabajando detrás de ellos.
+  const studyReach=3.5
+  // Mientras no puede excavar, ayuda donde hay más mineros propios. A igualdad, sigue donde está.
+  function studySite(e) {
+    let best=null,top=-Infinity
+    for(const v of entities){
+      if(!(v.team<0&&v.amount>0)||hot(v)||detached(e,v))continue
+      const crew=miners(e.team).filter(u=>u.target===v.id).length,d=dist(e.camp,v)
+      if(d>40)continue
+      const score=crew*100-d+(v.id===e.target?50:0)
+      if(score>top){best=v;top=score}
+    }
+    return best
+  }
+  const studied=(team,v)=>entities.some(u=>u.type==='geologist'&&u.team===team&&u.task==='study'&&u.target===v.id&&u.hp>0&&dist(u,v)<=radius(v)+studyReach+.5)
   function excavate(e,dt) {
     const t=teams[e.team],p=e.dest
     if(hot(p)) return assign(e)
@@ -1115,7 +1149,8 @@ export function createGame(seed=0) {
         e.camp=null
         return assign(e,'gather',node)
       }
-      e.nextSurvey=g.time+120
+      e.nextSurvey=g.time+2
+      e.look=0
     }
     assign(e)
   }
@@ -1294,7 +1329,7 @@ export function createGame(seed=0) {
         if(!v.queue.length) assign(e)
         else strike(e,v,dt)
       } else if(e.task==='gather') {
-        const qty=Math.min(v.amount,dt*(v.type==='metal'?3.3:1.9)*(t.tech.includes('auto')?1.6:1))
+        const qty=Math.min(v.amount,dt*(v.type==='metal'?3.3:1.9)*(t.tech.includes('auto')?1.6:1)*(studied(e.team,v)?1.25:1))
         t[v.type]+=qty
         v.amount-=qty
         if(v.amount<=0) v.hp=0
@@ -1462,7 +1497,7 @@ export function createGame(seed=0) {
       gatherAgain(w)
     }
     // Sin red no hay obras nuevas: el apagón rival no se revierte.
-    const need=t.dark?null:t.cap-t.pop-t.reserved<=2?'house':!of('factory').length?'factory':
+    const need=t.dark?null:!of('factory').length?'factory':
       t.demand+12>t.power&&g.time>=(t.noPower||0)?'wind':!lab?'lab':!of('turret').length?'turret':!of('tower').length?'tower':null
     const w=defense(need)?engineer:architect
     if(need&&g.time>=t.nextBuild&&w&&!all.some(b=>b.progress<1)) {
@@ -1696,11 +1731,15 @@ export function createGame(seed=0) {
   }
   // Reemplaza una partida recién creada. Devuelve false, sin tocar nada, si la copia no sirve.
   function load(data){
-    const sound=e=>(defs[e?.type]||e?.type==='truck')&&Array.isArray(e.path)&&Array.isArray(e.queue)&&
+    const sound=e=>(defs[e?.type]||e?.type==='truck'||e?.type==='house')&&Array.isArray(e.path)&&Array.isArray(e.queue)&&
       [e.id,e.x,e.z,e.hp,e.maxHp,e.progress].every(Number.isFinite)&&(e.cargo??[]).every(sound)
     if(data?.version!==saveVersion||data.map!==mapName||!Number.isFinite(data.time)||data.teams?.length!==3||
       !Array.isArray(data.bridges)||!skies[data.inner?.sky]||!data.entities?.length||!data.entities.every(sound))return false
-    const copy=structuredClone(data),riders=retire(copy)
+    const copy=structuredClone(data)
+    // Las viviendas de partidas anteriores pasan a ser complejos militares.
+    for(const e of copy.entities)if(e.type==='house')Object.assign(e,{type:'barracks',hp:defs.barracks.hp*e.hp/e.maxHp,maxHp:defs.barracks.hp})
+    for(const t of copy.teams)t.cap=maxUnits
+    const riders=retire(copy)
     ;({sky,before,skyAt,boltAt,noise,counter,nextAI,alertTime}=copy.inner)
     // Las primeras partidas guardadas no tenían dificultad: eran todas normales.
     Object.assign(g,{level:Object.hasOwn(levels,copy.level)?copy.level:'normal',time:copy.time,hour:copy.hour,day:copy.day,weather:{...g.weather,...copy.weather}})
@@ -1730,7 +1769,7 @@ export function createGame(seed=0) {
     const s=i?-1:1
     spawn('hq',i,x,z)
     spawn('factory',i,x-8,z-5)
-    spawn('house',i,x+7,z-5)
+    spawn('barracks',i,x+7,z-5)
     spawn('wind',i,x-8,z+5)
     spawn('solar',i,x,z+7)
     const m=spawn('metal',-1,x+11*s,z+6)

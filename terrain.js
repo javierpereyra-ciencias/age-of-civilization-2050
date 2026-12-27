@@ -290,9 +290,9 @@ export function terrain(scene,entities=[]) {
   const attributes=[rocks.geometry.attributes.position,trees.geometry.attributes.position]
   let nextCheck=0
   const cleared=new WeakSet()
-  const update=(time,live=entities,day=1,wind=.35,rain=0,simTime=time,profile='realista')=>{
+  const update=(time,live=entities,day=1,wind=.35,rain=0,simTime=time,profile='realista',hail=0)=>{
     flow(time,day,rain)
-    marks.update(simTime,live,rain,profile)
+    marks.update(simTime,live,rain,profile,hail)
     leaves.breeze.value=time
     leaves.gale.value=1+1.7*Math.max(0,wind-.35)
     leaves.damp.value=marks.moisture.value

@@ -169,12 +169,12 @@ test('Las fuentes son frágiles y el rival tarda en reponerlas',()=>{
 
 test('Cada oficio hace solo su tarea',()=>{
   const g=createGame(),miner=first(g,'worker'),a=first(g,'architect'),e=first(g,'engineer'),m=first(g,'metal',-1)
-  assert.ok(g.build(miner.id,'house',28,48))
+  assert.ok(g.build(miner.id,'barracks',28,48))
   assert.ok(g.build(a.id,'tower',28,48))
-  assert.ok(g.build(e.id,'house',28,48))
+  assert.ok(g.build(e.id,'barracks',28,48))
   g.order([a.id,e.id],m.x,m.z,m.id)
   assert.ok(a.task!=='gather'&&e.task!=='gather')
-  assert.equal(g.build(a.id,'house',28,48),undefined)
+  assert.equal(g.build(a.id,'barracks',28,48),undefined)
   assert.equal(g.build(e.id,'tower',35,62),undefined)
   until(g,()=>g.entities.filter(b=>!b.team&&!defs[b.type].unit).every(b=>b.progress===1),40)
 })
@@ -196,29 +196,29 @@ test('La fábrica necesita un ingeniero y él vuelve solo al taller',()=>{
 })
 
 test('El arquitecto repara a golpes, con tiempo y nunca bajo fuego',()=>{
-  const g=createGame(),house=first(g,'house')
+  const g=createGame(),barracks=first(g,'barracks')
   g.step(.1);g.events.length=0
-  house.hp-=90;house.hitAt=g.time
-  const start=house.hp
+  barracks.hp-=90;barracks.hitAt=g.time
+  const start=barracks.hp
   g.step(calmTime-1)
-  assert.equal(house.hp,start)
-  let last=house.hp,strikes=0
+  assert.equal(barracks.hp,start)
+  let last=barracks.hp,strikes=0
   until(g,()=>{
-    if(house.hp>last){strikes++;assert.ok(house.hp-last<=hammerHeal+1e-6);last=house.hp}
-    return house.hp===house.maxHp
+    if(barracks.hp>last){strikes++;assert.ok(barracks.hp-last<=hammerHeal+1e-6);last=barracks.hp}
+    return barracks.hp===barracks.maxHp
   },40)
   assert.equal(strikes,Math.ceil(90/hammerHeal))
   assert.ok(g.events.some(e=>e.type==='hammer'))
 })
 
 test('Los rivales no reparan fuentes ni trabajan a oscuras',()=>{
-  const g=createGame(),wind=first(g,'wind',1),house=first(g,'house',1)
+  const g=createGame(),wind=first(g,'wind',1),barracks=first(g,'barracks',1)
   wind.hp-=60;g.step(40)
   assert.equal(wind.hp,wind.maxHp-60)
   g.entities.filter(e=>e.team===1&&isSource(e.type)).forEach(e=>{e.hp=0})
-  g.step(.1);house.hp-=60
+  g.step(.1);barracks.hp-=60
   g.step(40)
-  assert.equal(house.hp,house.maxHp-60)
+  assert.equal(barracks.hp,barracks.maxHp-60)
 })
 
 test('El clima cambia, depende de la semilla y afecta la energía',()=>{
@@ -253,7 +253,7 @@ test('El artillero pega lejos, y más a los edificios',()=>{
   const g=createGame(),hq=first(g,'hq')
   assert.equal(g.train(hq.id,'gunner'),undefined)
   until(g,()=>first(g,'gunner'),40)
-  const u=first(g,'gunner'),v=first(g,'house',1)
+  const u=first(g,'gunner'),v=first(g,'barracks',1)
   assert.ok(infantry.includes('gunner')&&defs.gunner.range>defs.tank.range)
   g.entities.filter(e=>e.team===1&&(defs[e.type].unit||e.type==='hq')).forEach(e=>{e.x=5;e.z=115})
   Object.assign(u,{x:v.x+9,z:v.z,cool:0})
@@ -279,8 +279,11 @@ test('Reclutar varios y saber qué falta',()=>{
   r=g.recruit('tank',5)
   assert.equal(r.made,3)
   assert.ok(r.needs.some(n=>n.id==='queue'))
-  // Los pedidos reservan plazas: 8 unidades y 5 blindados dejan 5 lugares.
-  assert.equal(g.recruit('gunner',5).made,5)
+  // El centro cívico y el complejo militar se reparten los pedidos: cinco cada uno.
+  assert.equal(g.recruit('gunner',12).made,10)
+  assert.ok(ids('soldier').includes('queue'))
+  // Los pedidos en cola cuentan para el límite: 8 unidades, 5 blindados y 10 artilleros.
+  t.cap=23
   assert.ok(ids('soldier').includes('room'))
   first(g,'engineer').hp=0;g.step(.05)
   assert.ok(g.needs('tank').some(n=>n.id==='engineer'&&n.soft))
@@ -374,7 +377,7 @@ test('Torreta del ingeniero dispara tres veces, apunta y se apaga sin energía',
 })
 
 test('Un impacto sobre una estructura dispara la alerta aunque haya avisado de una unidad',()=>{
- const g=createGame(),enemy=first(g,'tank',1),building=first(g,'house'),unit=first(g,'tank')
+ const g=createGame(),enemy=first(g,'tank',1),building=first(g,'barracks'),unit=first(g,'tank')
  function hit(v){
   Object.assign(enemy,{x:v.x+4,z:v.z,cool:3,burst:{target:v.id,left:1,wait:0}})
   g.step(.05)
@@ -427,26 +430,26 @@ test('Cada estructura propia terminada avisa a la defensa una sola vez por ráfa
 })
 
 test('Dos residencias, una en obra, tienen avisos independientes y cada una espera 15 s',()=>{
- const g=createGame(),enemy=first(g,'tank',1),house=first(g,'house')
- assert.equal(g.build(first(g,'architect').id,'house',28,48),undefined)
- const site=units(g,'house').find(e=>e.progress<1)
+ const g=createGame(),enemy=first(g,'tank',1),barracks=first(g,'barracks')
+ assert.equal(g.build(first(g,'architect').id,'barracks',28,48),undefined)
+ const site=units(g,'barracks').find(e=>e.progress<1)
  assert.ok(site)
- impact(g,enemy,house)
+ impact(g,enemy,barracks)
  g.step(2)
  impact(g,enemy,site)
  assert.ok(site.progress<1)
  const ids=()=>alerts(g).filter(e=>e.voice==='defiendan').map(e=>e.fromId)
- assert.deepEqual(ids(),[house.id,site.id])
+ assert.deepEqual(ids(),[barracks.id,site.id])
  g.step(12.7)
- impact(g,enemy,house)
- assert.deepEqual(ids(),[house.id,site.id])
+ impact(g,enemy,barracks)
+ assert.deepEqual(ids(),[barracks.id,site.id])
  g.step(.4)
- impact(g,enemy,house)
+ impact(g,enemy,barracks)
  impact(g,enemy,site)
- assert.deepEqual(ids(),[house.id,site.id,house.id])
+ assert.deepEqual(ids(),[barracks.id,site.id,barracks.id])
  g.step(2)
  impact(g,enemy,site)
- assert.deepEqual(ids(),[house.id,site.id,house.id,site.id])
+ assert.deepEqual(ids(),[barracks.id,site.id,barracks.id,site.id])
 })
 
 test('Dañar estructuras rivales no dispara una alerta propia',()=>{
@@ -477,8 +480,8 @@ test('El geólogo excava, conserva el avance guardado y deja reservas que los mi
  g.order([w.id],ore.x,ore.z,ore.id)
  until(g,()=>ore.amount<600)
  assert.equal(w.task,'gather')
- assert.ok(geo().nextSurvey>g.time)
- until(g,()=>finds().length===2,155)
+ // Sale enseguida a buscar la siguiente.
+ until(g,()=>finds().length===2,40)
  assert.equal(finds()[1].type,'crystal')
  assert.equal(finds()[1].amount,350)
 })
@@ -500,22 +503,22 @@ test('Detener cancela la excavación y una orden de movimiento reanuda la búsqu
  assert.equal(g.entities.some(v=>v.foundBy===0),false)
 })
 
-test('Tres vetas activas frenan la búsqueda y agotar una habilita otra',()=>{
+test('Seis vetas activas frenan la búsqueda y agotar una habilita otra',()=>{
  const g=createGame(),hq=first(g,'hq')
  const finds=()=>g.entities.filter(v=>v.foundBy===0)
  assert.equal(g.train(hq.id,'geologist'),undefined)
  const geo=()=>first(g,'geologist')
- for(let n=1;n<=3;n++){
+ for(let n=1;n<=6;n++){
   until(g,()=>finds().length===n)
   geo().nextSurvey=g.time
  }
  for(let i=0;i<350;i++)g.step(.05)
- assert.equal(finds().length,3)
- assert.equal(geo().task,'idle')
+ assert.equal(finds().length,6)
+ assert.equal(geo().task,'study','Con el tope completo ayuda a los mineros')
  const ore=finds()[0]
  ore.amount=.1
  g.order([first(g,'worker').id],ore.x,ore.z,ore.id)
  until(g,()=>!g.entities.includes(ore))
- until(g,()=>finds().length===3)
- assert.equal(finds().at(-1).type,'crystal')
+ until(g,()=>finds().length===6)
+ assert.equal(finds().at(-1).type,'metal')
 })

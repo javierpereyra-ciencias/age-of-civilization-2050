@@ -79,7 +79,7 @@ test('El impacto llega a los 12 s, arrasa la base y deja la capital a la mitad',
  assert.equal(hq.hp,hq.maxHp)
  run(g,1)
  assert.equal(hq.hp,hq.maxHp*(1-strikeRules.capital))
- assert.ok(!g.entities.some(e=>e.team===1&&e.type==='house'&&Math.hypot(e.x-hq.x,e.z-hq.z)<9))
+ assert.ok(!g.entities.some(e=>e.team===1&&e.type==='barracks'&&Math.hypot(e.x-hq.x,e.z-hq.z)<9))
  assert.equal(g.missiles.length,0)
  assert.equal(g.zones.length,1)
 })
@@ -124,16 +124,16 @@ test('También daña a las tropas propias y la radiación afecta a todos hasta d
 
 test('Dentro de la radiación no se construye, repara ni extrae',()=>{
  const {g,w}=ready({armed:false}),miner=first(g,'worker')
- const node=g.entities.find(e=>e.id===miner.target),house=first(g,'house')
- house.hp-=50
- g.zones.push({x:node.x,z:node.z,r:4,start:g.time,until:g.time+60},{x:house.x,z:house.z,r:4,start:g.time,until:g.time+60})
- assert.equal(g.canBuild(w.id,'solar',house.x+3,house.z),'Zona radiactiva')
- assert.match(g.order([w.id],house.x,house.z,house.id),/Zona radiactiva/)
+ const node=g.entities.find(e=>e.id===miner.target),barracks=first(g,'barracks')
+ barracks.hp-=50
+ g.zones.push({x:node.x,z:node.z,r:4,start:g.time,until:g.time+60},{x:barracks.x,z:barracks.z,r:4,start:g.time,until:g.time+60})
+ assert.equal(g.canBuild(w.id,'solar',barracks.x+3,barracks.z),'Zona radiactiva')
+ assert.match(g.order([w.id],barracks.x,barracks.z,barracks.id),/Zona radiactiva/)
  assert.match(g.order([miner.id],node.x,node.z,node.id),/Zona radiactiva/)
- const amount=node.amount,hp=house.hp
+ const amount=node.amount,hp=barracks.hp
  run(g,20)
  assert.equal(node.amount,amount)
- assert.equal(house.hp,hp)
+ assert.equal(barracks.hp,hp)
  assert.notEqual(miner.target,node.id)
 })
 
