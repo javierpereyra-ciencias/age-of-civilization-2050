@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {cordillera,delta} from './world.js'
+import {cordillera,delta,size} from './world.js'
 
 // Ruido de valores periódico. El período explícito evita costuras en el mapa.
 const hash=(i,j)=>{
@@ -113,24 +113,27 @@ export function boulderMaterial(detail){
   }
   return mat
 }
-export function groundMaterial(){
+export function groundMaterial(marks){
   const mat=new T.MeshLambertMaterial({vertexColors:true})
   if(cordillera)mat.defines={...mat.defines,PASO_ANDINO:1}
   if(delta)mat.defines={...mat.defines,PARANA:1}
   const detail=stoneMap()
   mat.userData.stone=detail
   const micro=meadowMap()
-  mat.addEventListener('dispose',()=>{detail.dispose();micro.dispose()})
+  mat.addEventListener('dispose',()=>{detail.dispose();micro.dispose();marks.map.dispose()})
   mat.onBeforeCompile=shader=>{
     shader.uniforms.biomeMap={value:detail}
     shader.uniforms.meadowMap={value:micro}
+    shader.uniforms.groundScars={value:marks.map}
+    shader.uniforms.soaked=marks.moisture
+    shader.uniforms.hasMarks=marks.enabled
     const vars='varying vec3 vSite; varying vec3 vLand;\n'
     shader.vertexShader=vars+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vSite=position;
       vLand=vec3(uv,normal.y);
     `)
-    shader.fragmentShader=vars+'uniform sampler2D biomeMap,meadowMap;\n'+shader.fragmentShader
+    shader.fragmentShader=vars+'uniform sampler2D biomeMap,meadowMap,groundScars; uniform float soaked,hasMarks;\n'+shader.fragmentShader
       .replace('#include <color_fragment>',`
         #include <color_fragment>
         vec2 valley=vSite.xz;
@@ -151,6 +154,13 @@ export function groundMaterial(){
         vec3 cliff=mix(vec3(.035,.037,.041),vec3(.315,.271,.231),
           smoothstep(.0,.24,cracks)*.74+wet*.6+dust*.56);
         cliff*=.8+.42*strata.g+grit*.41;
+        // Capas inclinadas quebradas por cárcavas que siguen la pendiente.
+        float bedding=elevation*.82+dot(valley,vec2(.12,-.071))+wet*1.13+strata.r*.34;
+        float seam=abs(fract(bedding)-.5);
+        float fissure=1.-smoothstep(.016,.062+fwidth(bedding),seam);
+        float gully=1.-smoothstep(.01,.091,abs(fine.r+wet*.28-.47));
+        cliff*=1.-(.29*fissure+.21*gully)*smoothstep(.04,.48,hills);
+        cliff+=vec3(.059,.035,.019)*smoothstep(.56,.75,strata.r)*(1.-gully);
         #ifdef PASO_ANDINO
           // Nieve acumulada en cornisas y canaletas, roca desnuda en paredones.
           float drift=wet*3.6+dust*2.9+strata.r*1.4;
@@ -159,7 +169,7 @@ export function groundMaterial(){
           cliff*=vec3(.78,.93,1.19);
         #endif
         vec4 thatch=texture2D(meadowMap,valley*.058+macro.r*.016);
-        vec4 sand=texture2D(meadowMap,valley*.116);
+        vec4 sand=texture2D(meadowMap,mat2(.092,.063,-.063,.092)*valley+macro.ba*.017);
         float blades=thatch.r-.5;
         float patchiness=thatch.b*.42+sand.b*.31+wet*.79+dust*.82;
         vec3 meadow=mix(diffuseColor.rgb,vec3(.365,.242,.073),smoothstep(.29,.68,patchiness)*.72);
@@ -186,6 +196,9 @@ export function groundMaterial(){
         float gravel=sand.g-.44;
         track*=.94+dust*.47+wet*.32+grit*.35+gravel*(.57+1.32*smoothstep(.6,1.08,dist))+(thatch.g-.46)*.51;
         track*=1.-.26*(1.-smoothstep(.011,.042,abs(lane-.15)))*thatch.b;
+        float split=abs(sand.b+wet*.42+dust*.28-.47);
+        float crack=(1.-smoothstep(.005,.03+fwidth(split),split))*smoothstep(.33,.69,thatch.b);
+        track*=1.-.47*crack-.14*thatch.b*max(0.,rut);
         meadow=mix(meadow,track,bed);
         float shore=1.-smoothstep(5.24,6.20,vLand.y+dust*.96+wet*.47+grit*.36);
         meadow=mix(meadow,vec3(.258,.217,.187)*(.83+grit*.68+dust+gravel*1.47+thatch.g-.44),shore);
@@ -194,14 +207,34 @@ export function groundMaterial(){
         #endif
         meadow*=.49+.51*smoothstep(-.43,.0,elevation);
         vec3 frost=vec3(.78,.884,.96)*(.97+dust*.4+wet*.35);
+        vec4 scars=hasMarks>.5?texture2D(groundScars,valley/${size.toFixed(1)}):vec4(0.);
+        float tread=scars.r*(1.-rock);
+        float basin=clamp(.16+.76*max(bed*rut,tread)+.55*scars.b+.25*shore,0.,1.);
+        float puddle=soaked*smoothstep(.38,.91,basin-wet*.78-dust*.57);
+        meadow=mix(meadow,vec3(.105,.071,.041)*(.83+gravel+grit*.39),tread*.86);
+        meadow*=1.-soaked*(.12+.16*bed)-.31*puddle;
+        cliff*=1.-.17*soaked;
         diffuseColor.rgb=max(vec3(.007),mix(mix(meadow,cliff,rock),frost,snow));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.034,.025,.019)*(.9+grit),scars.g);
+        diffuseColor.rgb*=1.-.68*scars.b;
+        diffuseColor.rgb+=vec3(.124,.082,.042)*scars.a*(.8+gravel);
       `)
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
         vec2 dv=mix(fine.ba-.5,strata.ba-.5,rock);
         dv+=(1.-rock)*(.77-.55*bed)*vec2(blades,gravel);
         vec3 dp=vec3(dv.x,0.,dv.y)*(.68+.58*rock-.62*snow);
-        normal=normalize(normal+mat3(viewMatrix)*dp);
+        // Relieve del borde y del fondo sin modificar el tránsito ni la puntería.
+        float relief=scars.a*.18-scars.b*.39-tread*.045;
+        vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+        vec3 r1=cross(dy,normal),r2=cross(normal,dx);
+        vec3 bevel=(r1*dFdx(relief)+r2*dFdy(relief))/max(.000001,abs(dot(dx,r1)));
+        normal=normalize(normal+mat3(viewMatrix)*dp*(1.-.72*puddle)-bevel);
+      `)
+      .replace('#include <opaque_fragment>',`
+        float glint=1.-max(0.,dot(normalize(vViewPosition),normal));
+        outgoingLight+=puddle*(.15+glint*glint)*vec3(.22,.29,.34)*min(1.,outgoingLight.g*7.);
+        #include <opaque_fragment>
       `)
   }
   return mat

@@ -1,9 +1,73 @@
 import * as T from 'three'
+import {size,shore} from './world.js'
+
+// Estrato bajo de niebla. El cauce y las islas quedan fijos, el vapor se desplaza.
+// El ruido periódico se hornea una vez, evitando ruido procedural por píxel.
+function banks(scene){
+ const N=256,values=new Float32Array(N*N)
+ let seed=179
+ for(const cells of [4,8,16,32,64]){
+  const grid=Float32Array.from({length:cells*cells},()=> (seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const get=(x,y)=>grid[(x%cells)+cells*(y%cells)]
+  const ease=x=>x*x*(3-2*x)
+  for(let i=0;i<values.length;i++){
+   const x=i%N*cells/N,y=Math.floor(i/N)*cells/N,a=Math.floor(x),b=Math.floor(y)
+   const u=ease(x-a),v=ease(y-b)
+   values[i]+=((get(a,b)*(1-u)+get(a+1,b)*u)*(1-v)+(get(a,b+1)*(1-u)+get(a+1,b+1)*u)*v)*128*(4/cells)
+  }
+ }
+ const map=new T.DataTexture(Uint8Array.from(values),N,N,T.RedFormat)
+ map.wrapS=map.wrapT=T.RepeatWrapping
+ map.magFilter=map.minFilter=T.LinearFilter
+ map.needsUpdate=true
+ const geo=new T.PlaneGeometry(size+60,size+60,96,96).rotateX(-Math.PI/2).translate(size/2,0,size/2)
+ const pos=geo.attributes.position
+ const water=Float32Array.from({length:pos.count},(_,i)=>1-T.MathUtils.smoothstep(shore(pos.getX(i),pos.getZ(i)),-2,10))
+ geo.setAttribute('bank',new T.BufferAttribute(water,1))
+ const uniforms={cloud:{value:map},offsetXZ:{value:new T.Vector2()},opacity:{value:0},lightLevel:{value:1}}
+ const layer=new T.Mesh(geo,new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,
+  vertexShader:`
+   attribute float bank;
+   varying vec2 point;
+   varying float density;
+   uniform vec2 offsetXZ;
+   void main(){
+    point=position.xz;
+    density=.42+.58*bank;
+    vec3 p=position;
+    p.y=.68+.48*bank+.31*sin(dot(point-offsetXZ,vec2(.27,.39)));
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+   }`,
+  fragmentShader:`
+   uniform sampler2D cloud;
+   uniform vec2 offsetXZ;
+   uniform float opacity,lightLevel;
+   varying vec2 point;
+   varying float density;
+   void main(){
+    float f=texture2D(cloud,(point-offsetXZ)*.019).r;
+    float g=texture2D(cloud,(point-offsetXZ*.68)*vec2(.043,.078)).r;
+    gl_FragColor=vec4(vec3(.72,.8,.87)*lightLevel,opacity*density*smoothstep(.34,.76,f*.67+g*.33));
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+   }`}))
+ layer.name='Bancos de niebla'
+ layer.visible=false
+ scene.add(layer)
+ return (sky,dt,day,heading)=>{
+  layer.visible=sky.fog>0
+  if(!layer.visible)return
+  uniforms.offsetXZ.value.addScaledVector(heading,dt*(.15+sky.wind*.94))
+  uniforms.opacity.value=.38*sky.fog
+  uniforms.lightLevel.value=.17+.83*day
+ }
+}
 
 // Lluvia en un solo lote. Cada gota es un segmento cuya posición envuelve al foco
 // de la cámara, así que no hay trabajo por gota en la CPU.
 const COUNT=3200,AREA=64,TOP=30
 export function weather(scene){
+ const mist=banks(scene)
  const seeds=new Float32Array(COUNT*6),tail=new Float32Array(COUNT*2)
  let n=18731
  const rand=()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296)
@@ -57,6 +121,7 @@ export function weather(scene){
    uniforms.fall.value=(uniforms.fall.value+dt*(.78+.25*sky.wind))%1000
    // La lluvia cae inclinada hacia donde sopla el viento.
    uniforms.heading.value.set(Math.cos(sky.heading||0),Math.sin(sky.heading||0))
+   mist(sky,dt,day,uniforms.heading.value)
    uniforms.drift.value.addScaledVector(uniforms.heading.value,dt*sky.wind*7.5)
    uniforms.slant.value=sky.wind*.53
    uniforms.center.value.set(focus.x,focus.z)

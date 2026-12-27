@@ -6,6 +6,11 @@ import {writeFile,mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
 const [map='valle',profile='realista',seconds='9']=process.argv.slice(2)
+// El cuarto argumento activa una comparación a nitidez fija con el HTML indicado.
+const version=process.argv[5]
+const folder=version?'output/fases/'+version:'output/fps'
+let seed=1974
+const random=()=>version?(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296:Math.random()
 globalThis.location={hash:'#'+map}
 const {createGame,defs}=await import('./sim.js')
 const {blocked,water,bases}=await import('./world.js')
@@ -26,7 +31,7 @@ function battle(){
    // Uno de cada tres cae como siempre. El resto resiste para sostener la carga.
    const hp=defs[type].hp*(i%3?12:1)
    save.entities.push({id:save.inner.counter++,type,team:team&&1+i%2,x,z,yaw:0,hp,maxHp:hp,progress:1,queue:[],
-    task:team?'attack':'idle',target:team?hq.id:null,path:[],cool:Math.random(),repath:0})
+    task:team?'attack':'idle',target:team?hq.id:null,path:[],cool:random(),repath:0})
   }
  }
  place(roster,0,bases[0].x+15)
@@ -34,33 +39,39 @@ function battle(){
  for(const t of save.teams.slice(1))t.wave=save.time+500
  return JSON.stringify({game:save,camera:{x:bases[0].x+15,z:bases[0].z,a:.55,d:39},groups:{}})
 }
-await mkdir('output/fps',{recursive:true})
+await mkdir(folder,{recursive:true})
 const browser=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required']})
 const results=[]
 try{
  for(const scene of ['calma','batalla']){
   const context=await browser.newContext({viewport:{width:1920,height:1080}}),page=await context.newPage()
   const errors=[]
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   page.on('pageerror',e=>errors.push(e.message))
-  await page.addInitScript(({key,value})=>{
+  await page.addInitScript(({key,value,fixed})=>{
    if(value)localStorage.setItem(key,value)
    // Costo de CPU del cuadro completo: simulación, interfaz y envío a la placa.
    const raf=requestAnimationFrame.bind(window)
    window.cpu=[]
-   window.requestAnimationFrame=cb=>raf(t=>{const a=performance.now();cb(t);window.cpu.push(performance.now()-a)})
+   let start=0,n=0
+   if(fixed){
+    let seed=2050
+    Math.random=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
+   }
+   window.requestAnimationFrame=cb=>raf(t=>{const a=performance.now();cb(fixed?(start||=t)+n++*1000/60:t);window.cpu.push(performance.now()-a)})
    window.nextFrame=()=>new Promise(raf)
-  },{key:'austral-partida-'+map,value:scene==='batalla'?battle():null})
-  await page.goto(new URL('./Jugar.html',import.meta.url).href+'?perfil='+profile+'#'+map)
+  },{fixed:!!version,key:'austral-partida-'+map,value:scene==='batalla'?battle():null})
+  await page.goto(new URL(version?'./output/fases/'+version+'.html':'./Jugar.html',import.meta.url).href+'?perfil='+profile+'#'+map)
   await page.click(scene==='batalla'?'#resume':'#start')
-  const data=await page.evaluate(async seconds=>{
+  const data=await page.evaluate(async ({seconds,fixed})=>{
    const state=()=>JSON.parse(render_game_to_text())
    const gl=document.querySelector('#world').getContext('webgl2'),ext=gl.getExtension('WEBGL_debug_renderer_info')
    // Incluye la adaptación de la nitidez, que tarda unos segundos en estabilizarse.
-   for(let i=0;i<420;i++)await nextFrame()
+   for(let i=0;i<(fixed?180:420);i++)await nextFrame()
    window.cpu.length=0
    const frames=[],from=await nextFrame()
    let last=from
-   while(last-from<seconds*1000){const t=await nextFrame();frames.push(t-last);last=t}
+   while(fixed?frames.length<seconds*60:last-from<seconds*1000){const t=await nextFrame();frames.push(t-last);last=t}
    const cpu=window.cpu.slice().sort((a,b)=>a-b),s=state()
    frames.sort((a,b)=>a-b)
    const at=(list,p)=>+list[Math.min(list.length-1,Math.floor(list.length*p))].toFixed(1)
@@ -68,9 +79,10 @@ try{
     lentos:+(100*frames.filter(f=>f>=33).length/frames.length).toFixed(1),cpuMediana:at(cpu,.5),cpuP95:at(cpu,.95),
     unidades:s.entities.filter(e=>e.team>=0&&['tank','soldier','gunner','heli','drone'].includes(e.type)).length,
     nitidez:s.sharpness,clima:s.weather.kind,hora:s.hour,modo:s.mode,gpu:gl.getParameter(ext.UNMASKED_RENDERER_WEBGL),lienzo:[gl.drawingBufferWidth,gl.drawingBufferHeight]}
-  },Number(seconds))
-  await page.screenshot({path:'output/fps/'+map+'-'+scene+'.jpg',quality:80,type:'jpeg'})
+  },{seconds:Number(seconds),fixed:!!version})
+  await page.screenshot({path:folder+'/'+map+'-'+scene+'.jpg',quality:80,type:'jpeg'})
   assert.deepEqual(errors,[])
+  if(version)assert.equal(data.nitidez,1)
   assert.equal(data.modo,'play')
   results.push({map,profile,scene,...data})
   const {gpu,lienzo,modo,...line}=data
@@ -78,5 +90,5 @@ try{
   await context.close()
  }
  console.log(results[0].gpu,results[0].lienzo.join('×'))
- await writeFile('output/fps/'+map+'-'+profile+'.json',JSON.stringify(results,null,1))
+ await writeFile(folder+'/'+map+'-'+profile+'.json',JSON.stringify(results,null,1))
 }finally{await browser.close()}

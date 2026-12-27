@@ -1,10 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createGame,defs} from './sim.js'
-import {river,bridge} from './world.js'
+import {river,bridge,water,halfWidth,waterSound} from './world.js'
 
 const list=(g,type,team=0)=>g.entities.filter(e=>e.team===team&&e.type===type)
 const first=(g,type,team=0)=>list(g,type,team)[0]
+test('El sonido del río se centra sobre el agua y sigue ambas márgenes del valle',()=>{
+  for(const z of [0,25,60,95,120]){
+    const center=river(z)
+    assert.deepEqual(waterSound(center,z),{x:center,z,calm:false})
+    for(const sign of [-1,1]){
+      const bank=center+sign*halfWidth(z)
+      const src=waterSound(bank+sign*3,z)
+      assert.ok(!src.calm&&water(src.x,src.z))
+      assert.ok(Math.hypot(src.x-bank-sign*3,src.z-z)<=3.01)
+      assert.ok(sign*(src.x-center)>0)
+    }
+  }
+})
+
 test('Extracción, obras, investigación, energía y producción',()=>{
   const g=createGame(),t=g.teams[0],w=first(g,'architect'),f=first(g,'factory')
   g.step(1)

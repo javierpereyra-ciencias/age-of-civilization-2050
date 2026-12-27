@@ -2,6 +2,7 @@ import {waterways} from './river.js'
 import {noise,groundMaterial,boulderMaterial} from './biomeGround.js'
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 import {canopy} from './biomeCanopy.js'
+import {groundMarks} from './groundMarks.js'
 import * as T from 'three'
 import {river,height,bridge,size,crossings,cordillera,bases,delta,shore,halfWidth} from './world.js'
 import {defs} from './sim.js'
@@ -33,6 +34,10 @@ function relief(x,z) {
   if(h<.06)return h
   const ridge=1-abs(2*noise(x*.32+folds,z*.26)-1)
   return max(.02,h+sat(h*.52)*((ridge-.56)*1.88+(noise(x*.82,z*.81)-.5)*.93))
+}
+function steep(x,z){
+  // Gradiente local en dos direcciones, sólo durante la siembra.
+  return hypot(relief(x+.5,z)-relief(x-.5,z),relief(x,z+.5)-relief(x,z-.5))
 }
 // Caminos de ripio que cruzan el valle entre los centros de población.
 function mountainRoads(){
@@ -81,7 +86,6 @@ export function terrain(scene,entities=[]) {
     scene.add(mesh)
     return mesh
   }
-  const flow=waterways(scene)
   const roots=[], leaves=canopy(randomGenerator(1835))
   const towns=entities.filter(e=>e.type==='hq')
   const portals=crossings.map(z=>({z,x:river(z)}))
@@ -141,6 +145,7 @@ export function terrain(scene,entities=[]) {
     for(let j=0;j<count;j++){
       const x=cx+range(-5,5),z=cz+range(-5,5),y=relief(x,z)
       if(bankAt(x,z)<(delta?9.6:5.6)||trail(x,z)<(cordillera?3.65:1.92)||y>2.85||y<-.1||!clear(x,z,1.6))continue
+      if(y>.1&&steep(x,z)>.91)continue
       if(roots.some(([a,b])=>(x-a)**2+(z-b)**2<1.04))continue
       const near=entities.some(e=>hypot(x-e.x,z-e.z)<10)
       if(rng()<.09)stone(x,y,z,range(.21,.65))
@@ -154,7 +159,9 @@ export function terrain(scene,entities=[]) {
     const n=range(1,4)
     for(let j=0;j<n;j++){
       const a=x+range(-.63,.63),b=z+range(-.63,.63)
-      tree(a,relief(a,b),b,range(.52,1.35),true)
+      const y=relief(a,b)
+      if(y>.1&&steep(a,b)>.76)continue
+      tree(a,y,b,range(.52,1.35),true)
     }
   }
   for(let i=0;i<(delta?230:880);i++){
@@ -182,7 +189,9 @@ export function terrain(scene,entities=[]) {
   stoneGeo.setAttribute('color',new T.Float32BufferAttribute(shades,3))
   stoneGeo.setIndex(stoneIdx)
   stoneGeo.computeVertexNormals()
-  const valleyMaterial=groundMaterial()
+  const flow=waterways(scene,roots)
+  const marks=groundMarks()
+  const valleyMaterial=groundMaterial(marks)
   const rocks=add(new T.Mesh(stoneGeo,boulderMaterial(valleyMaterial.userData.stone)),'Morrenas y cantos rodados')
 
   // Oclusión de contacto horneada con un índice espacial.
@@ -199,7 +208,8 @@ export function terrain(scene,entities=[]) {
     for(const delta of [-101,-100,-99,-1,0,1,99,100,101]){
       const neighbors=bins.get(k+delta)
       if(!neighbors)continue
-      for(const [a,b,r] of neighbors){
+      for(const [a,b,r,,,hidden] of neighbors){
+        if(hidden)continue
         const d=(x-a)**2+(z-b)**2
         ao*=.38+.62*sat(d/(r*r*1.81))
       }
@@ -209,7 +219,7 @@ export function terrain(scene,entities=[]) {
 
   // La malla comparte normales. En UV se interpolan las distancias al camino
   // y al eje del río para que el sombreador defina los bordes por píxel.
-  const coords=[],xyz=[],tints=[],uvs=[],idx=[]
+  const coords=[],xyz=[],tints=[],uvs=[],idx=[],baseTints=[]
   for(let i=-51;i<0;i+=3) coords.push(i)
   for(let i=0;i<=size;i+=.625) coords.push(i)
   for(let i=size+3;i<=size+51;i+=3) coords.push(i)
@@ -222,7 +232,9 @@ export function terrain(scene,entities=[]) {
     tint.lerp(color(0x394824),sat((noise(x*.126+5,z*.115)-.44)*1.36))
     if(cordillera)tint.lerp(color(0x587467),sat(.82-abs(x-river(z))*.023+.32*moisture))
     if(delta)tint.lerp(color(0x377633),sat(.56+moisture*.36))
-    tint.multiplyScalar(occlusion(x,z)*range(.89,1.12))
+    tint.multiplyScalar(range(.89,1.12))
+    baseTints.push(tint.r,tint.g,tint.b)
+    tint.multiplyScalar(occlusion(x,z))
     xyz.push(x,y-.022,z)
     tints.push(tint.r,tint.g,tint.b)
     uvs.push(min(6,roadDistance(x,z)),bankAt(x,z))
@@ -239,8 +251,24 @@ export function terrain(scene,entities=[]) {
   geo.setIndex(idx)
   geo.computeVertexNormals()
   add(new T.Mesh(geo,valleyMaterial),delta?'Delta del Paraná':cordillera?'Paso Cordillerano':'Valle cordillerano',false)
+  // Al despejar una parcela desaparecen también las sombras de contacto.
+  const natural=new Float32Array(baseTints)
+  function refreshShade(x,z,r){
+    const col=geo.attributes.color,p=geo.attributes.position
+    const lo=coords.findIndex(v=>v>=x-r),hi=coords.findLastIndex(v=>v<=x+r)
+    for(let j=0;j<width;j++){
+      if(abs(coords[j]-z)>r)continue
+      for(let i=lo;i<=hi;i++){
+        const k=j*width+i,l=occlusion(p.getX(k),p.getZ(k))
+        col.setXYZ(k,l*natural[k*3],l*natural[k*3+1],l*natural[k*3+2])
+      }
+      col.addUpdateRange((j*width+lo)*3,(hi-lo+1)*3)
+    }
+    col.needsUpdate=true
+  }
 
   // Los claros, las zonas bajas y las orillas reciben especies diferentes.
+  const herbStart=leaves.count()
   const herbs=delta?[0x639430,0x9cae4e,0x6ea84a,0x617d27,0x587432]:[0x746c29,0xadb048,0xce9844,0x697027,0x666928,0xc3ab65]
   for(let i=0;i<(delta?7500:6450);i++){
     let a=range(0,size),b=range(0,size)
@@ -262,27 +290,36 @@ export function terrain(scene,entities=[]) {
   const attributes=[rocks.geometry.attributes.position,trees.geometry.attributes.position]
   let nextCheck=0
   const cleared=new WeakSet()
-  const update=(time,live=entities,day=1,wind=.35)=>{
-    flow(time,day)
+  const update=(time,live=entities,day=1,wind=.35,rain=0,simTime=time,profile='realista')=>{
+    flow(time,day,rain)
+    marks.update(simTime,live,rain,profile)
     leaves.breeze.value=time
     leaves.gale.value=1+1.7*Math.max(0,wind-.35)
+    leaves.damp.value=marks.moisture.value
     if(time<nextCheck&&time>=nextCheck-.4)return
     nextCheck=time+.4
     for(const e of live){
       const d=defs[e.type]
       if(!d||d.unit||cleared.has(e))continue
       cleared.add(e)
+      let affected=0
       for(const root of roots){
         const [x,z,r,start,end,hidden,kind]=root
         if(hidden||(x-e.x)**2+(z-e.z)**2>(d.radius+r)**2)continue
         root[5]=true
+        if(!kind||start<herbStart)affected=max(affected,d.radius+r*2.36+.2)
+        if(start===end)continue
         const attr=attributes[kind]
         for(let i=start;i<end;i++)attr.setY(i,-6)
         attr.addUpdateRange(start*3,(end-start)*3)
         attr.needsUpdate=true
       }
+      if(affected)refreshShade(e.x,e.z,affected)
     }
   }
   update.setBridges=flow.setBridges
+  update.impact=marks.impact
+  update.resetMarks=marks.reset
+  update.marks=marks
   return update
 }

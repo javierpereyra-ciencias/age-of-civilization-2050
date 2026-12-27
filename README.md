@@ -8,7 +8,11 @@
 
 La versión HTML funciona en Chrome o Edge de escritorio con WebGL 2 y aceleración gráfica. Incluye el juego, las fuentes y las licencias. Funciona sin instalar Node, iniciar un servidor o conectarse a internet. Se juega con teclado y mouse o con los dedos. La cámara inicial recorre el escenario elegido mientras elegís si iniciar o consultar la ayuda.
 
-Esta edición experimental inicia en **Realista**. Pulsá **P** y hacé clic en **Gráficos** para alternar entre Realista, Cinematográfico y Rendimiento. Volvé a pulsar P para jugar. Para una GPU integrada empezá con 1280 × 720. El sonido se activa al iniciar y podés silenciarlo con el parlante.
+En escritorio, esta edición experimental inicia en **Realista**. Pulsá **P** y hacé clic en **Gráficos** para alternar entre Realista, Cinematográfico y Rendimiento. Volvé a pulsar P para jugar. El sonido se activa al iniciar y podés silenciarlo con el parlante.
+
+Realista y Cinematográfico mantienen la nitidez del perfil durante las batallas. Rendimiento ajusta automáticamente la resolución. Para habilitar ese ajuste en cualquier perfil podés abrir `Jugar.html?nitidez=adaptativa` desde el navegador.
+
+El suelo oscurece con la lluvia y tarda en secarse. Los blindados dejan huellas y los impactos dejan quemaduras y cráteres. Son marcas visuales temporales que desaparecen al recuperar la partida. Los cráteres no alteran el camino de las unidades.
 
 Abrí [el comparador local](comparativa/index.html) para contrastar las imágenes conceptuales con el juego o elegir Original y Realista en los desplegables. Consultá [Computación gráfica](COMPUTACION_GRAFICA.md) para estudiar el motor. El ZIP histórico Age-of-Civilization-2050.zip del repositorio pertenece a la primera etapa.
 
@@ -100,6 +104,8 @@ Pulsá **G**, elegí la defensa y hacé clic en terreno libre. El círculo de al
 
 ## Paracaidistas rivales
 
+El viento desplaza a los paracaidistas durante los seis segundos de descenso. Si una construcción o una nube radiactiva ocupa el punto previsto, buscan terreno libre cerca al saltar y al aterrizar.
+
 Un rival con Aeronáutica manda un avión de transporte sobre tu ciudad. Un aviso anuncia su salida y el minimapa lo marca con un aro blanco.
 
 - **Caen en puntos distintos y elegidos.** Buscan edificios separados y lugares que ninguna torre, torreta ni la capital alcance. Si no queda ningún hueco, saltan donde haya menos defensas.
@@ -117,7 +123,8 @@ El ingeniero (**G**) entierra minas por 40 de metal y 10 de cristal. Cada una ll
 - **Daño:** 170 al blindado que la pisa, que tiene 260 de vida, y la mitad a otros blindados enemigos a menos de 2,2. No dañan edificios ni infantería.
 - **No frenan el paso.** Conviene enterrarlas en los puentes de acceso, fuera de la calzada, y en los caminos a tu capital.
 - **Los rivales también las usan.** Si juntás cinco blindados o más, cada uno entierra hasta 4 en Normal y 8 en Difícil durante toda la partida (3 y 6 a la vez), sobre el camino a su capital. En Tranquila no las usan.
-- **Cómo pasar un campo minado.** Las minas rivales no se ven. Las descubre cualquier unidad que no sea un blindado, a 6 de distancia. Mandá un soldado o un helicóptero adelante y después atacalas con un clic o rodealas.
+- **Cómo pasar un campo minado.** Mandá un soldado o un helicóptero adelante. Cualquier unidad salvo un blindado descubre las minas rivales a menos de 6 de distancia. Seleccioná al ingeniero con **G** y hacé clic sobre una mina descubierta. Desactivarla lleva 3 segundos desde que llega. Si le das otra orden, se interrumpe el trabajo. También podés atacarla o rodearla.
+- Si el constructor encuentra una mina oculta en la obra, recuperás los materiales y la mina queda señalada.
 
 ## Mineros, geólogos, arquitectos e ingenieros
 
@@ -206,11 +213,11 @@ Las barras sobre las unidades y edificios muestran vida en el color de cada equi
 4. Seleccioná el silo y pulsá **Armar misil** (400 y 300, 90 s con energía completa). Mientras se arma consume 60 MW.
 5. Pulsá **Lanzar** y hacé clic en el blanco, o clic derecho en el minimapa. Esc o clic derecho en el terreno cancelan antes de lanzar.
 
-El misil llega a cualquier punto en 12 segundos. El círculo rojo muestra la destrucción (radio 9) y el verde, la radiación (radio 11).
+El misil llega a cualquier punto en 12 segundos. El daño dentro del círculo rojo disminuye desde 1200 en el centro hasta unos 480 justo antes del borde, a 9 de distancia. El círculo verde marca la radiación inicial en un radio de 11. El arco exterior indica cuánto tiempo queda.
 
 **Tiene consecuencias:**
 
-- **No distingue bandos.** También destruye tus tropas y edificios.
+- **No distingue bandos.** También daña a tus tropas y edificios.
 - **La capital resiste.** Pierde como máximo la mitad de su vida total y el misil nunca la remata.
 - **Deja radiación durante 2 minutos.** Toda unidad que esté adentro, terrestre o aérea, pierde un 3 % de su vida máxima por segundo. No se puede construir, reparar ni extraer.
 - **El viento mueve la nube.** En 2 minutos recorre entre 9 y 17: con viento fuerte avanza casi el triple de rápido que con el cielo despejado. Lo que deja atrás se libera y lo que alcanza se contamina, también en tu ciudad. Al elegir el blanco, la flecha y el segundo borde verde muestran hasta dónde llegaría con el viento de ese momento. Es una orientación: el viento cambia de fuerza y gira de a poco.
@@ -246,9 +253,9 @@ Seleccioná uno o más blindados y pulsá **Humo** (C). Sale una nube de 4,2 de 
 
 ## Explosiones y restos
 
-**Los morteros, RPG, minas y misiles hacen volar a los que matan:** los soldados salen despedidos, los camiones giran en el aire y los blindados apenas se levantan y se dan vuelta. Un disparo común no los mueve.
+**Los blindados quedan apoyados en el suelo al explotar.** Un impacto de mortero, RPG, mina o misil puede lanzar y volcar al vehículo minero. Los soldados también pueden salir despedidos. Un disparo común no los mueve.
 
-Cuando se destruyen vehículos, defensas o edificios, arden, largan humo negro, después un hilo gris, y queda el casco quemado hasta desaparecer a los 14 segundos. Las lanchas se hunden y los puentes dejan escombros en ambas orillas. Si cae un artillero con el mortero desplegado, arde el arma. Los impactos de mortero en tierra también dejan una llamarada breve. El fuego es visual, sin daño adicional ni obstáculos para las unidades.
+Tras la explosión, los restos arden hasta los 5,7 segundos desde el impacto. Al apagarse las llamas cesa el crepitar. El humo negro se aclara y se disipa hacia los 13 segundos. El casco desaparece a los 14 segundos. Las lanchas se hunden y los puentes dejan escombros en ambas orillas. Si cae un artillero con el mortero desplegado, arde el arma. Los impactos de mortero en tierra también dejan una llamarada breve. El fuego es visual, sin daño adicional ni obstáculos para las unidades.
 
 ## Controles
 
@@ -291,6 +298,7 @@ node seguridad-check.mjs
 node mortero-check.mjs
 node misil-check.mjs
 node mina-check.mjs
+node materiales-check.mjs
 node limpieza-check.mjs
 node fps.mjs valle realista
 node dialogo-check.mjs
@@ -304,7 +312,9 @@ El servidor de desarrollo muestra la dirección en la terminal. Usá otra termin
 Consultá [la documentación técnica](TECNICA.md) y [el informe de pruebas](PRUEBAS.md).
 
 ### Sonido 3D
-Cada arma suena distinto: fusil, ametralladora del centro cívico, torreta, torre, cañón del blindado, mortero con silbido de caída, helicóptero y dron.
+Hay nueve sonidos de armas con muestras generadas con Sound y mezcladas para el juego. Se distinguen fusil, ametralladora del centro cívico, torreta, antiaérea, cañón del blindado, mortero, helicóptero, dron y RPG. También tienen muestras propias las explosiones, las minas, los impactos y el agua. El HTML incluye todos los efectos.
+
+El cauce se escucha al acercar la cámara a la costa. El volumen y la posición se calculan desde la orilla más cercana, incluidas las islas. Sobre el agua la corriente queda centrada. Tiene un canal reservado aunque haya muchos vehículos cerca.
 
 Con auriculares estéreo, iniciá la partida y dejá el helicóptero a un costado de la pantalla. Girá con Q o E hasta que pase al otro lado y escuchá cómo se desplaza el rotor. Acercá y alejá con la rueda para comparar volumen y claridad. Hacé clic en el río en el minimapa para escuchar la corriente. El parlante silencia toda la mezcla. La pausa detiene los sonidos del mapa.
 

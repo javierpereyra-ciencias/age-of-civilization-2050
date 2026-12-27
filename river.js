@@ -16,10 +16,31 @@ function createMirror(surface){
     for(let j=0;j<=5;j++)area.expandByPoint(new T.Vector3(river(z+j),waterLevel,z+j))
     reaches.push(area.expandByVector(new T.Vector3(delta?width/2:5,.04,.03)))
   }
-  return {surface,reaches,cam:new T.PerspectiveCamera(),frustum:new T.Frustum(),
+  return {surface,reaches,cam:new T.PerspectiveCamera(),frustum:new T.Frustum(),corner:new T.Vector3(),
     vp:new T.Matrix4(),eye:new T.Vector3(),look:new T.Vector3(),plane:new T.Plane(),
     clip:new T.Vector4(),farCorner:new T.Vector4(),hidden:[],last:-Infinity,
     reflection:{value:null},project:{value:new T.Matrix4()},enabled:{value:0}}
+}
+
+// Cubrir sólo la parte de la captura donde puede muestrearse el río.
+// El margen absorbe distorsión de olas y reproyección entre capturas.
+function mirrorBounds(m,w,h){
+  let x0=1,y0=1,x1=-1,y1=-1
+  const p=m.corner
+  for(const box of m.reaches){
+    if(!m.frustum.intersectsBox(box))continue
+    for(let i=0;i<8;i++){
+      p.set(i&1?box.min.x:box.max.x,i&2?box.min.y:box.max.y,i&4?box.min.z:box.max.z)
+      p.applyMatrix4(m.project.value)
+      x0=Math.min(x0,p.x);x1=Math.max(x1,p.x)
+      y0=Math.min(y0,p.y);y1=Math.max(y1,p.y)
+    }
+  }
+  const lo=(v,n)=>Math.max(0,Math.floor((v*.5+.42)*n))
+  const hi=(v,n)=>Math.min(n,Math.ceil((v*.5+.58)*n))
+  const x=lo(x0,w),y=lo(y0,h),a=hi(x1,w),b=hi(y1,h)
+  m.rt.scissorTest=a>x&&b>y&&(a-x)*(b-y)<w*h*.93
+  if(m.rt.scissorTest)m.rt.scissor.set(x,y,a-x,b-y)
 }
 
 // Cámara especular con plano cercano oblicuo. La textura conserva la matriz
@@ -72,6 +93,7 @@ export function reflectRiver(renderer,scene,cam,profile,t){
   e[2]=plane.x;e[6]=plane.y;e[10]=plane.z+1;e[14]=plane.w
   mirror.projectionMatrixInverse.copy(projection).invert()
   m.project.value.multiplyMatrices(projection,mirror.matrixWorldInverse)
+  mirrorBounds(m,w,h)
   const target=renderer.getRenderTarget(),shadows=renderer.shadowMap
   const background=scene.background,alpha=renderer.getClearAlpha()
   const pending=shadows.needsUpdate,auto=shadows.autoUpdate
@@ -171,7 +193,7 @@ function gravel(){
   return map
 }
 
-function water(scene,field,clock,day,bridgeZ){
+function water(scene,field,clock,day,bridgeZ,roots,rain){
   const g=new T.PlaneGeometry(width,reach,delta?56:12,2*reach)
   const p=g.attributes.position
   for(let i=0;i<p.count;i++){
@@ -180,6 +202,20 @@ function water(scene,field,clock,day,bridgeZ){
     if(delta)g.attributes.uv.setY(i,4.6+shore(p.getX(i),z))
   }
   g.computeVertexNormals()
+  // La estela de cada roca se hornea sobre la cuadrícula, sin iterar
+  // por las piedras en el sombreador ni agregar transparencias.
+  const wake=new Float32Array(p.count),columns=g.parameters.widthSegments+1
+  for(const [x,z,r,,,,kind] of roots){
+    if(kind||r<.19||Math.abs(shore(x,z))>r+.58)continue
+    const start=Math.max(0,Math.floor(2*(z+51-r-.63)))
+    const end=Math.min(reach*2,Math.ceil(2*(z+51+r*3+.87)))
+    for(let i=start*columns;i<(end+1)*columns;i++){
+      const dz=p.getZ(i)-z,dx=p.getX(i)-x
+      const power=1-(dx/(r+.62))**2-((dz-.32)/(dz>0?3*r+.61:r+.71))**2
+      wake[i]=Math.max(wake[i],power*Math.min(1,r*2.1))
+    }
+  }
+  g.setAttribute('wake',new T.BufferAttribute(wake,1))
   const mat=new T.MeshPhysicalMaterial({roughness:.137,ior:1.333,metalness:0})
   const stones=gravel()
   const surface=new T.Mesh(g,mat)
@@ -193,15 +229,17 @@ function water(scene,field,clock,day,bridgeZ){
   mat.onBeforeCompile=s=>{
     s.uniforms.riverClock=clock
     s.uniforms.riverDay=day
+    s.uniforms.riverRain=rain
     s.uniforms.bridgeZ=bridgeZ
     s.uniforms.flowMap={value:field}
     s.uniforms.stones={value:stones}
     s.uniforms.reflectionMap=mirror.reflection
     s.uniforms.reflectionVP=mirror.project
     s.uniforms.reflectStrength=mirror.enabled
-    const base='uniform float riverClock; varying vec3 stream; varying vec4 reflectionUV; uniform mat4 reflectionVP; uniform vec3 bridgeZ;\n'
-    s.vertexShader=base+s.vertexShader.replace('#include <begin_vertex>',`
+    const base='uniform float riverClock,riverRain; varying float turbulence; varying vec3 stream; varying vec4 reflectionUV; uniform mat4 reflectionVP; uniform vec3 bridgeZ;\n'
+    s.vertexShader='attribute float wake;\n'+base+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
+      turbulence=wake;
       stream=vec3((uv.x-.5)*${width.toFixed(1)},position.z,uv.y);
       reflectionUV=reflectionVP*vec4(position,1.);
       transformed.y+=.021*sin(stream.x*2.7+stream.y*3.2-riverClock*2.2)
@@ -216,9 +254,10 @@ function water(scene,field,clock,day,bridgeZ){
       vec4 flecks=texture2D(flowMap,q*vec2(.4,.16)-vec2(0.,.103)*t+.025*crossFlow.rg);
       vec4 grain=texture2D(flowMap,vec2(.59*q.x+.24*q.y,.92*q.y-.18*q.x)-vec2(.11,.47)*t);
       vec2 ripple=.38*(swell.rg-.5)+.26*(crossFlow.gr-.5)+.24*(flecks.rg-.5)+.18*(grain.rg-.5);
+      ripple+=riverRain*.13*(grain.gr-.5)+turbulence*.29*(flecks.rg-.5);
       float bank=${delta?'stream.z':'abs(q.x)'}+.39*(swell.b-.5)+.14*(crossFlow.b-.5);
       float shallows=smoothstep(1.4,4.5,bank);
-      float depth=clamp(4.54-bank,.0,3.5);
+      float depth=clamp((4.54-bank)*(.92+.29*swell.b)-.56*turbulence,.0,3.5);
       vec3 transmittance=exp(-depth*vec3(1.5,.91,.98));
       float stone=texture2D(stones,(q+.16*ripple)*.146).r;
       vec3 bed=vec3(.48,.55,.39)*stone*(.68+.82*grain.b);
@@ -228,9 +267,10 @@ function water(scene,field,clock,day,bridgeZ){
       float foam=(1.-smoothstep(.003,.046,crest))*smoothstep(.41,.86,grain.b+.36*(flecks.a-.5));
       foam+=smoothstep(3.97,4.63,bank)*smoothstep(.60,.78,.45*crossFlow.b+.55*grain.b);
       foam*=.35+.72*smoothstep(0.,1.3,depth);
+      foam+=turbulence*smoothstep(.36,.74,.52*grain.b+.32*flecks.b+.16*grain.a)*1.26;
       diffuseColor.rgb=mix(body,vec3(.51,.62,.67),min(.91,foam)*(.29+.93*grain.a));
     `).replace('#include <roughnessmap_fragment>',`
-      float roughnessFactor=roughness+foam*.42;
+      float roughnessFactor=min(.98,roughness+foam*.42+riverRain*.084);
     `).replace('#include <normal_fragment_maps>',`
       normal=normalize(normal+mat3(viewMatrix)*vec3(ripple.x,0.,ripple.y));
     `).replace('#include <opaque_fragment>',`
@@ -243,7 +283,7 @@ function water(scene,field,clock,day,bridgeZ){
       float fade=reflectStrength*smoothstep(.0,.057,min(rim.x,rim.y));
       float fresnel=.31+.67*pow(1.-clamp(dot(normalize(vViewPosition),normal),.0,1.),4.);
       vec4 mirrorRadiance=texture2D(reflectionMap,uvMirror);
-      float reflectAmount=fade*(1.-.84*min(foam,1.))*(1.-.66*shallows);
+      float reflectAmount=fade*(1.-.84*min(foam,1.))*(1.-.66*shallows)*(1.-.19*riverRain);
       // El cielo ya llega por el entorno HDR. El alfa sólo mide geometría.
       outgoingLight+=(mirrorRadiance.rgb-outgoingLight*mirrorRadiance.a)*reflectAmount*fresnel;
       vec3 reflected=transpose(mat3(viewMatrix))*reflect(-normalize(vViewPosition),normal);
@@ -396,13 +436,14 @@ function bridges(scene,field,day){
   return {bulbs,parts}
 }
 
-export function waterways(scene){
-  const field=flowField(),clock={value:0},day={value:1}
+export function waterways(scene,roots=[]){
+  const field=flowField(),clock={value:0},day={value:1},rain={value:0}
   const bridgeZ={value:new T.Vector3(north,middle,south)}
-  water(scene,field,clock,day,bridgeZ)
+  water(scene,field,clock,day,bridgeZ,roots,rain)
   const {bulbs,parts}=bridges(scene,field,day)
-  const update=(time,sun=1)=>{
+  const update=(time,sun=1,precipitation=0)=>{
     clock.value=time
+    rain.value=precipitation
     day.value=sun
     bulbs.color.setScalar(.52+(1-sun)*3.2)
   }

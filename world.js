@@ -18,6 +18,38 @@ export function shore(x,z){
  return Math.max(bank,island)
 }
 export const water=(x,z)=>shore(x,z)<0
+// Fuente espacial del cauce. Sobre el agua queda centrada aunque el eje
+// del río pase por una isla. En tierra se busca la costa más próxima.
+export function waterSound(x,z){
+ z=Math.max(0,Math.min(size,z))
+ if(water(x,z))return {x,z,calm:delta}
+ let best=Infinity,bx=x,bz=z
+ const inset=.001
+ function section(v){
+  if(v<0||v>size)return
+  const center=river(v),width=halfWidth(v)-inset
+  let u=Math.max(center-width,Math.min(center+width,x))
+  if(delta){
+   // Semiancho de la sección de la isla elíptica que usa shore().
+   const dz=(Math.abs(v-80)-28)/14
+   if(Math.abs(dz)<=1){
+    const radius=9*Math.sqrt(1-dz*dz)+inset
+    if(Math.abs(u-80)<radius)u=80+(u<80?-radius:radius)
+   }
+  }
+  const d=(x-u)**2+(z-v)**2
+  if(d<best){best=d;bx=u;bz=v}
+ }
+ section(z)
+ // Descartar los cortes cuyo desplazamiento longitudinal ya supera
+ // la mejor distancia. Refinar para que el paneo no avance a saltos.
+ for(let d=1;d<=size&&d*d<best;d++){section(z-d);section(z+d)}
+ for(let step=.5;step>.001;step*=.5){
+  const mid=bz
+  section(mid-step);section(mid+step)
+ }
+ return {x:bx,z:bz,calm:delta}
+}
 const peaks=delta?[[3,15,8],[3,121,7],[155,8,7],[155,93,6],[156,154,8]]:cordillera?[
  [54,50,14],[45,49,9],[60,55,8],[108,55,12],[103,49,8],
  [54,110,14],[45,111,9],[60,105,8],[108,105,12],[103,111,8],

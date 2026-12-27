@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 
 globalThis.location={hash:'#delta'}
 const {createGame,defs,infantry}=await import('./sim.js')
-const {delta,water,river,halfWidth,blocked,crossings}=await import('./world.js')
+const {delta,water,river,halfWidth,blocked,crossings,waterSound}=await import('./world.js')
 const units=(g,type,team=0)=>g.entities.filter(e=>e.team===team&&e.type===type)
 const first=(g,type,team)=>units(g,type,team)[0]
 const squad=g=>g.entities.filter(e=>!e.team&&infantry.includes(e.type))
@@ -16,6 +16,24 @@ function until(g,condition,seconds,check=()=>{}){
  }
  assert.ok(condition(),'No se cumplió '+condition+' en '+seconds+' s')
 }
+
+test('El ambiente del Delta sigue los canales, las dos costas y ambas islas',()=>{
+ for(const z of [52,80,108]){
+  for(const sign of [-1,1]){
+   const bank=river(z)+sign*halfWidth(z),x=bank-sign*.1
+   assert.deepEqual(waterSound(x,z),{x,z,calm:true})
+   const source=waterSound(bank+sign*2,z)
+   assert.ok(source.calm&&water(source.x,source.z))
+   assert.ok(Math.hypot(source.x-bank-sign*2,source.z-z)<=2.01)
+  }
+  if(z===80)continue
+  for(const [x,v,limit] of [[80,z,9.01],[72,z,1.01],[88,z,1.01],[80,z+13,1.01],[80,z-13,1.01]]){
+   const source=waterSound(x,v)
+   assert.ok(source.calm&&water(source.x,source.z))
+   assert.ok(Math.hypot(source.x-x,source.z-v)<=limit)
+  }
+ }
+})
 
 test('Delta tiene dos islas rodeadas de agua, tres puentes y lanchas de reemplazo',()=>{
  const g=createGame(),team=g.teams[0]

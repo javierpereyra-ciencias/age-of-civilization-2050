@@ -317,3 +317,16 @@ Oficios y clima. El obrero pasa a minero (solo extrae). El arquitecto construye 
 Claridad y táctil. Artillero, panel de reclutamiento con faltantes (needs/recruit en sim.js), lista de objetivos (targets.js), control táctil en main.js y pantallas chicas en style.css. route() comparaba mal las esquinas y una unidad sobre el borde de un edificio quedaba inmóvil para siempre. También quedaba parado un minero a centímetros del yacimiento. Con ambos arreglos y el ejército rival en tope 10 y oleadas de hasta 7, el asalto simulado gana 20/24 (tanques 8, mixto 7, energía 5); antes 17/24. El usuario probó las dos vistas y eligió la despejada (clase clean en index.html): evitar carteles nuevos. Pendiente probar en teléfonos físicos.
 
 Inicio directo y mineros. Se quitaron la pantalla para entrar y el control de música de la portada: suena siempre ahí y se apaga al empezar. El camión desapareció del juego; en Reclutar su lugar lo ocupa el minero, que trabaja solo (seekOre en sim.js). Las partidas viejas con camiones se convierten al cargar. Las lanchas del Delta siguen igual. Jugar.html y publicar regenerados. Pasaron 78 pruebas de simulación.
+
+## Ocho fases gráficas en realistic-graphics · 27/12/2026
+
+Implementación local sobre 8d71f7c. Se regeneraron Jugar.html y publicar/index.html. Ver INFORME-GRAFICOS.md y output/fases/index.html. Pasaron 152 pruebas de Node y 22 guiones de navegador durante la integración. La prueba de desminado ahora exige la confirmación de éxito para excluir detonaciones causadas por la escolta. El perfil Realista conserva su nitidez y la batalla nocturna de estrés sigue por debajo de 60 FPS. Queda medir sesiones prolongadas y móviles físicos. No sobrescribir las pruebas anteriores de rendimiento/ ni el ZIP histórico.
+
+## Combate, incendio y corriente · 27/12/2026
+
+Blindados inmóviles al detonar. Solo el minero sale despedido entre los vehículos de tierra. El crepitar sigue a las llamas desde 0,18 hasta 5,7 s tras el impacto. La columna pasa a gris y desaparece hacia 13 s. El humo táctico mantiene su duración de juego original.
+
+Se añadieron 13 WAV mono PCM16 a 24 kHz en sonidos/ con tomas de Sound, mezcladas y ecualizadas para el juego. Se empaquetan con Vite y se ubican en estéreo según la cámara. Los originales y el script local de edición están en output/sonidos. La muestra Austral-estereo.wav se renderizó con el mezclador real en OfflineAudioContext. Incluye las nueve armas, una destrucción, fuego y una aproximación al agua. El cauce tiene un espacio propio y busca la orilla más cercana, incluidas las islas del Delta.
+
+Pasaron las 157 pruebas de npm test, explosiones-check, fuego-check, incendios-check, check, radio-check, delta-check y seguridad-check. Se revisaron la secuencia de destrucción, el estado del cliente Playwright y la mezcla de audio. Los tonos de la interfaz se conservan. El HTML funciona sin conexión.
+audio-check.mjs pasó también con 14 motores próximos y el cauce reservado. Medición Realista de esta compilación con nitidez 1 en el Valle (output/fases/sonido) de 59,9 FPS en calma y 48,3 FPS en batalla.

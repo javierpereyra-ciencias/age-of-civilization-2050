@@ -1,3 +1,5 @@
+import {plantSurface} from './archSurface.js'
+import {fleet} from './fleet.js'
 import {reflectRiver} from './river.js'
 import * as T from 'three'
 import {probeField} from './probes.js'
@@ -21,6 +23,7 @@ export function createView(g){
  const canvas=document.querySelector('#world'),mini=document.querySelector('#mini')
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
  const study=new URLSearchParams(location.search).get('perfil')
+ const adaptive=new URLSearchParams(location.search).get('nitidez')==='adaptativa'
  let profile=profiles.find(p=>p.id===study)||profiles[matchMedia('(pointer:coarse)').matches?0:1]
  const neutral=study==='neutro'
  const post=optics(renderer)
@@ -29,6 +32,7 @@ export function createView(g){
  renderer.shadowMap.type=T.PCFShadowMap
  renderer.shadowMap.autoUpdate=false
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(39,1,.3,240)
+ const vehicles=fleet(scene)
  const debris=wrecks(scene),climate=weather(scene),shells=mortars(scene),bodies=fallen(scene),nukes=missiles(scene),screens=smokes(scene)
  // Minas sin descubrir y tropas rivales tapadas por el humo: no se dibujan ni se pueden elegir.
  const unseen=e=>hidden(e)||g.concealed(e)
@@ -45,7 +49,7 @@ export function createView(g){
  scene.add(sky,sun,sun.target)
  if(post.canHDR)scene.environment=environment(renderer)
  const temp=new T.Color(),dir=new T.Vector3()
- const update=terrain(scene,g.entities),urban=district(scene,g.entities),steam=industry(scene),field=probeField(scene,urban.sources,study!=='sinSondas')
+ const update=terrain(scene,g.entities),urban=district(scene,g.entities,update.marks),steam=industry(scene),field=probeField(scene,urban.sources,study!=='sinSondas')
  const focus={x:29,z:bases[0].z,a:.55,d:39}
  const items=new Map(),ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0)
  const layer=document.querySelector('#bars'),visibleBars=[],placed=[],anchor=new T.Vector3()
@@ -129,6 +133,21 @@ export function createView(g){
  }
  const soil=new T.DodecahedronGeometry(1),earth=new T.MeshStandardMaterial({color:0x945b36,flatShading:true})
  const effects=[],holo=new T.MeshBasicMaterial({color:0x55ffbc,transparent:true,opacity:.55})
+ const flashes=[],lines=[]
+ function muzzle(color){
+  const o=flashes.pop()||new T.Mesh(flashGeo,new T.MeshBasicMaterial({transparent:true}))
+  o.material.color.setHex(color)
+  o.material.opacity=1
+  o.scale.setScalar(1)
+  return o
+ }
+ function recycle(o){
+  scene.remove(o)
+  if(o.geometry===flashGeo&&flashes.length<128)return flashes.push(o)
+  if(o.isLine&&lines.length<128)return lines.push(o)
+  o.material.dispose()
+  if(o.geometry!==ringGeo&&o.geometry!==flashGeo)o.geometry.dispose()
+ }
  let ghost,shadowTime=-1,clock=0
  const sparks=new T.BufferGeometry()
  const pts=new T.BufferAttribute(new Float32Array(64*3*3*3),3)
@@ -142,6 +161,7 @@ export function createView(g){
   return o
  }
  function effect(e,start=clock){
+  update.impact(e)
   let o,duration=.6
   const c=colors[e.team]||colors[0]
   if(e.type==='jump'||e.type==='airdrop'||e.type==='landed')return
@@ -149,7 +169,7 @@ export function createView(g){
    // El cohete sale casi recto, con estela, y estalla contra el edificio.
    const d=Math.max(.01,Math.hypot(e.tx-e.x,e.tz-e.z)),r=defs[items.get(e.toId)?.e.type]?.radius||.5,k=Math.max(.2,1-r*.7/d)
    shells.fire({...e,tx:e.x+(e.tx-e.x)*k,tz:e.z+(e.tz-e.z)*k,flight:.12+d*.045,top:.35,burst:true},start)
-   o=new T.Mesh(flashGeo,new T.MeshBasicMaterial({color:0xffc36b,transparent:true}))
+   o=muzzle(0xffc36b)
    o.position.set(e.x-(e.tx-e.x)/d*.6,1.2,e.z-(e.tz-e.z)/d*.6)
    o.userData.size=1.1
    scene.add(o);effects.push({o,duration:.14,start})
@@ -161,7 +181,7 @@ export function createView(g){
   if(e.type==='hammer'){
    // Chispas en el punto de golpe, a un paso del especialista.
    const d=Math.max(.01,Math.hypot(e.tx-e.x,e.tz-e.z))
-   o=new T.Mesh(flashGeo,new T.MeshBasicMaterial({color:0xffd27a,transparent:true}))
+   o=muzzle(0xffd27a)
    o.position.set(e.x+(e.tx-e.x)/d*.62,.85,e.z+(e.tz-e.z)/d*.62)
    o.userData.size=.42;duration=.13
    scene.add(o)
@@ -170,7 +190,7 @@ export function createView(g){
    const d=Math.max(.01,Math.hypot(e.tx-e.x,e.tz-e.z)),i=items.get(e.fromId)
    if(i)i.kick=start
    shells.fire(e,start)
-   o=new T.Mesh(flashGeo,new T.MeshBasicMaterial({color:0xffdc9a,transparent:true}))
+   o=muzzle(0xffdc9a)
    o.position.set(e.x+(e.tx-e.x)/d*.95,1.15,e.z+(e.tz-e.z)/d*.95)
    o.userData.size=1.7;duration=.12
    scene.add(o)
@@ -193,11 +213,12 @@ export function createView(g){
    for(const k of ['x','y','z'])to[k]+=(Math.random()-.5)*spread
    // Cada bala es un trazo corto que viaja. Los cañones usan uno más largo y otro fogonazo.
    const heavy=['tank','tower'].includes(e.weapon)
-   o=new T.Line(new T.BufferGeometry().setFromPoints([from,from]),new T.LineBasicMaterial({color:c,transparent:true}))
+   o=lines.pop()||new T.Line(new T.BufferGeometry().setFromPoints([from,from]),new T.LineBasicMaterial({transparent:true}))
+   o.material.color.set(c)
    o.frustumCulled=false
    o.userData.flight={from,to,tail:heavy?.5:.28}
    duration=heavy?.18:.12
-   const flash=new T.Mesh(flashGeo,new T.MeshBasicMaterial({color:0xffe2a0,transparent:true}))
+   const flash=muzzle(0xffe2a0)
    flash.position.copy(from)
    if(e.weapon!=='turret')flash.position.lerp(to,Math.min(.5,.7/Math.max(.01,from.distanceTo(to))))
    flash.userData.size=heavy?1.5:.8
@@ -229,6 +250,9 @@ export function createView(g){
   renderer.setSize(innerWidth,innerHeight,false)
  }
  function pace(dt){
+  // Los perfiles de detalle conservan el presupuesto completo de píxeles
+  // incluso durante una batalla. Rendimiento conserva el ajuste automático.
+  if(!adaptive&&profile.id!=='rendimiento')return
   // Un cuadro aislado muy largo es una pausa del sistema, no falta de placa.
   if(!(dt>0)||dt>.15)return
   // Los primeros segundos incluyen la preparación de sombreadores.
@@ -287,7 +311,7 @@ export function createView(g){
   ctx.fillStyle=delta?(water(x/2,z/2)?'#17648a':h>0?'#576d70':'#285840'):Math.abs(x/2-river(z/2))<4.5?(bridge(z/2)?'#85a6a2':'#2376a2'):h>0?(h>6?'#96aaa8':'#576d70'):'#234b43'
   ctx.fillRect(x,z,1,1)
  }
- function minimap(){
+ function minimap(shown){
   m.drawImage(base,0,0)
   if(delta)for(const z of crossings){
    const x=river(z)
@@ -318,8 +342,8 @@ export function createView(g){
    m.save();m.strokeStyle='#ffdc62';m.lineWidth=4
    m.beginPath();m.arc(2*river(focus.viaZ),2*focus.viaZ,12,0,7);m.stroke();m.restore()
   }
-  for(const e of g.entities){
-   if(e.type==='bridge'||unseen(e))continue
+  for(const e of shown){
+   if(e.type==='bridge')continue
    if(e.type==='boat'){
     m.beginPath();m.arc(2*e.x,2*e.z,7,0,7)
     m.lineWidth=2;m.strokeStyle='#fff';m.stroke()
@@ -342,9 +366,12 @@ export function createView(g){
  }
  // Fase del martillazo entre 0 y 1, o -1 si no está golpeando.
  function working(e){
-  return e.swing>0&&!e.path.length&&(e.task==='build'||e.task==='repair'||e.task==='assemble'||e.task==='dig'||e.task==='clean')?Math.min(1,e.swing/hammerTime):-1
+  return e.swing>0&&!e.path.length&&(e.task==='build'||e.task==='repair'||e.task==='assemble'||e.task==='dig'||e.task==='clean'||e.task==='disarm')?Math.min(1,e.swing/hammerTime):-1
  }
+ let previousTime=0
  function draw(t,intro,selected,build,mouse,photo=false){
+  if(g.time<previousTime)update.resetMarks()
+  previousTime=g.time
   clock=t
   let {x,z,a,d}=focus,b=.77
   if(intro){
@@ -415,9 +442,11 @@ export function createView(g){
   if(delta)update.setBridges(g.entities.filter(e=>e.type==='bridge').map(e=>e.z))
   // Sin sombra ni hueco en la vegetación: nada delata una mina rival sin descubrir.
   const shown=g.entities.filter(e=>!unseen(e))
-  update(t,shown,l,air.wind);urban(shown,l,t,g.teams,air.wind);steam(t,l,g.entities,canvas.height)
-  for(const [id,i] of items)if(!g.entities.includes(i.e)){
+  update(t,shown,l,air.wind,air.rain||0,g.time,profile.id);urban(shown,l,t,g.teams,air.wind);steam(t,l,g.entities,canvas.height,g.blow)
+  const alive=new Set(g.entities)
+  for(const [id,i] of items)if(!alive.has(i.e)){
    if(i.mound)scene.remove(i.mound)
+   i.plant?.dispose()
    i.bar?.remove()
    scene.remove(i.mesh,i.ring);i.ring.material.dispose();items.delete(id)
   }
@@ -435,10 +464,12 @@ export function createView(g){
    let i=items.get(e.id)
    if(!i){
     const mesh=e.type==='bridge'?new T.Group():model(e.type,e.team)
+    const plant=e.type==='nuclear'?plantSurface(mesh):null
     mesh.userData.entity=e;field.attach(mesh);scene.add(mesh)
-    i={mesh,e,ring:ring(colors[e.team]||'#ffffff')};items.set(e.id,i)
+    i={mesh,e,plant,parts:vehicles.prepare(mesh,e.type),ring:ring(colors[e.team]||'#ffffff')};items.set(e.id,i)
    }
    const {mesh,ring:r}=i,def=defs[e.type]
+   if(i.plant)i.plant.userData.damageLevel.value=1-e.hp/e.maxHp
    const flying=e.type==='plane'?8.4+.15*Math.sin(t+e.id)+mountain(e.x,e.z):e.fall>0?7.6*(e.fall/airborne.fall)**1.15+mountain(e.x,e.z):def.air?3.4+.25*Math.sin(2*t+e.id)+mountain(e.x,e.z):0
    if(e.type==='geologist'){
     if(e.task==='dig'&&e.dug>0){
@@ -461,7 +492,6 @@ export function createView(g){
    const boat=e.type==='boat'
    mesh.position.set(e.x,boat?-.47+.021*Math.sin(t*2.8+e.id):flying,e.z)
    if(boat)mesh.userData.sail(t,e.task==='move',e.cargo.length)
-   if(e.type==='para')mesh.userData.chute(e.fall>0?1-e.fall/airborne.fall:1)
    if(e.type==='silo')mesh.userData.load(e.armed?1:.85*(e.queue[0]?.progress||0))
    if(e.type==='turret')mesh.userData.aim(e.yaw)
    else if(e.type==='tower'){
@@ -478,6 +508,7 @@ export function createView(g){
    mesh.scale.y=mesh.scale.x*(.1+.9*e.progress)
    mesh.visible=cam.position.distanceToSquared(mesh.position)<(intro?15500:20000)
    if(mesh.visible)mesh.userData.animate?.(e.type==='wind'?climate.turbine:t,!!e.path.length,working(e))
+   if(mesh.visible&&e.type==='para')mesh.userData.chute(e.fall>0?1-e.fall/airborne.fall:1,g.time-(e.landedAt??-10),g.weather.wind,e.id)
    if(mesh.visible&&mesh.userData.deploy){
     // El despliegue sigue a la simulación. Al plegarlo se suaviza el salto.
     const dt=Math.min(.1,Math.max(0,t-(i.seen??t))),goal=e.setup||0
@@ -510,7 +541,7 @@ export function createView(g){
   }
   for(let j=effects.length-1;j>=0;j--){
    const {o,duration,start}=effects[j],v=(t-start)/duration
-   if(v>=1){scene.remove(o);o.material.dispose();if(o.geometry!==ringGeo&&o.geometry!==flashGeo)o.geometry.dispose();effects.splice(j,1)}
+   if(v>=1){recycle(o);effects.splice(j,1)}
    else if(o.userData.flight){
     const {from,to,tail}=o.userData.flight,p=o.geometry.attributes.position,head=(1+tail)*Math.max(0,v)
     flight.lerpVectors(from,to,Math.max(0,head-tail));p.setXYZ(0,flight.x,flight.y,flight.z)
@@ -520,16 +551,17 @@ export function createView(g){
    else{o.material.opacity=1-v;o.scale.setScalar((o.userData.size||1)*(.4+v*2.6))}
   }
   field.refresh(t,shown,dir,sun,l,profile.id==='rendimiento')
-  debris.update(t,canvas.height)
-  shells.update(t,canvas.height,l);bodies.update(t)
+  debris.update(t,canvas.height,g.blow)
+  shells.update(t,canvas.height,l,g.blow);bodies.update(t)
   screens.update(t,g.time,g.clouds,canvas.height,l)
   nukes.update(t,g.time,g.missiles,g.zones,striking&&!photo?ground(mouse.x,mouse.y):null,reach,canvas.height,l,g.entities.filter(e=>e.task==='clean'&&e.swing>0),g.blow)
+  vehicles.draw(items)
   reflectRiver(renderer,scene,cam,profile,t)
   post.render(scene,cam,d)
-  if(!intro) minimap()
+  if(!intro) minimap(shown)
  }
  function quality(){profile=profiles[(profiles.indexOf(profile)+1)%profiles.length];level=0;patience=10;resize();return profile.name}
- return {pace,get sharpness(){return steps[level]},get bodies(){return bodies.bodies},get shells(){return shells.flying},get mushrooms(){return nukes.bursts},strike(on){striking=on},draw,pick,project,ground,focus,effect,renderer,quality,toggleBars,fires:debris.fires,
+ return {pace,get sharpness(){return steps[level]},get bodies(){return bodies.bodies},get shells(){return shells.flying},get mushrooms(){return nukes.bursts},strike(on){striking=on},draw,pick,project,ground,focus,effect,impact:update.impact,renderer,quality,toggleBars,fires:debris.fires,
   get rangeRadius(){return coverage.visible?coverage.scale.x:0},
   get wreckCount(){return debris.fires.length},get allBars(){return allBars},get profile(){return profile.name}}
 }

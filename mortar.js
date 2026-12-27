@@ -34,7 +34,7 @@ export function mortars(scene){
    void main(){
     vec2 p=gl_PointCoord*2.-1.;
     float edge=dot(p,p)+.16*sin(7.*p.x+params.z)*cos(8.*p.y-params.z);
-    float shade=.75+.35*smoothstep(.7,-.7,p.y);
+    float shade=.75+.35*(1.-smoothstep(-.7,.7,p.y));
     vec3 c=params.y<.5?vec3(.42,.4,.37)*light*shade:params.y<1.5?vec3(.2,.145,.09)*light*shade:
      mix(vec3(2.2,.2,.01),vec3(7.,3.8,.8),clamp(params.y-2.-.5*edge,0.,1.));
     gl_FragColor=vec4(c,params.x*(1.-smoothstep(.05,1.,edge)));
@@ -55,10 +55,11 @@ export function mortars(scene){
   flying.push({shell,x:e.x,z:e.z,tx:e.tx,tz:e.tz,start,flight:e.flight,top:e.top??arcHeight(Math.hypot(e.tx-e.x,e.tz-e.z)),burst:e.burst})
  }
  function blast(e,start){
-  if(bursts.length<limit)bursts.push({x:e.x,z:e.z,start,dry:!water(e.x,e.z),seed:Math.abs(e.x*7.3+e.z*3.1)%6.28})
+  if(bursts.length<limit)bursts.push({x:e.x,z:e.z,start,mine:e.kind==='mine',dry:!water(e.x,e.z),seed:Math.abs(e.x*7.3+e.z*3.1)%6.28})
  }
- function update(t,height,day){
+ function update(t,height,day,blow){
   let n=0
+  const wind=bursts.length&&blow?blow(1.5):{x:.25,z:0}
   const put=(x,y,z,size,alpha,kind,turn)=>{positions.setXYZ(n,x,y,z);data.setXYZW(n++,size,alpha,kind,turn)}
   scale.value=height*1.41
   light.value=.2+.8*day
@@ -78,18 +79,19 @@ export function mortars(scene){
    put(at.x,at.y,at.z,.2,.8,2.7,0)
   }
   for(let i=bursts.length-1;i>=0;i--){
-   const {x,z,start,seed,dry}=bursts[i],age=t-start
-   if(age>=1.9||age<0){bursts.splice(i,1);continue}
-   const fade=1-age/1.9
+   const {x,z,start,seed,dry,mine}=bursts[i],age=t-start
+   const duration=mine?2.65:1.9
+   if(age>=duration||age<0){bursts.splice(i,1);continue}
+   const fade=1-age/duration
    // Polvo a ras del suelo que se abre en círculo.
    for(let j=0;j<12;j++){
-    const a=seed+j*.5236,r=1.7*(1-Math.exp(-age*5))*(.85+.15*Math.sin(j*4))
-    put(x+r*Math.cos(a),.2+.25*age,z+r*Math.sin(a),.5+.75*age,.42*fade*fade,1,a)
+    const a=seed+j*.5236,r=(mine?2.5:1.7)*(1-Math.exp(-age*5))*(.85+.15*Math.sin(j*4))
+    put(x+r*Math.cos(a),.2+.25*age,z+r*Math.sin(a),(mine?.95:.5)+.75*age,(mine?.74:.42)*fade*fade,1,a)
    }
    // Columna de humo y tierra que sube y se inclina con el viento.
    for(let j=0;j<10;j++){
     const a=seed+j*2.4,h=(j+1)/10,rise=(1-Math.exp(-age*3.4))*2.3*h
-    put(x+.32*Math.cos(a)*(1+age)+age*age*.25,.25+rise,z+.32*Math.sin(a)*(1+age),.55+.8*age+.3*h,.6*fade*Math.min(1,age*14),j%3?0:1,a+age)
+    put(x+.32*Math.cos(a)*(1+age)+age*age*wind.x,.25+rise*(mine?1.45:1),z+.32*Math.sin(a)*(1+age)+age*age*wind.z,.55+.8*age+.3*h,.6*fade*Math.min(1,age*14),mine||j%3===0?1:0,a+age)
    }
    if(age<.34)for(let j=0;j<8;j++){
     const a=seed+j*2.4,k=age/.34,r=.55*Math.sqrt(k)

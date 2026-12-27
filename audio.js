@@ -1,3 +1,16 @@
+// WAV PCM mono de 24 kHz, incluidos en el HTML. El paneo se aplica en la escena.
+// Lectura síncrona para que el primer disparo no espere una promesa de decodificación.
+const bank=import.meta.glob('./sonidos/*.wav',{eager:true,query:'?inline',import:'default'})
+function recording(ctx,url){
+ const raw=atob(url.slice(url.indexOf(',')+1))
+ const buffer=ctx.createBuffer(1,(raw.length-44)/2,24000),out=buffer.getChannelData(0)
+ for(let i=0,j=44;i<out.length;i++,j+=2){
+  const n=raw.charCodeAt(j)+256*raw.charCodeAt(j+1)
+  out[i]=(n>=32768?n-65536:n)/32768
+ }
+ return buffer
+}
+
 // Mezcla local en coordenadas de cámara. Los avisos de interfaz quedan centrados.
 export function createAudio(ctx,createRadio){
  const master=ctx.createGain(),world=ctx.createGain(),limiter=ctx.createDynamicsCompressor()
@@ -90,11 +103,17 @@ export function createAudio(ctx,createRadio){
  // Muestras mono originales. Los ciclos enteros permiten repetir los motores sin saltos.
  function sample(kind){
   if(buffers.has(kind))return buffers.get(kind)
-  const duration={boom:2.25,fire:3.7,cannon:.65,shot:.28,rifle:.24,turret:.22,tower:1.05,gun120:1.25,launch:4.5,nuke:6,mortar:.55,whistle:.8,chain:.17,pulse:.2,impact:.33,work:.42,bird:.66,cricket:.95}[kind]||2
+  const url=bank['./sonidos/'+kind+'.wav']
+  if(url){
+   const b=recording(ctx,url)
+   buffers.set(kind,b)
+   return b
+  }
+  const duration={fire:3.7,launch:4.5,nuke:6,whistle:.8,work:.42,bird:.66,cricket:.95}[kind]||2
   const b=ctx.createBuffer(1,Math.round(ctx.sampleRate*duration),ctx.sampleRate)
   const data=b.getChannelData(0)
-  let bass=0,mid=0,rumble=0,pop=0,ring=0
-  const popDecay=Math.exp(-170/ctx.sampleRate),ringDecay=Math.exp(-28/ctx.sampleRate)
+  let bass=0,mid=0,rumble=0,pop=0
+  const popDecay=Math.exp(-170/ctx.sampleRate)
   for(let i=0;i<data.length;i++){
    const t=i/ctx.sampleRate,w=2*Math.PI*t,n=Math.random()*2-1
    bass+=(n-bass)*(1-Math.exp(-850/ctx.sampleRate))
@@ -104,15 +123,6 @@ export function createAudio(ctx,createRadio){
    const drop=(from,to,k)=>2*Math.PI*(to*t+(from-to)*(1-Math.exp(-k*t))/k)
    let y
    switch(kind){
-    case 'boom':{
-     // Estallido, golpe de presión, retumbo y fragmentos metálicos.
-     rumble+=(bass-rumble)*(1-Math.exp(-370/ctx.sampleRate))
-     if(t>.09&&t<1.1&&Math.random()<10/ctx.sampleRate)ring=.35
-     ring*=ringDecay
-     y=(2.6*air+low)*Math.exp(-32*t)+1.2*s(w*43+16*(1-Math.exp(-32*t)))*Math.exp(-6*t)
-       +(5*rumble+.6*low)*Math.exp(-2.8*t)+ring*(air+s(720*w)+.6*s(1247*w))
-     break
-    }
     case 'fire':{
      // Soplo irregular del fuego y chasquidos breves a intervalos aleatorios.
      if(Math.random()<16/ctx.sampleRate)pop=.4+Math.random()**3*2.4
@@ -121,18 +131,6 @@ export function createAudio(ctx,createRadio){
      break
     }
     case 'boat':y=.23*s(84*w+.7*s(7*w))+.11*s(168*w)+.34*low+.26*air;break
-    // Cada arma tiene su timbre. Los medios se oyen también en el parlante de un celular.
-    case 'rifle':y=(2.6*air+.35*n)*Math.exp(-62*t)+.5*s(drop(1500,420,60))*Math.exp(-48*t)+.55*air*Math.exp(-15*t);break
-    case 'shot':y=(2.2*air+low)*Math.exp(-34*t)+.75*s(drop(620,170,45))*Math.exp(-24*t);break
-    case 'turret':y=2.1*air*Math.exp(-70*t)+(.6*s(1460*w)+.42*s(2230*w))*Math.exp(-34*t)+.8*low*Math.exp(-26*t);break
-    case 'tower':y=(3*air+.5*n)*Math.exp(-46*t)+1.05*s(drop(1250,130,19))*Math.exp(-8*t)+.7*air*Math.exp(-5.5*t);break
-    case 'gun120':{
-     // Estampido, cuerpo grave con armónicos y cierre metálico de la recámara.
-     const u=t-.5,shut=u>0?Math.exp(-30*u):0
-     y=(2.8*air+low)*Math.exp(-26*t)+1.1*s(drop(260,46,16))*Math.exp(-6*t)+.55*s(drop(700,190,22))*Math.exp(-11*t)
-       +(.75*air+.8*low)*Math.exp(-4.2*t)+shut*(.3*s(910*w)+.2*s(1570*w)+.4*air)
-     break
-    }
     case 'launch':
      // Encendido y empuje que se aleja.
      y=(1.5*low+1.3*air)*Math.min(1,t*3)*Math.exp(-.75*t)*(.85+.15*s(17*w))+.35*s(drop(70,38,.8))*Math.exp(-.6*t)
@@ -142,17 +140,11 @@ export function createAudio(ctx,createRadio){
      rumble+=(bass-rumble)*(1-Math.exp(-210/ctx.sampleRate))
      y=3*air*Math.exp(-18*t)+1.5*s(drop(75,24,3))*Math.exp(-1.1*t)+(9*rumble+.7*low)*Math.exp(-.62*t)
      break
-    case 'mortar':
-     // Golpe hueco del tubo y soplido corto.
-     y=1.15*s(drop(520,215,24))*Math.exp(-13*t)+.55*s(drop(1380,640,24))*Math.exp(-21*t)+1.5*air*Math.exp(-28*t)+.5*air*Math.exp(-8*t)
-     break
     case 'whistle':{
      const u=t/duration
      y=u*u*(.62*s(2*Math.PI*(1950*t-690*t*t)+.5*s(31*w))+.3*air)
      break
     }
-    case 'chain':y=(2.3*air+.9*low)*(.35+.65*(.5+.5*s(88*w))**2)*Math.exp(-15*t)+.7*s(860*w)*Math.exp(-26*t)+.9*air*Math.exp(-40*t);break
-    case 'pulse':y=.85*s(drop(3100,620,20))*Math.exp(-17*t)+.8*air*Math.exp(-60*t);break
     case 'bird':{
      const u=t%.22
      y=Math.sin(Math.PI*u/.22)**4*s(2*Math.PI*((2100+170*Math.floor(t/.22))*u+430*u*u+48*u*s(32*u)))
@@ -172,9 +164,7 @@ export function createAudio(ctx,createRadio){
     case 'heli':y=(.32*s(73*w)+.65*low+.24*air)*(.22+.78*(.5+.5*s(19*w))**3);break
     case 'tank':y=.35*s(54*w+.6*s(12*w))+.22*s(108*w)+low*(.32+.18*s(24*w));break
     case 'drone':y=.24*s(164*w+1.4*s(5*w))+.13*s(333*w)+.28*air;break
-    case 'river':y=(.62*low+.85*air)*(.82+.12*s(w)+.06*s(2.5*w));break
     case 'work':y=(air+.35*s(830*w)+.17*s(1365*w))*Math.exp(-15*t);break
-    case 'impact':y=(1.8*air+.45*s(370*w)+low)*Math.exp(-21*t);break
     default:{
      y=(low+.65*s(51*w+21*(1-Math.exp(-32*t))))*Math.exp(-6*t/duration)
        +2*air*Math.exp(-56*t)
@@ -220,20 +210,23 @@ export function createAudio(ctx,createRadio){
   ramp(v.gain.gain,0,.025)
   v.src.stop(now()+.15)
  }
- const levels={heli:.052,plane:.075,tank:.055,boat:.05,drone:.032,river:.068,wind:.043,hydro:.052,nuclear:.035,factory:.026,press:.078}
+ const levels={heli:.052,plane:.075,tank:.055,boat:.05,drone:.032,wind:.043,hydro:.052,nuclear:.035,factory:.026,press:.078}
  // Sonido y volumen de cada arma. Los cañones pesan más que las ametralladoras.
- const weapons={soldier:['rifle',.9],hq:['shot',.6],turret:['turret',.95],tower:['tower',.6],tank:['gun120',.66],gunner:['mortar',.6],heli:['chain',1.1],para:['mortar',.7],drone:['pulse',.6]}
+ const weapons={soldier:['rifle',.77],hq:['shot',.52],turret:['turret',.58],tower:['tower',.66],tank:['gun120',.64],gunner:['mortar',.76],heli:['chain',.42],para:['rocket',.73],drone:['droneShot',.5]}
  const structures=new Set(['hq','factory','house','lab','tower','turret','hydro','nuclear','silo'])
- function update(f,entities,riverX,env={},mountain,fires=[],elapsed=0){
+ function update(f,entities,waterSource,env={},mountain,fires=[],elapsed=0){
   focus=f
   if(muted||paused)return
 
   if(now()<nextScan)return
   nextScan=now()+.05
   for(const v of hits)locate(v)
-  const nearby=[]
+  const nearby=[],keep=new Set()
   let urban=0,relief=env.relief??0
-  const water=Math.max(0,1-Math.abs(f.x-(riverX??Infinity))/14)
+  const bank=typeof waterSource==='function'?waterSource(f.x,f.z):
+   Number.isFinite(waterSource)?{x:waterSource,z:f.z}:null
+  const distance=bank?Math.hypot(bank.x-f.x,bank.z-f.z):Infinity
+  const water=Math.max(0,1-distance/18)
   if(mountain){
    for(const [dx,dz] of [[0,0],[7,0],[-7,0],[0,7],[0,-7]]){
     relief=Math.max(relief,Math.min(1,mountain(f.x+dx,f.z+dz)/10))
@@ -243,7 +236,18 @@ export function createAudio(ctx,createRadio){
    const dist=Math.hypot(e.x-f.x,e.z-f.z)
    if(dist<31)nearby.push({e,dist})
   }
-  if(Number.isFinite(riverX))add({id:'river',type:'river',x:riverX,z:f.z})
+  // Canal propio: ni una base ni un pelotón pueden expulsar el cauce de la mezcla.
+  if(water>0){
+   const id='river',level=(bank.calm?.24:.28)*water*(2-water)
+   keep.add(id)
+   let v=loops.get(id)
+   if(!v){
+    v=play(id,bank,level,true)
+    v.kind=id
+    v.src.playbackRate.value=bank.calm?.88:1
+    loops.set(id,v)
+   }else{v.level=level;v.x=bank.x;v.z=bank.z;locate(v)}
+  }
   for(const e of entities){
    if(e.progress<1)continue
    if(structures.has(e.type))urban+=Math.max(0,1-Math.hypot(e.x-f.x,e.z-f.z)/19)*.32
@@ -252,16 +256,15 @@ export function createAudio(ctx,createRadio){
   }
   ambience(env,Math.min(1,urban),relief,water)
   nearby.sort((a,b)=>a.dist-b.dist)
-  const keep=new Set()
   const burning=[]
   for(const fire of fires){
    const age=elapsed-(fire.lit??fire.start),dist=Math.hypot(fire.x-f.x,fire.z-f.z)
-   if(age>=0&&age<6.8&&dist<30)burning.push({fire,age,dist})
+   if(age>=.18&&age<5.7&&dist<30)burning.push({fire,age,dist})
   }
   burning.sort((a,b)=>a.dist-b.dist)
   for(const {fire,age} of burning.slice(0,3)){
    const id='fire-'+fire.id
-   const level=.145*Math.min(1,age*3,(6.8-age)/2)
+   const level=.145*Math.min(1,(age-.18)*3,(5.7-age)/1.6)
    keep.add(id)
    let v=loops.get(id)
    if(!v){
@@ -303,14 +306,14 @@ export function createAudio(ctx,createRadio){
   if(e.type==='destroy'){
    if(hits.size>=22)return
    if(['soldier','para','gunner','architect','engineer','geologist'].includes(e.kind)){play('impact',e,.1);return}
-   play('boom',e,e.kind==='drone' ? .35 : .59)
+   play(e.kind==='mine'?'mine':'boom',e,e.kind==='drone' ? .29 : .47)
    if((e.kind==='heli'||e.kind==='plane'||e.kind==='drone')&&hits.size<22)
-    play('cannon',e,.38,false,e.kind==='heli' ? .85 : .58)
+    play('mine',e,.34,false,e.kind==='heli' ? .85 : .58)
    return
   }
   if(hits.size>=18)return
   if(e.type==='smoke'){play('mortar',e,.3).src.playbackRate.value=.6;return}
-  if(e.type==='blast'){play('boom',e,.5,false,.02).src.playbackRate.value=1.3;return}
+  if(e.type==='blast'){play('mine',e,.47,false,.02).src.playbackRate.value=1.3;return}
   if(e.type==='build')play('work',e,.16)
   if(e.type==='hammer'&&hits.size<12)play('work',e,.11)
   if(e.type==='shot'){
@@ -320,7 +323,7 @@ export function createAudio(ctx,createRadio){
    // La granada del mortero silba al caer; el estallido llega con su propio evento.
    if(e.flight){if(hits.size<12)play('whistle',{x:e.tx,z:e.tz},.13,false,Math.max(0,e.flight-.8)).src.playbackRate.value=1;return}
    if(!e.round&&Number.isFinite(e.tx)&&Number.isFinite(e.tz)&&hits.size<18)
-    play('impact',{x:e.tx,z:e.tz},.15,false,.08)
+    play('impact',{x:e.tx,z:e.tz},.11,false,e.weapon==='para'?.12+Math.hypot(e.tx-e.x,e.tz-e.z)*.045:.08)
   }
  }
  function tone(hz,d=.11,gain=.045,end=hz){

@@ -37,7 +37,7 @@ try{
  },ms)
  // Mortero, RPG, mina, misil y un cañonazo común, con el estallido detrás de cada unidad.
  const from=(x,z,blast)=>({x:x-.9,z:z+.6,heavy:true,...(blast?{blast}:{})})
- const at=[['tank',42,80,.7],['worker',46,80,.6],['tank',50,80,1],['worker',54,80,1.6],['tank',58,80,0],['soldier',44,76,1],['soldier',48,76,1.6],['soldier',52,76,0]]
+ const at=[['tank',42,80,.7],['worker',46,80,.6],['tank',50,80,1],['worker',54,80,1.6],['tank',58,80,0],['soldier',44,76,1],['soldier',48,76,1.6],['soldier',52,76,0],['tank',56,76,1.6]]
  await page.evaluate(a=>window.ensayo(a),{events:at.map(([k,x,z,b])=>[k,x,z,from(x,z,b)]),x:50,z:79,d:24})
  const strip=[]
  let clock=0,s
@@ -49,12 +49,14 @@ try{
    const moved=s.wrecks.map(w=>{const u=at[w.id-900];return +Math.hypot(w.x-u[1],w.z-u[2]).toFixed(2)})
    console.log('distancias',JSON.stringify(s.wrecks.map((w,i)=>[w.kind,at[w.id-900][3],moved[i],+w.lit.toFixed(2)])))
    const far=Object.fromEntries(s.wrecks.map((w,i)=>[w.id-900,moved[i]]))
-   assert.equal(far[4],0,'Un disparo común no lo mueve')
-   assert.ok(far[1]>far[0],'El camión vuela más que el blindado')
-   assert.ok(far[3]>far[1]&&far[2]>far[0],'Más fuerza, más lejos')
+   for(const i of [0,2,4,8]){
+    assert.equal(far[i],0,'El blindado no se desplaza')
+    assert.equal(s.wrecks.find(w=>w.id===900+i).lit,0,'El blindado no vuela')
+   }
+   assert.ok(far[3]>far[1]&&far[1]>0,'La explosión más fuerte arroja más lejos al vehículo minero')
    assert.equal(s.bodies.length,3)
   }
-  if(t===12800)assert.equal(s.wrecks.length,5,'El casco quemado sigue ahí')
+  if(t===12800)assert.equal(s.wrecks.length,6,'El casco quemado sigue ahí')
  }
  await until(17000)
  assert.equal(s.wrecks.length+s.bodies.length,0,'Todo termina apagado')
@@ -64,7 +66,7 @@ try{
  await sheet.waitForTimeout(300)
  await sheet.screenshot({path:'output/explosiones/secuencia.jpg',type:'jpeg',quality:88})
  assert.deepEqual(errors,[])
- console.log('Vuelan según el peso y la fuerza, arden, humean y se apagan')
+ console.log('Blindados en tierra, mineros despedidos por el impacto y extinción completa')
 }finally{
  await browser?.close()
  await server.close()

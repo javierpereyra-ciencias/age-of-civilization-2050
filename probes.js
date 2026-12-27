@@ -160,7 +160,11 @@ export function probeField(scene,lamps,enabled=true){
     shader.uniforms.localField=uniform;shader.uniforms.localGain=gain
     shader.uniforms.cityField={value:city};shader.uniforms.traceGlass=reflections
     shader.vertexShader='varying vec3 australWorld;\n'+shader.vertexShader.replace('#include <project_vertex>',`
-      australWorld=(modelMatrix*vec4(transformed,1.)).xyz;
+      #ifdef USE_INSTANCING
+        australWorld=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+      #else
+        australWorld=(modelMatrix*vec4(transformed,1.)).xyz;
+      #endif
       #include <project_vertex>
     `)
     shader.fragmentShader='uniform sampler2D cityField;uniform float traceGlass;uniform sampler2D localField;uniform float localGain;varying vec3 australWorld;\n'+shader.fragmentShader.replace('vec3 landscape=texture2D(valley,st,-.82).rgb;',`

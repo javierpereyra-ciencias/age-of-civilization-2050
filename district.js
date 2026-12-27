@@ -2,9 +2,10 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {defs} from './sim.js'
 import {canopy} from './biomeCanopy.js'
+import {size} from './world.js'
 
 // Urbanización de los tres núcleos. El segundo mapa almacena iluminancia estática.
-export function district(scene,initial){
+export function district(scene,initial,marks){
  const lamps=[[-9.18,1.2],[-6.7,3.18],[-5.8,-1.15],[-2.15,3.54],[1.89,5.72],[2.85,3.5],[6.1,-.1],[8.6,2.08],[4.05,-2.6],[-5.25,-3.45],[-1.4,9.95],[3.2,8.1]]
  const paths=[
   'M-8 -2 L-8 4','M-8 6.25 V8 Q-8 9.4 -6.5 9.4 H3 Q5.1 9.4 5.1 7 V-3 Q5.1 -4.1 6.5 -4.1 H7 V-3',
@@ -96,6 +97,28 @@ export function district(scene,initial){
  for(const hq of initial.filter(e=>e.type==='hq')){
   // Cada ciudad tiene su propio alumbrado para poder apagarse por separado.
   const street=road.clone(),bulbs=new T.MeshBasicMaterial(),light=[]
+  // La misma proyección mundial evita cortar las huellas en las veredas.
+  if(marks)street.onBeforeCompile=shader=>{
+   shader.uniforms.roadScars={value:marks.map}
+   shader.uniforms.soaked=marks.moisture
+   shader.vertexShader='varying vec2 roadSite;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    roadSite=(modelMatrix*vec4(position,1.)).xz/${size.toFixed(1)};
+   `)
+   shader.fragmentShader='varying vec2 roadSite;uniform sampler2D roadScars;uniform float soaked;\n'+shader.fragmentShader
+    .replace('#include <alphatest_fragment>',`
+     #include <alphatest_fragment>
+     vec4 marks=texture2D(roadScars,roadSite);
+     diffuseColor.rgb*=1.-.18*soaked-.41*marks.r;
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.032,.024,.022),marks.g);
+     diffuseColor.rgb*=1.-.73*marks.b;
+     diffuseColor.rgb+=vec3(.073,.051,.034)*marks.a;
+    `)
+    .replace('#include <roughnessmap_fragment>',`
+     #include <roughnessmap_fragment>
+     roughnessFactor-=soaked*(.36+.18*marks.r);
+    `)
+  }
   cities.push({team:hq.team,street,bulbs})
   const base=new T.Mesh(ground,street)
   base.position.set(hq.x,.006,hq.z);base.receiveShadow=true;scene.add(base)
@@ -147,16 +170,20 @@ export function district(scene,initial){
  }`})
  const shadows=new T.InstancedMesh(new T.PlaneGeometry(2,2).rotateX(-Math.PI/2),shade,512)
  shadows.frustumCulled=false;scene.add(shadows)
- const mat=new T.Matrix4()
+ const mat=new T.Matrix4(),footprint=new T.Vector3()
  function update(entities,day,t,teams,wind=.35){
   gardens.breeze.value=t
   gardens.gale.value=1+1.7*Math.max(0,wind-.35)
   let n=0
   for(const e of entities){
    const d=defs[e.type]
-   if(d.air||n===512)continue
+   if(d.air||e.fall>0||n===512)continue
    const r=d.radius*(d.unit?1.36:1.38)
-   shadows.setMatrixAt(n++,mat.makeScale(r,1,r).setPosition(e.x,.045,e.z))
+   if(e.type==='tank'||e.type==='worker'){
+    // La sombra de contacto sigue el largo y la orientación del chasis.
+    mat.makeRotationY(e.yaw||0).scale(footprint.set(r*.79,1,r*1.12))
+   }else mat.makeScale(r,1,r)
+   shadows.setMatrixAt(n++,mat.setPosition(e.x,.045,e.z))
   }
   shadows.count=n;shadows.instanceMatrix.needsUpdate=true
   const night=1-T.MathUtils.smoothstep(day,.05,.76)

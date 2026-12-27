@@ -96,7 +96,7 @@ function leafAtlas(rand) {
 export function canopy(rand) {
   const pos=[],uv=[],col=[],idx=[],motion=[],norm=[]
   const atlas=leafAtlas(rand)
-  const breeze={value:0},gale={value:1}
+  const breeze={value:0},gale={value:1},damp={value:0}
   function panel(tile,x,y,z,theta,w,h,dy,base,flex,horizontal=0){
     const half=w*.5,dx=cos(theta)*half,dz=sin(theta)*half
     const sx=-sin(theta)*horizontal,sz=cos(theta)*horizontal
@@ -137,6 +137,9 @@ export function canopy(rand) {
     const shrub=h<1.36
     const tint=new T.Color(broad?0x445320:0x263618)
     tint.lerp(new T.Color(broad?0xb79b1d:0x77822d),rand()**1.7)
+    const grove=.5+.5*sin(x*.33+cos(z*.43)*1.6+z*.17)
+    tint.lerp(new T.Color(broad?0x477239:0x254935),grove*.54)
+    if(y>.42)tint.lerp(new T.Color(0x8b8146),min(.64,y*.25))
     tint.multiplyScalar(.73+rand()*.65)
     const w=h*(shrub?1.35+rand()*.55:broad?.82+rand()*.28:.42+rand()*.21)
     const lean=(rand()-.5)*.145
@@ -159,6 +162,9 @@ export function canopy(rand) {
       const u=h*(broad?.32+t*.45:.28+t*.67)
       const slope=r*(broad?.2+rand()*1.56:rand()*1.14-.47)
       const c=tint.clone().multiplyScalar(.53+t*.91+rand()*.51)
+      // Brotes en las puntas y ramas más frías cerca del tronco.
+      c.r*=.81+.33*t
+      c.b*=1.12-.32*t
       panel(2,x-sin(theta)*offset+lean*u,y+u,z+cos(theta)*offset,theta,
             r*1.83,slope,r*sin(7*i+theta)*.71,c,h*.012,1.86*r)
     }
@@ -173,12 +179,17 @@ export function canopy(rand) {
     mat.onBeforeCompile=shader=>{
       shader.uniforms.windTime=breeze
       shader.uniforms.gale=gale
-      shader.vertexShader='attribute float flex; uniform float windTime,gale;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      shader.uniforms.damp=damp
+      shader.vertexShader='attribute float flex; uniform float windTime,gale,damp;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         float wave=sin(windTime*1.88+position.x*.62+position.z*.67);
         // Con temporal las copas oscilan más y quedan inclinadas a favor del viento.
         transformed.x+=flex*(gale*(wave+.38*sin(windTime*3.4+position.z*.82))-1.5*(gale-1.));
         transformed.z+=flex*(gale*.53*wave-.6*(gale-1.));
+        transformed.y+=flex*(.23*gale*sin(windTime*4.24+position.x*2.1+position.y*1.2)-.52*damp);
+      `).replace('#include <color_vertex>',`
+        #include <color_vertex>
+        vColor.rgb*=vec3(1.-.18*damp,1.-.11*damp,1.-.06*damp);
       `)
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
         diffuseColor*=texture2D(map,vMapUv,-1.18);
@@ -197,5 +208,5 @@ export function canopy(rand) {
     geom.normalizeNormals()
     return new T.Mesh(geom,mat)
   }
-  return {tree,herb,mesh,count:()=>pos.length/3,breeze,gale}
+  return {tree,herb,mesh,count:()=>pos.length/3,breeze,gale,damp}
 }

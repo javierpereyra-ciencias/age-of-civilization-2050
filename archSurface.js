@@ -82,13 +82,41 @@ const night={value:0}
 export function modelLight(day){
   night.value=1-T.MathUtils.smoothstep(day,.1,.75)
 }
-export const surface=new T.MeshStandardMaterial({vertexColors:true,map:surfaceAtlas()})
-surface.onBeforeCompile=shader=>{
+// RG = normal tangente, B = rugosidad, A = metal expuesto o árido.
+// Los cordones de soldadura y las picaduras se filtran juntos con mipmaps.
+function workshop(){
+ const n=256,data=new Uint8Array(n*n*4),height=new Float32Array(n*n)
+ let state=882
+ const rand=()=>(state=Math.imul(state,1664525)+1013904223>>>0)/4294967296
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const k=y*n+x,edge=Math.min(x%128,128-x%128,y,n-y)
+  const bead=Math.max(0,1-edge/3)*(.65+.19*Math.cos((x+y)*1.3))
+  const scratch=(y+Math.floor(x*.37))%71===0&&x%93<30
+  const chip=rand()>.985||scratch?1:0
+  height[k]=rand()*.08+bead-.27*chip
+  data[4*k+2]=Math.max(0,175+rand()*78-105*chip-80*bead)
+  data[4*k+3]=255*Math.max(chip,bead)
+ }
+ for(let i=0;i<n*n;i++){
+  const x=i%n
+  data[4*i]=128+92*(height[x?i-1:i+n-1]-height[x<n-1?i+1:i-n+1])
+  data[4*i+1]=128+92*(height[(i+n*n-n)%(n*n)]-height[(i+n)%(n*n)])
+ }
+ const tex=new T.DataTexture(data,n,n)
+ tex.wrapS=tex.wrapT=T.RepeatWrapping
+ tex.minFilter=T.LinearMipmapLinearFilter
+ tex.magFilter=T.LinearFilter
+ tex.generateMipmaps=tex.needsUpdate=true
+ return tex
+}
+export const surface=new T.MeshStandardMaterial({vertexColors:true,map:surfaceAtlas(),normalMap:workshop()})
+surface.onBeforeCompile=function(shader){
+  shader.uniforms.damageLevel=this.userData.damageLevel||{value:0}
   shader.uniforms.night=night
   shader.uniforms.valley={value:valley}
   shader.vertexShader='attribute vec4 finish; flat varying vec4 coat; varying vec3 panelPos;\n'+shader.vertexShader
     .replace('#include <uv_vertex>','#include <uv_vertex>\ncoat=finish; panelPos=position;')
-  shader.fragmentShader='uniform float night; flat varying vec4 coat; varying vec3 panelPos; uniform sampler2D valley;\n'+shader.fragmentShader
+  shader.fragmentShader='uniform float night,damageLevel; flat varying vec4 coat; varying vec3 panelPos; uniform sampler2D valley;\n'+shader.fragmentShader
     .replace('#include <map_fragment>',`
       vec4 mask=texture2D(map,vMapUv);
       // Acumulación en zócalos y escurrimientos verticales sobre revestimientos.
@@ -144,7 +172,7 @@ surface.onBeforeCompile=shader=>{
         diffuseColor.rgb*=mask.b;
       }else if(coat.z==3.){
         totalEmissiveRadiance+=diffuseColor.rgb*(.75+night*3.);
-      }else if(coat.z==4. || coat.z>=7.){
+      }else if(coat.z==4. || coat.z==7. || coat.z==8.){
         vec2 stone=panelPos.xz+panelPos.y*vec2(.427,-.243);
         float chips=texture2D(map,stone*.147).r;
         float stratum=dot(stone,vec2(18.,31.))+chips*5.2+sin(33.*stone.x)*.73;
@@ -158,5 +186,38 @@ surface.onBeforeCompile=shader=>{
         totalEmissiveRadiance+=diffuseColor.rgb*(.07+night*.32);
       }
     `)
-    .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=coat.y;')
+    .replace('#include <metalnessmap_fragment>',`
+      float metalnessFactor=coat.y;
+      vec2 relief=vec2(0.);
+      if(coat.z>=9.){
+        vec4 finishMap=texture2D(normalMap,vNormalMapUv);
+        float wear=finishMap.a;
+        relief=(finishMap.rg*2.-1.)*(coat.z==9.?.62:.3);
+        roughnessFactor=clamp(roughnessFactor+(finishMap.b-.78)*.49,.15,1.);
+        if(coat.z==9.){
+          float mud=(1.-smoothstep(.04,.52,panelPos.y))*smoothstep(.71,.96,dirt);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.31,.32,.3),wear*.76);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.084,.057,.03),mud*.54);
+          metalnessFactor=mix(coat.y,.87,wear)*(1.-mud*.73);
+          roughnessFactor=mix(roughnessFactor,.92,mud);
+        }else{
+          float soot=smoothstep(.94,1.15,damageLevel*.78+(1.-dirt)*1.55+wear*.42);
+          diffuseColor.rgb*=1.-.22*wear-soot*.72;
+          diffuseColor.rgb*=1.-.18*seam;
+        }
+      }
+    `)
+    .replace('#include <normal_fragment_maps>',`
+      if(coat.z>=9.)normal=normalize(normal+tbn[0]*relief.x+tbn[1]*relief.y);
+    `)
 }
+
+// La geometría sigue compartida. Sólo la central tiene estado de deterioro propio.
+export function plantSurface(root){
+ const material=surface.clone()
+ material.userData.damageLevel={value:0}
+ material.onBeforeCompile=finishPlant
+ root.traverse(o=>{if(o.material===surface)o.material=material})
+ return material
+}
+const finishPlant=surface.onBeforeCompile

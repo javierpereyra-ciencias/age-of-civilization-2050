@@ -1,12 +1,13 @@
 // Ejecutar con node audio-check.mjs. Se mide la señal estéreo sin usar altavoces.
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
-import {readFile} from 'node:fs/promises'
+import {build} from 'vite'
 
 const browser=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required']})
 try{
  const page=await browser.newPage()
- const source=await readFile(new URL('./audio.js',import.meta.url),'utf8')
+ const result=await build({configFile:false,logLevel:'error',build:{lib:{entry:'audio.js',formats:['es']},write:false}})
+ const source=(result[0]??result).output[0].code
  await page.route('http://audio.test/**',route=>route.fulfill(
   route.request().url().endsWith('/audio.js')
    ?{contentType:'text/javascript',body:source}
@@ -15,7 +16,7 @@ try{
  await page.goto('http://audio.test/')
  const cases=await page.evaluate(async()=>{
   const {createAudio}=await import('/audio.js')
-  async function measure({x=70,a=0,d=39,mute=false,pause=false,shot=true,entities=[],env,fireAge=0,boom=false}={}){
+  async function measure({x=70,a=0,d=39,mute=false,pause=false,shot=true,entities=[],env,riverX,fireAge=0,boom=false}={}){
    // El mismo ruido y la misma variación de tono para cada posición.
    let seed=741
    Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
@@ -23,14 +24,14 @@ try{
    const audio=createAudio(ctx)
    const camera={x:60,z:60,a,d}
    const fires=fireAge?[{id:1,x,z:60,start:0}]:[]
-   audio.update(camera,entities,undefined,env,undefined,fires,fireAge)
+   audio.update(camera,entities,riverX,env,undefined,fires,fireAge)
    if(mute)audio.mute(true)
    if(pause)audio.pause(true)
    // Esperar a que se estabilicen las rampas de ganancia antes del disparo.
    const ready=ctx.suspend(.25)
    const rendering=ctx.startRendering()
    await ready
-   audio.update(camera,entities,undefined,env,undefined,fires,fireAge)
+   audio.update(camera,entities,riverX,env,undefined,fires,fireAge)
    if(boom)audio.effect({type:'destroy',kind:'tank',x,z:60})
    const start=Math.round(ctx.currentTime*ctx.sampleRate)
    if(shot)audio.effect({type:'shot',x,z:60})
@@ -53,12 +54,28 @@ try{
    active:await measure({shot:false,entities:[{...factory,queue:[{}]}]}),
    boom:await measure({shot:false,boom:true}),
    fire:await measure({shot:false,fireAge:2}),
-   fading:await measure({shot:false,fireAge:6}),
+   bank:await measure({shot:false,riverX:60}),faintRiver:await measure({shot:false,riverX:72}),
+   dry:await measure({shot:false,riverX:80}),westBank:await measure({shot:false,riverX:54}),
+   eastBank:await measure({shot:false,riverX:66}),silentRiver:await measure({shot:false,riverX:60,mute:true}),
+   fading:await measure({shot:false,fireAge:5.2}),
    ashes:await measure({shot:false,fireAge:7}),
    plain:await measure({env:{relief:0}}),mountain:await measure({env:{relief:1}})
   }
  })
+ const crowd=await page.evaluate(async()=>{
+  const {createAudio}=await import('/audio.js')
+  const ctx=new OfflineAudioContext(2,48000,48000),audio=createAudio(ctx)
+  const camera={x:65,z:80,a:0,d:25}
+  const convoy=Array.from({length:14},(_,id)=>({id,type:'tank',x:65+id*.05,z:80,progress:1,task:'move'}))
+  audio.update(camera,convoy,()=>({x:69,z:80,calm:true}))
+  return audio.state()
+ })
+ assert.equal(crowd.sources.filter(k=>k==='tank').length,8)
+ assert.equal(crowd.sources.filter(k=>k==='river').length,1,'El cauce conserva su canal entre motores')
  console.table(cases)
+ assert.ok(cases.bank.total>.009&&cases.bank.total>cases.faintRiver.total*2&&cases.faintRiver.total>0)
+ assert.ok(cases.dry.total===0&&cases.silentRiver.total<cases.bank.total*.001)
+ assert.ok(cases.westBank.left>cases.westBank.right&&cases.eastBank.right>cases.eastBank.left)
  assert.ok(cases.boom.total>cases.east.total&&cases.boom.after400ms>cases.east.after400ms)
  assert.ok(cases.fire.total>cases.fading.total&&cases.fading.total>0&&cases.ashes.total===0)
  const {east,west,rotated,near,far,muted,paused}=cases
@@ -75,7 +92,7 @@ try{
  // Cada arma se distingue de las demás y se oye en un parlante de celular, que casi no da graves.
  const arms=await page.evaluate(async()=>{
   const {createAudio}=await import('/audio.js'),out={}
-  for(const weapon of ['soldier','hq','turret','tower','tank','gunner','heli','drone']){
+  for(const weapon of ['soldier','hq','turret','tower','tank','gunner','heli','drone','para']){
    let seed=741
    Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
    const ctx=new OfflineAudioContext(2,48000,48000),audio=createAudio(ctx),camera={x:60,z:60,a:0,d:39}

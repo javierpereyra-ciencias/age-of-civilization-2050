@@ -50,10 +50,10 @@ export const defs = {
   hydro:design('Hidroeléctrica',180,40,14,2,520,65,delta?'Genera 65 MW constantes. Ubicala en tierra junto a la costa.':'Genera 65 MW constantes. Ubicala junto al río, a 6–10 del eje.'),
   nuclear:design('Central nuclear',290,125,21,2,700,155,'Aporta 155 MW en forma continua. Si la destruyen, contamina los alrededores durante 90 s: alejala de la ciudad.',{requires:'grid'}),
   silo:design('Silo',350,200,24,2.4,620,-10,'Arma y lanza un misil balístico a cualquier punto del mapa. Uno por ciudad.',{requires:'ballistic',plant:true,options:['missile']}),
-  missile:design('Misil balístico',400,300,90,0,1,-60,'Destruye lo que haya en un radio de 9 y deja radiación por 2 minutos. No remata capitales. También daña a tus tropas y los rivales responden.',{plant:true,ammo:true}),
+  missile:design('Misil balístico',400,300,90,0,1,-60,'Inflige hasta 1200 de daño, que disminuye hacia el borde del radio de 9. Deja radiación por 2 minutos. No remata capitales. También daña a tus tropas y los rivales responden.',{plant:true,ammo:true}),
   worker:design('Minero',55,0,6,.8,75,0,'Extrae metal y cristal. Libre, busca solo el yacimiento que más falta hace.',{unit:true,speed:4.2}),
   architect:design('Arquitecto',70,0,8,.55,80,0,'Levanta edificios y repara estructuras a martillazos. Libre, busca solo qué arreglar.',{unit:true,speed:3.4,options:buildings}),
-  engineer:design('Ingeniero',80,0,9,.55,80,0,'Construye torres y torretas. Arma y repara vehículos. Libre, atiende los pedidos.',{unit:true,speed:3.4,options:['tower','turret','mine']}),
+  engineer:design('Ingeniero',80,0,9,.55,80,0,'Construye defensas y desactiva minas descubiertas en 3 s. Arma y repara vehículos. Libre, atiende los pedidos.',{unit:true,speed:3.4,options:['tower','turret','mine']}),
   soldier:design('Soldado',45,0,5,.55,90,0,'Infantería ligera. Barata y rápida de formar.',{unit:true,speed:3,range:5.5,hit:8,delay:.9,burst:3,gap:.1}),
   gunner:design('Artillero',75,10,8,.55,80,0,'Apoya su mortero y dispara en arco: daña toda la zona, un 40 % más a edificios. Tarda en desplegar y no alcanza aeronaves ni enemigos pegados.',{unit:true,speed:2.7,range:12,hit:34,delay:3,setup:1.5,splash:2.3,near:3}),
   para:design('Paracaidista',45,10,0,.55,80,0,'Tropa rival que salta sobre tu ciudad y ataca edificios con RPG. En el aire es un blanco fácil.',{unit:true,raid:true,rocket:true,speed:2.9,range:7,hit:26,delay:3}),
@@ -80,7 +80,7 @@ export const techs = {
 export const strikeRules={flight:12,radius:9,damage:1200,capital:.5}
 // Mina: distancia a la que un blindado la pisa, daño, radio que alcanza a otros blindados
 // (con la mitad del daño), tope por ciudad y distancia a la que se descubre una rival.
-export const mineRules={trigger:1.3,damage:170,splash:2.2,limit:12,sight:6}
+export const mineRules={trigger:1.3,damage:170,splash:2.2,limit:12,sight:6,disarm:3}
 // Las minas rivales no se ven hasta que las descubre una unidad que no sea un blindado.
 export const hidden=e=>e.type==='mine'&&e.team>0&&!e.seen
 // Radiación: radio y duración tras un misil o tras perder una central. dose es la
@@ -93,7 +93,7 @@ export const cleanup={rate:2,suit:.5,alarm:.3}
 // Paracaidistas: segundos de caída, cohetes que lleva cada uno, daño a edificios y a unidades,
 // y ventaja antiaérea de la torre. Buscan caer donde ninguna defensa los alcance. Sin cohetes
 // se repliegan: un salto que nadie enfrenta duele, pero no decide la partida.
-export const airborne={fall:6,rockets:8,siege:1.4,soft:.5,flak:1.75}
+export const airborne={fall:6,rockets:8,siege:1.4,soft:.5,flak:1.75,drift:.32}
 // Está en el aire: una aeronave o un paracaidista que todavía no tocó tierra.
 export const aloft=e=>!!defs[e.type].air||e.fall>0
 // Fuerza de cada explosión, para que la vista haga volar a los caídos. Los disparos no tienen.
@@ -380,7 +380,8 @@ export function createGame(seed=0) {
       const px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r
       if(blocked(px,pz)||delta&&water(px,pz)) return 'Terreno inaccesible'
     }
-    if(entities.some(b=>!defs[b.type].air && dist({x,z},b)<r+radius(b)+.5)) return 'Lugar ocupado'
+    // La previsualización no puede usarse para barrer el mapa en busca de minas.
+    if(entities.some(b=>!defs[b.type].air && !(e.team===0&&type!=='metal'&&hidden(b)) && dist({x,z},b)<r+radius(b)+.5)) return 'Lugar ocupado'
     if(entities.some(b=>b.type==='hq'&&b.team!==e.team&&dist({x,z},b)<15)) return 'Demasiado cerca de otra capital'
   }
   function build(id,type,x,z) {
@@ -539,6 +540,7 @@ export function createGame(seed=0) {
     return route(grid,u,p,air)
   }
   function assign(u,task='idle',target=null,dest=null) {
+    if(u.task==='disarm') delete u.disarmProgress
     if(u.type==='geologist'){u.dug=0;u.surveyStatus='';u.look=0}
     u.task=task
     u.swing=0
@@ -613,6 +615,20 @@ export function createGame(seed=0) {
     const target=byId.get(targetId)
     const units=ids.map(id=>byId.get(id)).filter(u=>u&&defs[u.type].unit&&u.team===0)
     if(!units.length) return 'Seleccioná unidades'
+    if(target&&hidden(target)) return 'Objetivo no visible'
+    // La escolta se queda en su sitio para no pisar ni disparar a la mina.
+    if(x!=null&&z!=null&&target?.type==='mine'&&target.team>0&&!hot(target)){
+      const engineers=units.filter(u=>u.type==='engineer')
+      if(engineers.length){
+        const u=engineers.filter(u=>!detached(u,target)).sort((a,b)=>dist(a,target)-dist(b,target))[0]
+        if(!u)return 'El ingeniero debe estar en la misma costa'
+        if(u.task==='disarm'&&u.target===target.id)return
+        u.hold=false
+        assign(u,'disarm',target)
+        u.disarmProgress=0
+        return
+      }
+    }
     const toxic=x!=null&&z!=null&&hot({x,z}),cleaner=u=>u.type==='engineer'&&toxic
     if(x!=null&&target&&hot(target)&&units.every(u=>!cleaner(u)&&(u.type==='worker'?target.amount>0:craft(u,target)))) return 'Zona radiactiva · Limpiala con un ingeniero'
     // El tiro en arco no sirve contra aeronaves: los demás atacan y el mortero espera.
@@ -1056,6 +1072,15 @@ export function createGame(seed=0) {
     }
     assign(e)
   }
+  const safeDrop=p=>within(p.x,p.z)&&!grid[code(p.x,p.z)]&&!hot(p)
+  // Si cambió el terreno, buscar una alternativa próxima sin cruzar el mapa.
+  function clearDrop(p) {
+    if(safeDrop(p))return p
+    for(let r=1;r<=6;r++)for(let j=0;j<16;j++){
+      const a=j*Math.PI/8,q={x:p.x+r*Math.cos(a),z:p.z+r*Math.sin(a)}
+      if(safeDrop(q))return q
+    }
+  }
   // Los puntos de salto: cerca de edificios distintos y donde menos defensas los alcancen.
   function landings(n) {
     const targets=entities.filter(b=>b.team===0&&b.hp>0&&b.progress===1&&!defs[b.type].unit&&!defs[b.type].hit&&b.type!=='mine')
@@ -1067,7 +1092,7 @@ export function createGame(seed=0) {
       let best=null
       for(const gap of [3.5,5,6.4]) for(let i=0;i<16;i++) {
         const a=i*Math.PI/8,r=radius(v)+gap,p={x:v.x+r*Math.cos(a),z:v.z+r*Math.sin(a)}
-        if(!within(p.x,p.z)||grid[code(p.x,p.z)]||hot(p)) continue
+        if(!safeDrop(p)) continue
         const seen=watch.filter(w=>dist(w,p)<=defs[w.type].range+defs.para.radius+.6).length
         const score=seen*1000+troops.filter(u=>dist(u,p)<defs[u.type].range+2).length*60+gap
         if(!best||score<best.score) best={...p,score}
@@ -1107,6 +1132,10 @@ export function createGame(seed=0) {
       e.x+=(p.x-e.x)/d*step
       e.z+=(p.z-e.z)/d*step
     } else if(e.way?.length) {
+      // Una obra o una nube radiactiva pudo ocupar el punto desde el despegue.
+      const next=clearDrop(p)
+      if(!next){e.way.shift();return}
+      if(next!==p){e.way[0]=next;return}
       const {x,z}=e.way.shift(),u=spawn('para',e.team,x,z)
       u.yaw=e.yaw
       u.fall=airborne.fall
@@ -1122,11 +1151,17 @@ export function createGame(seed=0) {
   const quarry=e=>nearest(e,b=>b.team===0&&!defs[b.type].unit&&b.type!=='mine'&&
     (!detached(e,b)||dist(e,b)<=defs.para.range+radius(b)))
   function descend(e,dt) {
+    const {wind,heading}=g.weather
+    const drift=airborne.drift*wind*Math.min(dt,e.fall)
+    const p={x:e.x+drift*Math.cos(heading),z:e.z+drift*Math.sin(heading)}
+    if(safeDrop(p))Object.assign(e,p)
     e.fall-=dt
     if(e.fall>0) return
     delete e.fall
-    // Pudieron construir debajo mientras caía.
-    if(grid[code(e.x,e.z)]) Object.assign(e,nearestOpen(grid,e))
+    const landing=clearDrop(e)
+    if(!landing){e.gone=true;e.hp=0;return}
+    if(landing!==e)Object.assign(e,landing)
+    e.landedAt=g.time
     const v=quarry(e)
     if(v) assign(e,'attack',v)
     emit('landed',e,{target:v?.type})
@@ -1198,7 +1233,16 @@ export function createGame(seed=0) {
       if(dist(e,v)>radius(v)+2) return navigate(e,v,radius(v)+1.15,dt)
       e.yaw=Math.atan2(v.x-e.x,v.z-e.z)
       e.path=[]
-      if(e.task==='assemble') {
+      if(e.task==='disarm') {
+        strike(e,v,dt)
+        e.disarmProgress+=dt/mineRules.disarm
+        if(e.disarmProgress>=1-1e-9){
+          v.gone=true
+          v.hp=0
+          emit('disarmed',e,{x:v.x,z:v.z})
+          assign(e)
+        }
+      } else if(e.task==='assemble') {
         if(!v.queue.length) assign(e)
         else strike(e,v,dt)
       } else if(e.task==='gather') {
@@ -1207,6 +1251,19 @@ export function createGame(seed=0) {
         v.amount-=qty
         if(v.amount<=0) v.hp=0
       } else if(v.progress<1) {
+        if(!v.progress&&e.team===0){
+          // Solo al llegar a la obra se inspecciona el terreno y se devuelve el costo.
+          const m=entities.find(b=>b.type==='mine'&&b.team>0&&b.hp>0&&dist(b,v)<radius(b)+radius(v)+.5)
+          if(m){
+            m.seen=true
+            v.gone=true
+            v.hp=0
+            t.metal+=defs[v.type].metal
+            t.crystal+=defs[v.type].crystal
+            emit('alert',m,{text:'Mina en la obra · Materiales devueltos. Desactivala con un ingeniero.'})
+            return assign(e)
+          }
+        }
         strike(e,v,dt)
         const delta=Math.min(1-v.progress,dt/defs[v.type].time)
         v.progress+=delta

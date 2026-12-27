@@ -51,27 +51,34 @@ export function industry(scene){
   group.position.set(e.x,0,e.z);scene.add(group)
   channels.set(e,group)
  }
- return (t,day,entities,height)=>{
+ return (t,day,entities,height,blow)=>{
   uniforms.scale.value=height*1.4;uniforms.daylight.value=day
+  const wind=blow?.(13)??{x:2.3,z:-.45}
   let n=0
   for(const e of entities){
    if(e.progress<1)continue
    if(e.type==='hydro'&&!channels.has(e))tailrace(e)
    const large=e.type==='nuclear'
    if(!large&&e.type!=='factory')continue
+   const wear=large?1-T.MathUtils.smoothstep(e.hp/e.maxHp,.12,.9):0
    for(const side of [-1,1]){
     const x=e.x+(large?side*.738:-1.3455+.3075*side)
     const z=e.z-(large?.536:1.803)
     for(let j=0;j<18&&n<4096;j++){
      const u=(t*.23+j/18+e.id*.12+side*.17+1)%1
-     const wind=u*u*2.3+.3*u*Math.sin(u*12+t)
      const spread=(large?.28:.105)*Math.sin(j*13.66+t*.7)
-     coords.setXYZ(n,x+wind+spread*u,(large?3.25:3.95)+u*(large?4:2.7),z-u*.45+u*.3*Math.cos(t+j*2.4))
-     plume.setXY(n++,(large?1.2:.38)+u*1.95,(1-u)**1.7*(large?.24:.13))
+     const pulse=1+wear*.36*Math.sin(t*3+side*2-u*7)
+     const curve=u*u*(1+wear*.35)
+     coords.setXYZ(n,x+wind.x*curve+spread*u,(large?3.25:3.95)+u*(large?4:2.7)*pulse,z+wind.z*curve+u*.3*Math.cos(t+j*2.4))
+     plume.setXY(n++,(large?1.2:.38)+u*(1.95+wear),(1-u)**1.7*(large?.24+.14*wear:.13)*pulse)
     }
    }
   }
   for(const [e,obj] of channels)if(!entities.includes(e)){scene.remove(obj);channels.delete(e)}
-  geo.setDrawRange(0,n);coords.needsUpdate=true;plume.needsUpdate=true
+  geo.setDrawRange(0,n)
+  if(n){
+   coords.clearUpdateRanges();coords.addUpdateRange(0,n*3);coords.needsUpdate=true
+   plume.clearUpdateRanges();plume.addUpdateRange(0,n*2);plume.needsUpdate=true
+  }
  }
 }

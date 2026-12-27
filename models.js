@@ -30,7 +30,10 @@ const cube = new T.BoxGeometry()
 function batch(parent){
   const parts = []
   function put(g,c,x,y,z,w,h,d,rotation,lit=false){
-    const geo = g.index ? g.toNonIndexed() : g.clone()
+    // Mantener los índices originales permite reutilizar vértices con idénticos
+    // atributos, sin soldar aristas, UV ni normales distintas.
+    const geo = g.clone()
+    if(!geo.index)geo.setIndex(Array.from({length:geo.attributes.position.count},(_,i)=>i))
     if(!geo.hasAttribute('uv'))geo.setAttribute('uv',new T.BufferAttribute(new Float32Array(geo.attributes.position.count*2),2))
     geo.scale(w,h,d)
     if(rotation) geo.applyQuaternion(rotation.isQuaternion ? rotation : new T.Quaternion().setFromEuler(new T.Euler(...rotation)))
@@ -571,6 +574,10 @@ function build(type,team){
         ring(teamColor,x,1.492,-.268,.267,.018)
         ring(ice,x,.346,-.268,.345,.016)
         lamp(0xff3d1e,x,1.68,-.006,.027,.034,.026)
+        for(const side of [-1,1]){
+          b(ink,x+side*.23,.235,.004,.079,.039,.045)
+          lamp(0xffc463,x+side*.23,.233,.031,.059,.022,.012)
+        }
       }
       cyl(steel,-.303,.334,.39,.335,.45,24)
       cyl(teamColor,-.303,.556,.39,.341,.073,24)
@@ -582,14 +589,22 @@ function build(type,team){
       break
     }
     case 'mine': {
-      // Plato de presión apenas asomado, con tierra removida alrededor.
-      for(let i=0;i<9;i++){
-        const a=i*.698
-        put(new T.IcosahedronGeometry(1),[0x5d4a33,0x6d583c,0x4c3d2b][i%3],.86*Math.cos(a),.03,.86*Math.sin(a),.24,.1,.2,[0,a,0])
+      // Surco excavado, borde irregular de terrones húmedos y grava más clara.
+      // Se hornea junto al plato. La vista omite el conjunto si está oculto.
+      cyl(0x493628,0,.015,0,.97,.06,18,.87)
+      const clod=new T.IcosahedronGeometry(1)
+      for(let i=0;i<31;i++){
+        const a=i*2.39996,r=.73+.39*((i*7)%17)/16
+        const s=.14+.07*Math.cos(i*1.37),h=.10+.055*Math.sin(i*3.9)
+        put(clod,[0x8d6944,0x76593e,0x503722,0x69523c,0xaa8d65][i%5],r*Math.cos(a),.041,r*Math.sin(a),s,h,s*1.4,[.13,-a,.24])
       }
       cyl(0x46513a,0,.09,0,.74,.18,20,.68)
       cyl(dark,0,.2,0,.42,.06,20,.38)
       ring(teamColor,0,.19,0,.56,.045)
+      for(let i=0;i<6;i++){
+        const a=i*P/3
+        cyl(steel,.47*Math.cos(a),.19,.47*Math.sin(a),.031,.03,6)
+      }
       lamp(light,0,.25,0,.12,.05,.12)
       break
     }
@@ -845,14 +860,26 @@ function build(type,team){
         const canopy=new T.Group(),silk=batch(canopy)
         canopy.name='paracaidas'
         for(let i=0;i<12;i++){
-          const gore=new T.SphereGeometry(1.75,3,7,i*P/6,P/6,0,P*.43)
+          const gore=new T.SphereGeometry(1.75,4,7,i*P/6,P/6,0,P*.43)
           silk.put(gore,i%2?0xe8e2cf:teamColor,0,2.75,0,1,.72,1)
-          const under=new T.SphereGeometry(1.72,3,7,i*P/6,P/6,0,P*.43)
+          const under=new T.SphereGeometry(1.72,4,7,i*P/6,P/6,0,P*.43)
           under.index.array.reverse();under.computeVertexNormals()
           silk.put(under,i%2?0xbdb7a4:teamColor,0,2.75,0,1,.72,1)
-          if(i%2)silk.beam(0xd8d2c0,[.16*Math.cos(i*P/6),1.2,.1*Math.sin(i*P/6)],[1.7*Math.cos(i*P/6),3.02,1.7*Math.sin(i*P/6)],.011,4)
+          const x=Math.cos(i*P/6),z=Math.sin(i*P/6)
+          silk.beam(0xd8d2c0,[.16*x,1.2,.1*z],[1.7*x,3.02,1.7*z],.011,4)
         }
         silk.finish();root.add(canopy)
+        // Un único destino de morph compartido por equipo. Las costuras quedan
+        // fijas bajo tensión mientras se abomban los paños entre las cuerdas.
+        const fabric=canopy.children[0],geo=fabric.geometry,bulge=geo.attributes.position.clone()
+        for(let i=0;i<bulge.count;i++){
+          const x=bulge.getX(i),y=bulge.getY(i),z=bulge.getZ(i)
+          if(y<3.01)continue
+          const puff=.085*Math.abs(Math.sin(6*Math.atan2(z,x)))*Math.min(1,Math.hypot(x,z))
+          bulge.setXYZ(i,x*(1+puff),y+puff,z*(1+puff))
+        }
+        geo.morphAttributes.position=[bulge]
+        fabric.updateMorphTargets()
       }else{
         b(ink,.083,1.121,.279,.092,.103,.447)
         b(steel,.083,1.129,.392,.097,.068,.157)
@@ -1151,6 +1178,18 @@ function build(type,team){
     default: throw new Error('Tipo de modelo desconocido '+type)
   }
   finish()
+  if(['worker','tank','heli','plane','boat','drone','turret','tower','nuclear','factory','hq','house','lab','silo','hydro'].includes(type)){
+    const paint=['worker','tank','heli','plane','boat','drone','turret','tower'].includes(type)
+    root.traverse(o=>{
+      const attr=o.geometry?.attributes.finish
+      if(!attr)return
+      for(let i=0;i<attr.count;i++){
+        if(attr.getZ(i)!==0)continue
+        if(paint&&attr.getX(i)<.9)attr.setZ(i,9)
+        if(!paint&&attr.getY(i)<.2)attr.setZ(i,10)
+      }
+    })
+  }
   root.scale.setScalar(radii[type])
   return root
 }
@@ -1231,11 +1270,37 @@ export function model(type,team=0){
   }
   if(type==='para'){
     const canopy=root.getObjectByName('paracaidas')
-    // k va de 0 (recién salta) a 1 (toca el suelo). Se infla en el primer tramo.
-    root.userData.chute=k=>{
-      canopy.visible=k<1
-      const open=Math.min(1,.15+k*6)
-      canopy.scale.set(open,.55+.45*open,open)
+    const legs=root.children.filter(o=>o.userData.leg)
+    // k recorre el descenso. Al tocar tierra flexiona las rodillas y la
+    // campana pierde tensión, se pliega y cae detrás de la mochila.
+    root.userData.chute=(k,age=1,wind=.35,id=0)=>{
+      const air=k<1,fold=air?0:T.MathUtils.smoothstep(age,0,.82)
+      canopy.visible=fold<1
+      root.rotation.x=root.rotation.z=0
+      if(!canopy.visible)return
+      const open=.12+.88*T.MathUtils.smoothstep(k,0,.16)
+      const phase=k*14+id*2.4,sway=(.055+.088*wind)*Math.sin(phase)*open*(1-fold)
+      canopy.children[0].morphTargetInfluences[0]=open*(.72+.22*Math.sin(phase*2.7))*(1-fold)
+      canopy.scale.set(open*(1-.9*fold),(.56+.44*open)*(1-fold),open*(1-.85*fold))
+      canopy.rotation.z=sway
+      canopy.rotation.x=-.58*fold
+      canopy.position.set(1.2*Math.sin(sway),1.2*(1-canopy.scale.y),-1.1*fold)
+      if(air){
+        root.rotation.z=-.65*sway
+        root.rotation.x=.075*Math.sin(phase*.78)
+        for(const leg of legs){
+          leg.rotation.x=-.47+.12*leg.userData.leg*Math.cos(phase)
+          leg.children[1].rotation.x=.65
+        }
+      }else{
+        const bend=Math.sin(P*Math.min(1,age/.55))
+        root.position.y-=.18*bend
+        root.rotation.x=.21*bend
+        for(const leg of legs){
+          leg.rotation.x-=.85*bend
+          leg.children[1].rotation.x+=1.43*bend
+        }
+      }
     }
     root.userData.chute(1)
   }
