@@ -3,6 +3,9 @@ import '@fontsource/barlow/latin-700.css'
 import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/barlow-condensed/latin-700.css'
 import './style.css'
+import {createDefense} from './defense.js'
+import {personalities} from './sim.js'
+import {Flag,Route,Footprints,LocateFixed,ChevronLeft,Rows3} from 'lucide'
 import {createAudio} from './audio.js'
 import {createRadio} from './radio.js'
 import introTrack from './music/intro_menu.mp3?inline'
@@ -176,7 +179,36 @@ function speaker(ids=selected,alternate=false){
  }
  return group[0]
 }
+const defense=createDefense({g,byId,center,notify,active,mini})
+const formations={line:'Línea',column:'Columna',wedge:'Cuña',spread:'Dispersión',circle:'Círculo'}
+const orders={patrol:'Patrullar',hold:'Mantener posición',escort:'Escoltar',advance:'Avanzar atacando',rally:'Reunión'}
+let tactical=false,pending='',formation=''
+const flag=$('#rallyFlag')
+flag.innerHTML=icon(Flag)
+function resetTactics(){
+ tactical=false;pending='';formation=''
+}
+function tacticsMenu(){
+ const shapes=Object.entries(formations).map(([k,name])=>
+  '<button data-shape="'+k+'" aria-pressed="'+(formation===k)+'">'+name+'</button>').join('')
+ const buttons=Object.entries({patrol:Route,hold:LocateFixed,escort:Shield,advance:Footprints}).map(([k,i])=>
+  '<button data-order="'+k+'">'+icon(i)+orders[k]+'</button>').join('')
+ return '<div class="shapes">'+shapes+'</div><div class="maneuvers">'+buttons+
+  '<button data-act="tactics">'+icon(ChevronLeft)+'Volver</button></div>'
+}
+function issue(p={},target){
+ const kind=pending
+ const err=kind==='rally'?g.rally(selected[0],p.x,p.z):
+  g.tactic(selected,kind,p.x,p.z,target?.id,canRoute()?f.viaZ:undefined,formation||undefined)
+ if(err)return notify(err)
+ marked=null;pending='';tactical=false
+ if(kind!=='hold')v.effect({type:'move',x:p.x,z:p.z,team:0})
+ tone(410,.15,.06,210)
+ notify(kind==='rally'?'Punto de reunión fijado':orders[kind]+(formation&&kind!=='hold'?' · '+formations[formation]:''))
+ hud()
+}
 function select(ids){
+ resetTactics()
  selected=ids;build=null;war=false;aim=false;nuke=false;$('#tip').hidden=true
  if(ids.length)tone(540,.1,.03,850)
  const unit=speaker(ids)
@@ -184,6 +216,54 @@ function select(ids){
  hud()
 }
 function center(e){if(e){f.x=e.x;f.z=e.z}}
+// La rotación es independiente del generador de clima y evita perfiles repetidos
+// cuando al menos uno de los dos rivales se deja en automático.
+const strategies=Object.keys(personalities)
+const preferences=['auto','auto']
+try{
+ const saved=JSON.parse(localStorage.getItem('austral-rivales'))
+ for(let i=0;i<2;i++)if(strategies.includes(saved?.[i]))preferences[i]=saved[i]
+}catch{}
+function opponents(){
+ const turn=Number.isSafeInteger(season)?Math.abs(season):0
+ const result=preferences.slice()
+ for(const i of [0,1])if(result[i]==='auto'){
+  const choices=strategies.filter(k=>k!==result[1-i])
+  result[i]=choices[(turn+1+i*(1+Math.floor(turn/5)))%choices.length]
+ }
+ return result
+}
+function profileSummary(){
+ return g.teams.slice(1).map((t,i)=>{
+  const p=personalities[t.personality]
+  return '<div class="rival-summary"><b style="color:'+colors[i+1]+'">'+factions[i+1]+'</b> · '+(p?p.name:'Clásica')+
+   (p?'<div>'+p.style+'</div>':'')+'</div>'
+ }).join('')
+}
+function rivalSettings(){
+ const panel=$('article')
+ const options=['<option value="auto">Automática</option>',...strategies.map(k=>'<option value="'+k+'">'+personalities[k].name+'</option>')].join('')
+ panel.innerHTML='<small>Partida nueva</small><h2>Personalidades rivales</h2>'+
+  preferences.map((_,i)=>'<label class="rival-setting"><b style="color:'+colors[i+1]+'">'+factions[i+1]+'</b><select>'+options+'</select><span></span></label>').join('')+
+  '<p>La opción automática rota con cada partida. Al continuar una guardada se conservan sus rivales.</p><button class="primary" data-act="close">Listo</button>'
+ const selectors=panel.querySelectorAll('select')
+ const describe=()=>opponents().forEach((key,i)=>{
+  const p=personalities[key]
+  selectors[i].nextElementSibling.textContent=(preferences[i]==='auto'?p.name+' · ':'')+p.style
+ })
+ selectors.forEach((el,i)=>{
+  el.value=preferences[i]
+  el.onchange=()=>{
+   preferences[i]=el.value
+   try{localStorage.setItem('austral-rivales',JSON.stringify(preferences))}catch{}
+   describe()
+  }
+ })
+ describe()
+ panel.scrollTop=0
+ selectors[0].focus({preventScroll:true})
+}
+$('#rivals').onclick=()=>popup('rivals')
 function popup(kind){
  if(kind&&mode==='play'){photo=false;document.getElementById("hud").hidden=false}
  mixer?.pause(Boolean(kind))
@@ -191,6 +271,7 @@ function popup(kind){
  modal=kind;keys.clear();cancelDrag();$('#tip').hidden=true
  $('#overlay').hidden=!kind
  if(!kind)return
+ if(kind==='rivals')return rivalSettings()
  if(kind==='recovery'){
   const engineers=own('engineer').length
   const sources=own().filter(e=>e.progress===1&&isSource(e.type)).length
@@ -206,6 +287,8 @@ function popup(kind){
  (help?`<p><b>Destruí los dos centros cívicos rivales.</b> Si cae el tuyo, protegé a un ingeniero y una fuente de energía terminada. Pulsá Reconstruir y marcá un terreno seguro. La obra es gratis y lleva 18 segundos de trabajo. ${delta?'<b>Delta del Paraná.</b> K selecciona una lancha. Embarcá hasta cuatro infantes cercanos, hacé clic en una costa y al llegar pulsá U. Para volar un puente, seleccioná tropas armadas y hacé clic en el tablero. Las tropas sobre el puente se pierden. J cambia de cruce.':cordillera?'Seleccioná tropas terrestres y usá Ruta (J) para elegir el puente antes de dar la orden. El círculo amarillo marca el cruce.':'Los tres puentes conectan el valle.'} Tu ciudad es la turquesa.</p>
  <p><b>Clic izquierdo</b> sobre una unidad y otro en el suelo para moverla. Para mover varias, mantené el izquierdo, rodealas con el marco, soltá y marcá el destino. Con tropas seleccionadas, hacé clic en un rival para atacarlo. Mayús suma unidades. <b>Clic derecho</b> para mover, atacar, extraer o reparar. Esc cancela.</p>
  <p><b>Elegir qué atacar (X).</b> Todo se hace con el <b>clic izquierdo</b>: uno sobre tus tropas y otro sobre lo que querés destruir, sea una unidad o un edificio como la eólica. El puntero dice qué vas a atacar y un círculo rojo marca el blanco. Con <b>X</b> aparece la lista de objetivos.</p>
+ <p><b>Tácticas (Y).</b> Elegí una formación y marcá el terreno para moverte o combinala con una orden. Patrullar va y vuelve. Escoltar requiere tocar una unidad propia. Mantener posición permite disparar sin perseguir. Avanzar atacando retoma la marcha tras combatir. Esc cancela.</p>
+ <p><b>Reunión.</b> Elegí el centro cívico, el complejo militar o la fábrica y marcá suelo libre para las nuevas tropas. <b>T</b> centra el último ataque. Alertas guarda cinco avisos y Reforzar envía hasta cuatro tropas libres.</p>
  <p><b>Celular y tablet.</b> Tocá para elegir y para mandar. Arrastrá con un dedo para recorrer, con dos para acercar o girar. «Varias» permite rodear un grupo. Mantené apretado para mover o reparar sin cambiar la selección.</p>
  <p><b>Arquitecto (B)</b> levanta edificios y repara estructuras a martillazos. Elegí un edificio y hacé clic en suelo libre. Nadie repara bajo fuego: hay que esperar 15 segundos sin impactos.</p>
  <p><b>Ingeniero (G)</b> construye torretas de alcance 8 contra cualquier atacante y torres antiaéreas de alcance 13, que solo les tiran a aeronaves y paracaidistas. Sin un ingeniero en la fábrica, los vehículos esperan. <b>Minero (N)</b> extrae metal y cristal. Marcale un terreno libre y excava 12 segundos: descubre un yacimiento nuevo y se queda a explotarlo. Libre, trabaja solo: va al yacimiento que más falta hace o abre una excavación si ya hay cuatro mineros ahí.</p>
@@ -228,6 +311,7 @@ function popup(kind){
  <p><b>Cámara.</b> Arrastrá con el botón derecho para recorrer el mapa o con la rueda presionada para girar. Girá la rueda para acercar o alejar.</p>
  <p><b>WASD</b> desplaza · <b>Q/E</b> gira · <b>Espacio</b> capital · <b>M</b> ejército · <b>Ctrl + 1–9</b> guarda grupos · <b>1–9</b> selecciona · <b>P</b> pausa · <b>F</b> pantalla completa · <b>V</b> ocultar mandos.</p>`:
  '<p>'+Math.floor(g.time/60)+' min · '+levels[g.level].name+' · '+team.tech.length+(team.tech.length===1?' tecnología':' tecnologías')+' · '+team.pop+(team.pop===1?' unidad':' unidades')+'</p>')+
+ (pause?profileSummary():'')+
  (pause&&savedAt!==null?'<p>Partida guardada en este navegador. Podés cerrar y seguir después.</p>':'')+
  (!help&&!pause&&g.lossReason?'<p>'+g.lossReason+'</p>':'')+
  (help||pause?'<button class="primary" data-act="close">'+(mode==='intro'?'Volver':'Continuar')+'</button>':'')+
@@ -298,6 +382,17 @@ function action(a){
  if(modal)return
  if(a==='help'||a==='pause')return popup(a)
  if(!active())return
+ if(a==='tactics'){
+  if(!fighters().length)return notify('Seleccioná tropas para dar órdenes tácticas')
+  if(tactical===false&&fighters().length!==selected.length)selected=fighters().map(u=>u.id)
+  aim=false;pending='';tactical=!tactical;marquee=false
+  return hud()
+ }
+ if(a==='clearRally'){
+  notify(g.rally(selected[0])||'Punto de reunión eliminado')
+  return hud()
+ }
+ if(['cancel','aim','area','stop'].includes(a)){pending='';tactical=false}
  if(a==='route'&&canRoute()){
   f.viaZ=crossings.slice(crossings.indexOf(f.viaZ)+1).find(intact)
   notify('Próxima orden · Ruta '+routeName())
@@ -411,6 +506,16 @@ function option(key){
 }
 document.addEventListener('click',ev=>{
  const b=ev.target.closest('button')
+ if(active()&&b?.dataset.shape){
+  formation=formation===b.dataset.shape?'':b.dataset.shape
+  notify(formation?formations[formation]+' · Marcá destino o elegí una orden':'Formación automática')
+  return hud()
+ }
+ if(active()&&b?.dataset.order){
+  pending=b.dataset.order;marquee=false;tactical=false
+  if(pending==='hold')return issue()
+  return hud()
+ }
  if(b?.dataset.act)action(b.dataset.act)
  if(b?.dataset.key)option(b.dataset.key)
  if(b?.dataset.foe)strikeAt(b.dataset.foe)
@@ -422,6 +527,7 @@ $('#quick').innerHTML=[['area',BoxSelect,'Seleccionar varias unidades','Varias']
 const fleet=$('[data-act=boat]')
 fleet.hidden=!delta
 $('#start').onclick=()=>{
+ g.setPersonalities(...opponents())
  try{localStorage.setItem('austral-clima',String(season+1))}catch{}
  begin()
 }
@@ -503,7 +609,11 @@ function hud(){
   if(recover.textContent!==msg)recover.textContent=msg
   recover.title='Protegé al último ingeniero y mantené una fuente de energía en pie'
  }
- const signature=[team.recovering,rebuilding?.id,delta&&crossings.some(intact),f.viaZ,selected.join(),build,nuke,e?.armed,team.tech.join(),e?.progress===1,q?.key,e?.cargo?.length,war,batch,aim&&squadTargets().map(o=>o.key+o.count).join(),fighters().length>0,smokeLabel()].join('/')
+ defense.render()
+ const troops=fighters().length>0
+ const producer=e?.team===0&&e.progress===1&&['hq','barracks','factory'].includes(e.type)
+ if(pending==='rally'?!producer:!troops)resetTactics()
+ const signature=[tactical,pending,formation,!!e?.rally,team.recovering,rebuilding?.id,delta&&crossings.some(intact),f.viaZ,selected.join(),build,nuke,e?.armed,team.tech.join(),e?.progress===1,q?.key,e?.cargo?.length,war,batch,aim&&squadTargets().map(o=>o.key+o.count).join(),fighters().length>0,smokeLabel()].join('/')
  $('#commands').classList.toggle('idle',!e&&!war&&!aim&&!build)
  if(signature!==lastUI){
   lastUI=signature
@@ -518,7 +628,10 @@ function hud(){
    '<button data-act="buyBoat" title="Pedir lancha en la costa de Austral">'+icon(Ship)+'Lancha<span class="fare">'+defs.boat.metal+' M · '+defs.boat.crystal+' C</span></button>':''
   const unload=e?.team===0&&transport(e)?'<button data-act="unload" title="Desembarcar (U)" '+(e.cargo.length?'':'disabled')+'>'+icon(LogOut)+'Desembarcar</button>':''
   $('#commands').classList.toggle('tree',e?.type==='lab'&&opts.length>0)
-  $('#commands').innerHTML='<div class="info"></div><div class="actions">'+(build||nuke?'<button data-act="cancel">'+icon(Square)+'Cancelar</button>':opts.map(k=>{
+  const extra=foes?'':troops?'<button data-act="tactics" title="Formaciones y órdenes (Y)">'+icon(Rows3)+'Tácticas</button>':
+   producer?'<button data-order="rally" title="Destino de nuevas tropas">'+icon(Flag)+'Reunión</button>'+(e.rally?'<button data-act="clearRally">'+icon(Square)+'Quitar bandera</button>':''):''
+  $('#commands').classList.toggle('tactical',tactical)
+  $('#commands').innerHTML='<div class="info"></div><div class="actions">'+(tactical?tacticsMenu():build||nuke||pending?'<button data-act="cancel">'+icon(Square)+'Cancelar</button>':extra+opts.map(k=>{
    const d=content(k),done=team.tech.includes(k),lock=d.requires&&!team.tech.includes(d.requires)
    const name=k==='hq'?'Reconstruir':techs[k]?d.name:names[k]||d.name
    return (techs[k]&&d.requires&&k!=='ballistic'?icon(ArrowRight):'')+'<button data-key="'+k+'" class="'+(done||lock?'locked':'')+'">'+icon(icons[k])+(done?'✓ ':q?.key===k?'… ':'')+name+(defs[k]?'<span class="need" data-for="'+k+'"></span>':'')+'</button>'
@@ -594,6 +707,14 @@ function hud(){
  if(build){label='Construcción';title=defs[build].name;sub=byTouch()?'Tocá el terreno para colocar':'Clic para colocar';bar=''}
  if(nuke){label='Misil balístico';title='Elegí el blanco';sub='Rojo: mayor daño al centro. Verde: radiación. El viento la lleva al '+downwind()+'.';bar=''}
  $('.info').classList.toggle('survey',nuke||(e?.type==='geologist'||e?.type==='worker'||e?.type==='silo'||e?.task==='clean')&&selected.length===1&&!war&&!aim)
+ if(e?.team>0&&g.teams[e.team].personality){
+  const t=g.teams[e.team]
+  label=factions[e.team]+' · '+(t.scoutId===e.id?'Reconocimiento':personalities[t.personality].name)
+ }
+ if(tactical){label='Tácticas';title=formations[formation]||'Formación';bar='';sub='Marcá un destino o elegí una orden'}
+ else if(pending){label='Orden';title=orders[pending];bar='';sub=pending==='escort'?'Elegí una unidad propia':pending==='rally'?'Marcá suelo libre para las tropas':'Marcá un destino'}
+ else if(troops&&!aim)label=orders[e.task]||formations[formation]||label
+ if(pending||tactical)$('.info').classList.add('survey')
  $('.info').innerHTML='<small style="color:'+(colors[e?.team]||'white')+'">'+label+'</small><strong>'+title+'</strong>'+bar+'<div class="sub">'+sub+'</div>'
  $('#stats').innerHTML=[[Pickaxe,Math.floor(team.metal),'Metal','#ffbb78'],[Gem,Math.floor(team.crystal),'Cristal','#70dfff'],[Zap,team.demand+' / '+team.power,'Consumo / generación en MW · Producción al '+pct(team.rate),team.rate<1?'#ff6051':'#ffdc62'],[Users,team.pop+' / '+team.cap,'Unidades / límite','#79fbd6']].map(([i,n,t,c])=>'<span title="'+t+'"><i style="color:'+c+'">'+icon(i)+'</i>'+n+'</span>').join('')
  const pad=n=>String(Math.floor(n)).padStart(2,'0')
@@ -626,7 +747,8 @@ function wanted(hit){
  return !defs[hit.type].unit&&(hit.progress<1||hit.hp<hit.maxHp)&&mine.length>0&&mine.every(u=>u.type==='architect'||u.type==='engineer')
 }
 function command(p,target){
- const err=g.order(selected,p.x,p.z,target?.id,canRoute()?f.viaZ:undefined)
+ const err=g.order(selected,p.x,p.z,target?.id,canRoute()?f.viaZ:undefined,formation||undefined)
+ if(!err&&tactical){tactical=false;hud()}
  const disarming=target?.type==='mine'&&selected.some(id=>byId(id)?.task==='disarm'&&byId(id).target===target.id)
  const attacking=!disarming&&hostile(target)&&fighters().length>0
  if(!err)marked=attacking?target.id:null
@@ -717,7 +839,7 @@ function touchDown(e){
  if(fingers.size>2){touch=null;return}
  const x=mouse.x=e.clientX,y=mouse.y=e.clientY
  touch={x,y,startX:x,startY:y,moved:false}
- if(!build&&!nuke&&!marquee)holding=setTimeout(()=>{
+ if(!pending&&!build&&!nuke&&!marquee)holding=setTimeout(()=>{
   if(!touch||touch.moved||touch.pinch||!active()||!speaker())return
   touch=null;navigator.vibrate?.(20)
   command(v.ground(x,y),touchPick(x,y))
@@ -766,6 +888,7 @@ function touchUp(e,cancelled){
  if(!t.moved)tap(touchPick(x,y),x,y,false)
 }
 function tap(hit,x,y,extend){
+ if(pending)return issue(v.ground(x,y),hit)
  if(!extend&&wanted(hit))return command(hit,hit)
  if(!hit&&!extend&&speaker())return command(v.ground(x,y))
  let ids=hit?[hit.id]:[]
@@ -806,6 +929,7 @@ canvas.onpointerup=e=>{
  cancelDrag()
  if(!active()||start.button===1||start.panning)return
  if(start.button===2){
+  if(pending){pending='';hud();return}
   if(build||nuke){build=null;nuke=false;hud();return}
   if(start.point)command(start.point,start.target)
   return
@@ -820,6 +944,7 @@ function onMap(e){
  if(!active())return
  const b=mini.getBoundingClientRect(),p={x:(e.clientX-b.left)*size/b.width,z:(e.clientY-b.top)*size/b.height}
  if(e.button===2){
+  if(pending)return pending==='escort'?notify('Elegí la unidad en el terreno'):issue(p)
   if(nuke)return fire(p)
   const target=g.entities.find(u=>u.team!==0&&!hidden(u)&&!g.concealed(u)&&(u.type==='bridge'?Math.abs(p.z-u.z)<3&&Math.abs(p.x-u.x)<halfWidth(u.z):Math.hypot(u.x-p.x,u.z-p.z)<defs[u.type].radius+1))
   command(p,target)
@@ -831,11 +956,15 @@ mini.onpointermove=e=>{if(e.buttons===1)onMap(e)}
 window.onkeydown=e=>{
  if(e.repeat)return
  const k=e.key.toLowerCase()
+ if(modal==='rivals'&&k!=='escape')return
  if(k==='f')return document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})
  if(modal==='recovery')return
  if(modal){if(modal!=='end'&&['escape','p','h'].includes(k))popup('');return}
  if(k==='h')return popup('help')
  if(!active())return
+ if(k==='t'&&!e.ctrlKey)return defense.jump()
+ if(k==='y'&&!e.ctrlKey)return action('tactics')
+ if(k==='escape'&&(pending||tactical)){resetTactics();hud();return}
  if(k==='l')return notify(v.toggleBars()?'Vida · Todas las unidades y estructuras':'Vida · Solo selección y daños')
  if(k==='v'){photo=!photo;document.getElementById("hud").hidden=photo;return}
  keys.add(k)
@@ -985,6 +1114,7 @@ function tick(dt){
     tone(e.type==='energy'?660:180,.5)
     continue
    }
+   if(e.type==='alert'&&e.team===0&&(e.building||e.unitHit))defense.record(e)
    if(e.type==='alert'&&e.voice==='defiendan')continue
    const near=Math.hypot(f.x-e.x,f.z-e.z)<f.d*.72
    if(e.type==='alert'||(e.type==='complete'&&!e.team)){
@@ -1043,6 +1173,14 @@ let photo=false
 const aimTag=$('#aim'),hoverTag=$('#hover')
 let hoverAt=0
 function tags(){
+ const building=mode==='play'&&selected.length===1&&byId(selected[0])
+ const rally=building?.team===0&&building.rally
+ flag.hidden=!rally
+ if(rally){
+  const p=v.project(rally)
+  flag.style.transform='translate('+p.x+'px,'+p.y+'px)'
+ }
+ if(mode==='play')defense.mark(rally)
  const foe=byId(marked),busy=foe&&g.entities.some(u=>u.team===0&&u.task==='attack'&&u.target===foe.id)
  if(!busy)marked=foe&&foe.hp>0?marked:null
  const lost=busy&&g.concealed(foe)
@@ -1053,7 +1191,7 @@ function tags(){
   const text=defs[foe.type].name+' '+Math.ceil(foe.hp/foe.maxHp*100)+' %'
   if(aimTag.dataset.text!==text)aimTag.dataset.text=text
  }
- if(mode!=='play'||document.body.classList.contains('touch')||drag||build||nuke||modal){hoverTag.hidden=true;return}
+ if(mode!=='play'||document.body.classList.contains('touch')||drag||build||nuke||pending||modal){hoverTag.hidden=true;return}
  if(elapsed-hoverAt<.12&&elapsed>=hoverAt)return
  hoverAt=elapsed
  const engineer=selected.some(id=>{const e=byId(id);return e?.type==='engineer'&&e.team===0})
@@ -1084,10 +1222,11 @@ window.advanceTime=ms=>{
  hud();draw();last=performance.now()
 }
 window.render_game_to_text=()=>JSON.stringify({
+ tactical,pending,formation,alerts:defense.log,
  ending:!!finale,rounds:v.rounds,defenseRange:v.rangeRadius,sharpness:v.sharpness,bodies:v.bodies,shells:v.shells,
  wrecks:v.fires.map(({id,x,z,kind,start,lit})=>({id,x,z,kind,lit:lit-start,age:elapsed-start})),
  mode:modal||mode,level:g.level,audio:mixer?.state(),profile:v.profile,seconds:g.time,hour:g.hour,weather:g.weather,winner:g.winner,lossReason:g.lossReason,selected,build,nuke,missiles:g.missiles,zones:g.zones,clouds:g.clouds,concealed:g.entities.filter(g.concealed).map(e=>e.id),mushrooms:v.mushrooms,war,batch,aim,marked,touchMode:document.body.classList.contains('touch'),camera:f,teams:g.teams,
  map:{id:mapId,size,crossings,viaZ:f.viaZ??null},
  coordinates:`x este, z sur, 0..${size}. Río por x≈${size/2}, puentes en z ${crossings.join()}. screen en píxeles.`,
- entities:g.entities.map(({id,type,team,x,z,hp,maxHp,task,target,disarmProgress,via,setup,dug,nextSurvey,foundBy,queue,progress,amount,cargo,armed,seen,fall,rockets})=>({armed,seen,fall,rockets,id,type,team,x,z,hp,maxHp,task,target,disarmProgress,via,setup,dug,nextSurvey,foundBy,queue,progress,amount,cargo:cargo?.map(s=>s.id),damage:defs[type].hit?attackPower(type,g.teams[team]):undefined,screen:v.project({id,x,z},.6)}))
+ entities:g.entities.map(({id,type,team,x,z,hp,maxHp,task,target,rally,formation,dest,disarmProgress,via,setup,dug,nextSurvey,foundBy,queue,progress,amount,cargo,armed,seen,fall,rockets})=>({armed,seen,fall,rockets,id,type,team,x,z,hp,maxHp,task,target,rally,formation,dest,disarmProgress,via,setup,dug,nextSurvey,foundBy,queue,progress,amount,cargo:cargo?.map(s=>s.id),damage:defs[type].hit?attackPower(type,g.teams[team]):undefined,screen:v.project({id,x,z},.6)}))
 },(_,v)=>typeof v==='number'?Math.round(v*100)/100:v)

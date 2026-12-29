@@ -2,7 +2,7 @@
 <body class="clean loading">
 <canvas id="world"></canvas>
 <div id="intro">
- <div class="brand"><i class="logo"></i> PROYECTO AUSTRAL</div>
+ <div class="brand"><i class="logo"></i> PROYECTO AUSTRAL<button id="rivals" aria-haspopup="dialog">Rivales</button></div>
  <section><div class="eyebrow">ESTRATEGIA EN TIEMPO REAL</div>
  <h1>AGE OF<br>CIVILIZATION<br><em>2050</em></h1>
  <div class="row"><button class="primary" id="resume" hidden></button><button class="primary" id="start">Iniciar partida <i data-lucide="arrow-right"></i></button><button data-act="help">Cómo jugar</button><button id="level" type="button"></button></div></section>
@@ -20,6 +20,8 @@
  <div class="panel row" id="tools"><span id="time"></span><button data-act="sound" title="Sonido"></button><button data-act="help" title="Cómo jugar (H)"><i data-lucide="circle-help"></i></button><button data-act="pause" title="Pausa (P)"><i data-lucide="pause"></i></button></div>
  <div id="map" class="panel"><button hidden data-act="boat" title="Ir a lanchas (K)"></button><canvas width="240" height="240" id="mini"></canvas></div>
  <div class="row panel" id="commands"></div>
+ <aside id="alarms" class="panel" hidden></aside>
+ <div id="rallyFlag" hidden></div>
  <div id="quick" class="panel"></div><div id="toast" hidden></div><div id="tip" class="panel" hidden></div>
 </div>
 <div id="overlay" hidden><article class="panel"></article></div>

@@ -346,3 +346,17 @@ La portada queda oculta (body.loading) hasta el primer cuadro dibujado; mientras
 ## Final con explosión completa y tiro directo · 27/12/2026
 
 Al caer la última capital el cartel espera 5,6 s (finish() en main.js): la torre estalla por tramos, se derrumba y levanta polvo (collapse en wrecks.js). La cámara se acerca si quedó lejos. La derrota sin capital que caiga en ese paso sigue mostrando el cartel al instante. Los trazos de color del tiro directo pasaron a proyectiles (rounds.js). final-check.mjs cubre ambas cosas.
+
+## Mando táctico e IA · 29/12/2026
+
+En realistic-graphics se agregaron Tácticas (Y), cinco distribuciones de destino, patrulla, posición fija, escolta, avance atacando y banderas por edificio. El grupo se reordena al llegar. Cada integrante resuelve obstáculos por separado. Las alertas de esta sesión permiten centrar con T o mandar hasta cuatro combatientes libres. El historial se reinicia al recargar.
+
+Los rivales usan el complejo militar y recurren al centro si hace falta. En Delta esperan al quinto minero. La fuerza usa daño total de ráfaga, tecnología y recarga según energía. Se quitó la orden obsoleta de construir una vivienda de balance.mjs. El ensayo de cruce comprueba explícitamente que los blindados sobrevivan y reciban la orden.
+
+Pasaron 185 pruebas de npm test y las verificaciones de Chrome con check.mjs, movil-check.mjs, mando-check.mjs, guardado-check.mjs y ataque-check.mjs. En balance.mjs normal ganaron asalto preparado y ataque a energía. Jugar.html regenerado. Pendiente probar tácticas con grupos grandes en hardware móvil real.
+
+## Personalidades y estrategia rival · 29/12/2026
+
+En realistic-graphics se completó la fase 2. La portada permite configurar ambos rivales o rotar perfiles automáticamente. main.js llama a setPersonalities al iniciar. Las simulaciones sin esa llamada y las partidas previas conservan IA clásica. La pausa muestra los perfiles efectivos. sim.js gestiona geólogos, observación con memoria de 65 s, elección de unidades, objetivos eléctricos, respuesta a combates y salidas por dos puentes abiertos. Los tiempos de cada perfil están en personalities.
+
+Pasaron 203/203 pruebas de npm test. check.mjs, dificultad-check.mjs y rivales-check.mjs comprobaron el HTML autónomo en Chrome. El barrido de 45 casos combinó cada mapa, nivel y perfil de Carmín con el siguiente perfil para Índigo y Austral pasivo. Nueve casos de Tranquila requirieron ampliar la simulación de 640 a 1600 s. Todos terminaron en derrota del jugador inactivo. Con node balance.mjs normal militarista defensiva ganaron asalto preparado y asalto a la energía. Queda evaluar el equilibrio con jugadores reales y más combinaciones de rivales.

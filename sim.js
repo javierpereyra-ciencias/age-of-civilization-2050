@@ -209,6 +209,24 @@ export const levels={
   normal:{name:'Normal',first:0,every:145,army:[5,110,10],group:[140,7,2],mortars:[330,240,2],mines:[3,4],drops:[330,300,3],counter:true},
   dificil:{name:'Difícil',first:-25,every:110,army:[6,80,14],group:[95,10,3],mortars:[230,150,3],mines:[6,8],drops:[270,230,4],counter:true,regroup:50}
 }
+// La personalidad cambia decisiones y tiempos de salida, nunca costos ni atributos.
+export const personalities={
+  expansionista:{name:'Expansionista',first:10,pace:1.03,retreat:.55,
+    tech:['auto','grid','flight','weapons','shield','advanced'],
+    style:'Amplía la minería y busca nuevas reservas con geólogos.'},
+  militarista:{name:'Militarista',first:-16,pace:.86,retreat:.38,
+    tech:['weapons','auto','advanced','grid','flight','shield'],
+    style:'Ataca temprano, mejora las armas y sostiene la ofensiva.'},
+  tecnologica:{name:'Tecnológica',first:15,pace:1,retreat:.55,
+    tech:['auto','flight','grid','weapons','advanced','shield'],
+    style:'Prioriza la aviación, el reconocimiento y los ataques a la red eléctrica.'},
+  defensiva:{name:'Defensiva',first:30,pace:1.14,retreat:.68,
+    tech:['grid','shield','auto','weapons','flight','advanced'],
+    style:'Fortifica su base, conserva una reserva y contraataca tras resistir.'},
+  oportunista:{name:'Oportunista',first:5,pace:1,retreat:.6,
+    tech:['auto','weapons','flight','advanced','grid','shield'],
+    style:'Aprovecha combates ajenos y pérdidas recientes para atacar puntos débiles.'}
+}
 // Cambiar este número al modificar las reglas de forma incompatible con partidas guardadas.
 const saveVersion=1,mapName=delta?'delta':cordillera?'cordillera':'valle'
 export function createGame(seed=0) {
@@ -238,7 +256,17 @@ export function createGame(seed=0) {
   const g={level:'normal',setLevel,entities,teams,events,shells,missiles,zones,clouds,time:0,hour:9,day:1,winner:null,lossReason:'',step,order,hot:p=>hot(p),blow,buyBoat,save,load,smoke,concealed,
     weather:{kind:'despejado',cloud:0,rain:0,wind:.35,hail:0,fog:0,misty:false,phase:Math.abs(Math.round(seed))%2},
     build:local(build),canBuild:local(canBuild),train:local(train),research:local(research),unload:local(unload),launch:local(strikeAt),
-    needs:(key,id)=>needs(0,key,id),recruit:(key,n,id)=>recruit(0,key,n,id)}
+    setPersonalities,tactic,rally:local(rally),needs:(key,id)=>needs(0,key,id),recruit:(key,n,id)=>recruit(0,key,n,id)}
+  function setPersonalities(red,blue){
+    const ids=[red,blue]
+    if(g.time>0||ids.some(id=>typeof id!=='string'||!Object.hasOwn(personalities,id)))return false
+    ids.forEach((id,n)=>{
+      const t=teams[n+1]
+      t.wave+=personalities[id].first-(personalities[t.personality]?.first||0)
+      t.personality=id
+    })
+    return true
+  }
   // Rumbo inicial según la semilla, sin gastar el azar que decide el cielo.
   g.weather.turn=noise%628/100
   g.weather.heading=g.weather.turn
@@ -338,6 +366,8 @@ export function createGame(seed=0) {
   }
   // El centro cívico tiene generador propio: en un apagón funciona al mínimo.
   const rateOf=e=>e.type==='hq'?Math.max(.2,teams[e.team].rate):teams[e.team].rate
+  // La IA y el combate usan la misma cadencia, incluso durante un apagón.
+  const reloadRate=(e,d,t)=>!d.unit?rateOf(e):t.dark&&d.power<0?.5:1
   const nearest=(a,filter)=>{
     let best=null,min=Infinity
     for(const b of entities) {
@@ -472,6 +502,25 @@ export function createGame(seed=0) {
   }
   function train(id,key){return enqueue(id,key,false)}
   function research(id,key){return enqueue(id,key,true)}
+  const rallyMaker=e=>e.team===0&&e.hp>0&&e.progress===1&&['hq','barracks','factory'].includes(e.type)
+  const exitPoint=e=>vacant({x:e.x,z:e.z+radius(e)+1.5})
+  function rallyPath(from,point,air=false) {
+    if(grid[code(point.x,point.z)])return
+    // A* devuelve la mejor aproximación si no hay paso. Para una bandera
+    // necesitamos llegar a la casilla, no quedarnos en la orilla opuesta.
+    const path=route(grid,from,point,air)
+    if(path.length&&dist(path.at(-1),point)===0)return path
+  }
+  function rally(id,x,z) {
+    const e=byId.get(id)
+    if(g.winner!==null)return 'Partida terminada'
+    if(!rallyMaker(e))return 'Elegí un centro cívico, complejo militar o fábrica terminados'
+    if(x==null&&z==null){delete e.rally;return}
+    if(!Number.isFinite(x)||!Number.isFinite(z)||!within(x,z))return 'Fuera del mapa'
+    const point={x:Math.round(x),z:Math.round(z)}
+    if(!rallyPath(exitPoint(e),point))return 'Marcá terreno libre con acceso por tierra'
+    e.rally=point
+  }
   function produce(e,dt) {
     const q=e.queue[0],t=teams[e.team]
     // Los vehículos se arman a mano: sin ingeniero en el taller, el pedido espera.
@@ -483,6 +532,7 @@ export function createGame(seed=0) {
     if(e.type==='barracks') dt*=1.5
     q.progress+=dt*rateOf(e)/d.time
     if(q.progress<1) return
+    let text=d.name+' · Listo'
     if(q.tech) {
       t.tech.push(q.key)
       if(q.key==='shield') for(const b of entities) {
@@ -493,12 +543,29 @@ export function createGame(seed=0) {
     } else if(d.ammo) e.armed=true
     else {
       if(t.pop>=t.cap){q.progress=1;return}
-      const p=vacant({x:e.x,z:e.z+radius(e)+1.5})
-      spawn(q.key,e.team,p.x,p.z)
+      const p=exitPoint(e)
+      const u=spawn(q.key,e.team,p.x,p.z)
+      if(e.team&&t.personality&&u.type==='geologist'){
+        // Explorar el flanco exterior, lejos de los caminos a los puentes.
+        const base=bases[e.team]
+        u.camp={x:base.x+16,z:base.z+(e.team===1?-6:6)}
+      }
+      // El personal civil conserva su oficio automático. Volvemos a comprobar
+      // el acceso al salir por si cayó un puente o se levantó una obra.
+      if(e.rally&&d.hit) {
+        const path=rallyPath(u,e.rally,d.air)
+        if(path) {
+          assign(u,'move',null,{...e.rally})
+          Object.assign(u,{hold:true,path,revision,repath:15})
+        }else{
+          delete e.rally
+          text+=' · Punto de reunión cancelado por falta de acceso'
+        }
+      }
       t.pop++
     }
     e.queue.shift()
-    emit('complete',e,{text:d.name+' · Listo',voice:q.tech?'tech':d.air?'air':'ready'})
+    emit('complete',e,{text,voice:q.tech?'tech':d.air?'air':'ready'})
   }
   function vacant(p) {
     const free=grid.slice()
@@ -547,6 +614,9 @@ export function createGame(seed=0) {
     return route(grid,u,p,air)
   }
   function assign(u,task='idle',target=null,dest=null) {
+    if(u.formation)delete u.formation
+    if(u.patrol)delete u.patrol
+    if(u.offset)delete u.offset
     if(u.task==='disarm') delete u.disarmProgress
     if(u.type==='geologist'){u.dug=0;u.surveyStatus='';u.look=0}
     if(u.type==='worker'){u.dug=0;u.surveyStatus=''}
@@ -562,7 +632,7 @@ export function createGame(seed=0) {
   // El punto intermedio está dentro del puente, hacia la orilla de salida.
   // La orden conserva su destino o blanco, incluso al recalcular el camino.
   function crossingOrder(u,z,goal) {
-    if(!(cordillera||delta)||defs[u.type].air||defs[u.type].naval||!openBridges.has(z)||!goal)return
+    if(!(cordillera||delta||teams[u.team].personality)||defs[u.type].air||defs[u.type].naval||!openBridges.has(z)||!goal)return
     const side=Math.sign(goal.x-river(goal.z))
     if(side*(u.x-river(u.z))>=0)return
     u.via={x:Math.round(river(z))+side*(delta?halfWidth(z)+1:4),z}
@@ -618,12 +688,81 @@ export function createGame(seed=0) {
     }
     boat.cargo.length=0
   }
-  function order(ids,x,z,targetId,viaZ) {
+  // El frente mira al destino, independientemente del giro de cámara.
+  function slots(n,shape,angle){
+    const cols=Math.ceil(Math.sqrt(n)),gap=shape==='spread'?5:2.5
+    const points=Array.from({length:n},(_,i)=>{
+      if(shape==='line')return [i,0]
+      if(shape==='column')return [0,-i]
+      if(shape==='wedge'){
+        const row=Math.ceil(i/2)
+        return [i%2?-row:row,-row]
+      }
+      if(shape==='circle'){
+        const a=2*Math.PI*i/n,r=Math.max(1.2,n/(2*Math.PI))
+        return [r*Math.sin(a),r*Math.cos(a)]
+      }
+      return [i%cols,-Math.floor(i/cols)]
+    })
+    const mean=k=>points.reduce((sum,p)=>sum+p[k],0)/n
+    const mx=mean(0),mz=mean(1),c=Math.cos(angle),s=Math.sin(angle)
+    return points.map(([x,z])=>({x:gap*((x-mx)*c+(z-mz)*s),z:gap*((z-mz)*c-(x-mx)*s)}))
+  }
+  function postAt(u,center,offset,free=grid){
+    const clamp=v=>Math.max(1,Math.min(size-1,v))
+    const p={x:clamp(center.x+offset.x),z:clamp(center.z+offset.z)}
+    return defs[u.type].air?p:nearestOpen(free,p)
+  }
+  const combatant=u=>u?.team===0&&u.hp>0&&defs[u.type].unit&&defs[u.type].hit
+  const shapes=['line','column','wedge','spread','circle']
+  function tactic(ids,kind,x,z,targetId,viaZ,formation){
+    if(g.winner!==null)return 'Partida terminada'
+    if(!['move','advance','patrol','escort','hold'].includes(kind))return 'Orden desconocida'
+    if(formation&&!shapes.includes(formation))return 'Formación desconocida'
+    const guide=kind==='escort'?byId.get(targetId):null
+    if(kind==='escort'&&(!guide||guide.team!==0||guide.hp<=0||!defs[guide.type].unit))return 'Elegí una unidad propia para escoltar'
+    const squad=[...new Set(ids)].map(id=>byId.get(id)).filter(u=>combatant(u)&&u!==guide)
+    if(!squad.length)return 'Seleccioná tropas para dar la orden'
+    if(kind==='hold'){
+      for(const u of squad)assign(u,'hold')
+      return
+    }
+    const goal=guide||{x,z}
+    if(!Number.isFinite(goal.x)||!Number.isFinite(goal.z))return 'Marcá un destino en el mapa'
+    const center=k=>squad.reduce((sum,u)=>sum+u[k],0)/squad.length
+    const angle=Math.atan2(goal.x-center('x'),goal.z-center('z'))
+    const offsets=slots(squad.length,formation||(guide?'circle':null),angle)
+    // Cerca de un edificio varios puestos ideales pueden coincidir sobre
+    // la misma salida. Reservar casillas sin modificar la grilla de caminos.
+    const free=squad.length>1?grid.slice():grid
+    let issued=0
+    for(const [i,u] of squad.entries()){
+      let offset=offsets[i]
+      if(guide&&Math.hypot(offset.x,offset.z)<1.8){
+        const side=formation==='column'?(i%2?3:-3):0
+        offset={x:side*Math.cos(angle)-3*Math.sin(angle),z:-side*Math.sin(angle)-3*Math.cos(angle)}
+      }
+      const dest=postAt(u,goal,offset,free)
+      if(detached(u,dest))continue
+      if(free!==grid&&!defs[u.type].air){
+        for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)free[code(dest.x+dx,dest.z+dz)]=1
+      }
+      assign(u,kind,guide,dest)
+      if(formation)u.formation=formation
+      if(guide)u.offset={...offset,from:{x:guide.x,z:guide.z}}
+      if(kind==='patrol')u.patrol={other:{x:u.x,z:u.z},viaZ}
+      if(viaZ!=null)crossingOrder(u,viaZ,dest)
+      issued++
+    }
+    if(!issued)return 'Sin ruta terrestre hasta ese destino'
+  }
+  function order(ids,x,z,targetId,viaZ,formation) {
     if(g.winner!==null) return 'Partida terminada'
     const target=byId.get(targetId)
     const units=ids.map(id=>byId.get(id)).filter(u=>u&&defs[u.type].unit&&u.team===0)
     if(!units.length) return 'Seleccioná unidades'
     if(target&&hidden(target)) return 'Objetivo no visible'
+    if(formation&&!target&&x!=null&&z!=null&&units.every(combatant))return tactic(ids,'move',x,z,null,viaZ,formation)
     // La escolta se queda en su sitio para no pisar ni disparar a la mina.
     if(x!=null&&z!=null&&target?.type==='mine'&&target.team>0&&!hot(target)){
       const engineers=units.filter(u=>u.type==='engineer')
@@ -890,7 +1029,7 @@ export function createGame(seed=0) {
         voice:'defiendan',building:v.type,attacker})
     }else if(v.team===0&&defs[v.type].unit&&g.time-alertTime>14) {
       alertTime=g.time
-      emit('alert',v,{text:defs[v.type].name+' bajo ataque',voice:'warning'})
+      emit('alert',v,{text:defs[v.type].name+' bajo ataque',voice:'warning',unitHit:v.type})
     }
   }
   function strikeAt(id,x,z) {
@@ -1084,6 +1223,10 @@ export function createGame(seed=0) {
     return false
   }
   function survey(e,dt) {
+    if(e.team&&teams[e.team].dark){
+      if(e.task!=='idle')assign(e)
+      return
+    }
     if(e.hold)return
     if(e.task==='dig')return excavate(e,dt)
     if(g.time<(e.nextSurvey||0))return
@@ -1260,6 +1403,37 @@ export function createGame(seed=0) {
     e.gone=true
     e.hp=0
   }
+  // Ataca solo dentro del alcance. Conserva la ruta mientras dispara y nunca
+  // usa al escoltado como blanco. Si queda atrás, prioriza volver a su lado.
+  function maneuver(e,guide,range,dt){
+    const escort=e.task==='escort',d=defs[e.type]
+    if(escort){
+      if(!guide||!e.offset){assign(e);return}
+      if(dist(guide,e.offset.from)>2){
+        e.offset.from={x:guide.x,z:guide.z}
+        const next=postAt(e,guide,e.offset)
+        if(dist(next,e.dest)>1){e.dest=next;e.repath=0}
+      }
+    }
+    if(!escort||dist(e,e.dest)<=5){
+      const enemy=nearest(e,b=>rival(e,b)&&dist(e,b)<=range+radius(b)&&suits(d,e,b)&&!veil(e,b))
+      if(enemy)return enemy
+    }
+    if(!e.via&&dist(e,e.dest)<(escort?1.8:1)){
+      e.path=[]
+    }else{
+      navigate(e,e.dest,0,dt)
+      if(e.via||e.path.length||e.repath<=0)return
+    }
+    if(escort)return
+    if(e.task==='patrol'&&e.patrol&&dist(e,e.patrol.other)>1){
+      const end=e.dest
+      e.dest=e.patrol.other
+      e.patrol.other=end
+      e.repath=0
+      if(e.patrol.viaZ!=null)crossingOrder(e,e.patrol.viaZ,e.dest)
+    }else assign(e)
+  }
   function tick(e,dt) {
     if(e.hp<=0||e.team<0||e.progress<1) return
     if(e.type==='plane') return fly(e,dt)
@@ -1368,7 +1542,11 @@ export function createGame(seed=0) {
     }
     if(!d.hit||(!d.unit&&!rateOf(e))) return
     // Los vehículos consumen de la red: sin ella recargan a la mitad. La infantería no depende de ella.
-    e.cool=Math.max(0,e.cool-dt*(!d.unit?rateOf(e):t.dark&&d.power<0?.5:1))
+    e.cool=Math.max(0,e.cool-dt*reloadRate(e,d,t))
+    if(e.task==='patrol'||e.task==='escort'||e.task==='advance'){
+      v=maneuver(e,v,range,dt)
+      if(!v)return
+    }
     // Cerca de la capital responde primero a quien la defiende, también si la neblina obliga a acercarse.
     if(e.team>0&&v?.type==='hq'&&dist(e,v)<18) {
       const guard=nearest(e,b=>b.team===0&&defs[b.type].hit&&b.type!=='hq'&&(d.air||!defs[b.type].flak)&&dist(e,b)<=d.range+radius(b)&&suits(d,e,b)&&!veil(e,b))
@@ -1403,6 +1581,57 @@ export function createGame(seed=0) {
     e.burst={target:v.id,left:d.burst||1,wait:0}
     round(e)
   }
+  // El informe guarda la última posición observada, sin referencias vivas a
+  // unidades de Austral. Una fuente fuera de vista puede haber desaparecido.
+  function reconnaissance(i,t,base,all) {
+    const contacts=new Map()
+    if(Array.isArray(t.intel?.contacts))for(const c of t.intel.contacts){
+      if(c&&Number.isFinite(c.at)&&c.at<=g.time&&g.time-c.at<65&&Object.hasOwn(defs,c.type))contacts.set(c.id,c)
+    }
+    const eyes=all.filter(u=>u.hp>0&&u.progress===1&&defs[u.type].hit&&
+      (defs[u.type].unit||rateOf(u))&&!defs[u.type].raid)
+    const sight=1-(1-fogRules.guard)*g.weather.fog
+    for(const b of entities){
+      if(b.team!==0||b.type==='mine'||b.hp<=0||b.progress<1)continue
+      if(eyes.some(u=>dist(u,b)<(u.type==='drone'?27:16)*sight&&!veil(u,b))){
+        contacts.set(b.id,{id:b.id,type:b.type,at:g.time,x:b.x,z:b.z})
+      }
+    }
+    const intel=t.intel={contacts:[...contacts.values()],seenAt:null,sources:[],air:0,tanks:0,infantry:0,aa:0}
+    for(const c of intel.contacts){
+      intel.seenAt=Math.max(intel.seenAt,c.at)
+      if(isSource(c.type))intel.sources.push(c.id)
+      else if(defs[c.type].air)intel.air++
+      else if(c.type==='tank')intel.tanks++
+      else if(infantry.includes(c.type))intel.infantry++
+      else if(defs[c.type].flak)intel.aa++
+    }
+    // Un dron de la flota hace una pasada por el borde de la capital inicial.
+    // No se crean unidades especiales ni se conoce de antemano la red rival.
+    const scout=all.find(u=>u.id===t.scoutId&&u.type==='drone'&&u.hp>0)
+    if(scout&&scout.task!=='attack'){
+      if(scout.task==='move'&&!t.dark&&scout.hp>=.65*scout.maxHp&&g.time<t.nextScout)return
+      assign(scout,'move',null,{...base.post})
+    }
+    t.scoutId=null
+    if(t.dark||g.time<(t.nextScout||0)||t.wave-g.time<21||g.weather.fog>.65)return
+    const drone=all.find(u=>u.type==='drone'&&(u.task==='idle'||u.task==='move')&&
+      u.hp>=.8*u.maxHp&&dist(u,base)<28)
+    if(!drone)return
+    t.scoutId=drone.id
+    t.nextScout=g.time+(t.personality==='tecnologica'?46:78)
+    assign(drone,'move',null,{x:bases[0].x+17,z:bases[0].z+(i===1?-5:5)})
+  }
+  function vehiclePlan(t,isolated,hasDrone,fallback) {
+    const {aa,tanks,air,infantry}=t.intel
+    const auto=t.tech.includes('auto'),flight=t.tech.includes('flight')
+    // Cruzar por aire es indispensable si se derrumbó el último puente.
+    if(!isolated&&aa)return 'tank'
+    if(auto&&!hasDrone&&!t.nextScout)return 'drone'
+    if(air>tanks+infantry&&auto)return 'drone'
+    if(flight&&(tanks+infantry>=2||t.personality==='tecnologica'))return 'heli'
+    return fallback
+  }
   // Sin punto de reunión, las tropas quedaban en la salida de la fábrica y
   // tapaban el paso de los obreros. Cada una conserva su puesto en la formación.
   function muster(army,post) {
@@ -1422,8 +1651,12 @@ export function createGame(seed=0) {
     return entities.find(b=>b.team===0&&b.type==='hq'&&b.hp>0)||
       nearest(from,b=>b.team===0&&b.progress===1&&(isSource(b.type)||b.type==='engineer'))
   }
-  // Fuerza aproximada: vida por daño sostenido.
-  const force=list=>list.reduce((n,e)=>n+e.hp*(defs[e.type].hit||0)/(defs[e.type].delay||1),0)
+  // Vida por daño sostenido. round reparte attackPower entre los tiros de una
+  // ráfaga y la recarga empieza en el primero: contar cada tiro duplicaría daño.
+  const force=list=>list.reduce((n,e)=>{
+    const d=defs[e.type],t=teams[e.team]
+    return n+Math.max(0,e.hp)*attackPower(e.type,t)*reloadRate(e,d,t)/d.delay
+  },0)
   // La antiaérea no cuenta: no frena un ataque por tierra.
   const guards=(p,reach)=>entities.filter(b=>b.team===0&&b.hp>0&&b.progress===1&&defs[b.type].hit&&!defs[b.type].flak&&dist(b,p)<reach)
   // El edificio de Austral con menos defensa alrededor. A igual defensa, el más cercano.
@@ -1449,8 +1682,11 @@ export function createGame(seed=0) {
     }
     const p={x:0,z:0}
     for(const u of fighting){p.x+=u.x/fighting.length;p.z+=u.z/fighting.length}
-    if(fighting.reduce((n,u)=>n+u.hp,0)>=t.raid.hp/2)return
-    if(force(guards(p,16).filter(b=>b.type!=='hq'))<=force(fighting))return
+    const health=fighting.reduce((n,u)=>n+u.hp,0)/t.raid.hp
+    const strategy=personalities[t.personality]
+    if(health>=(strategy?.retreat??.5)&&(!strategy||health>=.9))return
+    const resistance=force(guards(p,16).filter(b=>b.type!=='hq')),strength=force(fighting)
+    if(resistance<=strength||health>=(strategy?.retreat??.5)&&resistance<3*strength)return
     const home=nearestOpen(grid,base.post)
     const back=fighting.filter(u=>!detached(u,home))
     if(!back.length)return
@@ -1480,6 +1716,64 @@ export function createGame(seed=0) {
     t.counterAt=g.time+every
     emit('counter',{x:base.x,z:base.z,team:i,id:0})
   }
+  // Un equipo de mineros explota vetas nuevas mientras el resto sostiene
+  // el suministro original. No se cambian de pozo hasta terminar el actual.
+  function mineReserves(i,base,workers,limit){
+    const occupied=workers.filter(w=>w.task==='gather'&&byId.get(w.target)?.foundBy===i)
+    if(occupied.length>=limit)return
+    const deposits=entities.filter(v=>v.foundBy===i&&v.amount>0&&!hot(v)&&dist(base,v)<40)
+    for(const v of deposits){
+      if(occupied.some(w=>w.target===v.id))continue
+      const w=workers.find(u=>u.task==='idle'&&!detached(u,v))||
+        workers.find(u=>u.task==='gather'&&u.resource===v.type&&!occupied.includes(u)&&!detached(u,v))
+      if(!w)continue
+      w.resource=v.type
+      assign(w,'gather',v)
+      occupied.push(w)
+      if(occupied.length>=limit)break
+    }
+  }
+  // Un rival en combate deja expuesto otro frente. Cada ventana se aprovecha una vez.
+  function response(i,t,base,threat,every){
+    if(t.dark||teams[0].recovering||!levels[g.level].counter)return
+    if(t.personality==='defensiva'&&threat){
+      t.lastAlarm=g.time
+      return
+    }
+    if(threat||g.time<(t.counterAt||0)||t.wave<=g.time+18)return
+    if(t.personality==='defensiva'&&g.time-(t.lastAlarm??-100)<10){
+      delete t.lastAlarm
+    }else if(t.personality==='oportunista'){
+      const other=teams[3-i].raid
+      if(!other||!other.ids.some(id=>{
+        const u=byId.get(id)
+        return u&&dist(u,bases[0])<26&&g.time-(u.hitAt??-10)<6
+      }))return
+      t.opening=g.time+32
+    }else return
+    t.wave=g.time+12
+    t.counterAt=g.time+every
+    emit('counter',{x:base.x,z:base.z,team:i,id:0})
+  }
+  function objective(t,base){
+    const capital=assaultTarget(base)
+    if(teams[0].recovering||t.wrath)return capital
+    if(!t.personality)return t.repelled&&weakSpot(base)||capital
+    // Solo se desvían de la capital hacia instalaciones vistas recientemente.
+    const contacts=t.intel?.contacts||[]
+    const observed=contacts.map(c=>byId.get(c.id)).filter(b=>b?.team===0&&b.hp>0&&b.progress===1&&
+      !defs[b.type].unit&&b.type!=='mine'&&b.type!=='hq')
+    const opportunist=t.personality==='oportunista'
+    const energy=t.personality==='tecnologica'||teams[0].sources===1||opportunist||t.repelled
+    const candidates=observed.filter(b=>energy&&isSource(b.type)||t.repelled||opportunist&&g.time<t.opening)
+    // Alternar con la capital evita insistir para siempre sobre defensas reparadas.
+    if(!candidates.length||t.lastDiversion&&!t.repelled)return capital
+    const risk=b=>contacts.reduce((sum,c)=>{
+      const d=defs[c.type]
+      return sum+(d?.hit&&!d.flak&&dist(c,b)<14?d.hit/d.delay:0)
+    },0)+dist(b,base)*.1+b.hp/100-(isSource(b.type)?24:0)
+    return candidates.sort((a,b)=>risk(a)-risk(b))[0]
+  }
   function manage(i) {
     const {every,army:[start,pace,most],group,counter,mines:field,mortars:[since,gap,limit]}=levels[g.level]
     const t=teams[i],base=bases[i],all=entities.filter(e=>e.team===i)
@@ -1487,18 +1781,29 @@ export function createGame(seed=0) {
     const hq=of('hq')[0],workers=of('worker'), lab=of('lab')[0]
     const architect=of('architect')[0],engineer=of('engineer')[0]
     if(!hq) return
+    const profile=personalities[t.personality],fortify=t.personality==='defensiva'
+    const expansion=t.personality==='expansionista'
+    const explore=t.personality&&!t.dark&&(expansion||g.time>=150)
     if(!hq.queue.length) {
       if(!architect&&workers.length>=2) train(hq.id,'architect')
       else if(!engineer&&workers.length>=2) train(hq.id,'engineer')
       else if(workers.length<5) train(hq.id,'worker')
+      else if(explore){
+        if(!of('geologist').length&&!fullSurvey(i)&&t.metal>=defs.geologist.metal+(expansion?0:75))train(hq.id,'geologist')
+        else if(expansion&&workers.length<7&&t.metal>=defs.worker.metal+70)train(hq.id,'worker')
+      }
     }
+    if(explore&&t.lastFind)mineReserves(i,base,workers,expansion?2:1)
     for(const w of workers) if(w.task==='idle') {
       w.resource=workers.filter(u=>u.task==='gather'&&u.resource==='crystal').length<2&&workers.length>=3?'crystal':'metal'
       gatherAgain(w)
     }
     // Sin red no hay obras nuevas: el apagón rival no se revierte.
     const need=t.dark?null:!of('factory').length?'factory':
-      t.demand+12>t.power&&g.time>=(t.noPower||0)?'wind':!lab?'lab':!of('turret').length?'turret':!of('tower').length?'tower':null
+      t.demand+12>t.power&&g.time>=(t.noPower||0)?'wind':
+      fortify&&!of('turret').length?'turret':!lab?'lab':!of('turret').length?'turret':
+      !of('tower').length?'tower':fortify&&of('turret').length<3?'turret':
+      profile&&t.intel?.air>=3&&of('tower').length<2?'tower':null
     const w=defense(need)?engineer:architect
     if(need&&g.time>=t.nextBuild&&w&&!all.some(b=>b.progress<1)) {
       for(let j=0;j<32;j++){
@@ -1523,24 +1828,39 @@ export function createGame(seed=0) {
       }
     }
     if(lab&&lab.progress===1&&!lab.queue.length) {
-      const key=['auto','grid','weapons','flight','shield','advanced'].find(k=>!t.tech.includes(k))
+      const key=(profile?.tech||['auto','grid','weapons','flight','shield','advanced']).find(k=>!t.tech.includes(k))
       if(key) research(lab.id,key)
     }
+    if(t.personality)reconnaissance(i,t,base,all)
     const army=all.filter(b=>defs[b.type].unit&&defs[b.type].hit&&!defs[b.type].raid)
     const isolated=delta&&!openBridges.size
     const armyCap=Math.min(most,start+Math.floor(g.time/pace))+(isolated?3:0)
     // Los morteros son apoyo: no ocupan el lugar de un blindado en el ejército ni en la oleada.
     const line=army.filter(b=>!defs[b.type].splash)
     const room=armyCap-line.length-all.reduce((n,b)=>n+b.queue.filter(q=>defs[q.key]?.hit&&!defs[q.key].splash).length,0)
-    const recruit=room>0&&!hq.queue.length&&workers.length>=5&&of('soldier').length<(i===1?2:1)
-      &&!train(hq.id,'soldier')
+    // El complejo es más rápido y deja el centro libre para los civiles.
+    // En un apagón solo el centro puede seguir entrenando con su generador.
+    const school=all.find(b=>b.type==='barracks'&&b.hp>0&&b.progress===1&&rateOf(b)&&!b.queue.length)
+      ||(!hq.queue.length&&hq)
+    const planned=key=>of(key).length+all.reduce((n,b)=>n+b.queue.filter(q=>q.key===key).length,0)
+    // En el Delta priorizá la economía para aviación por si se cortan los puentes.
+    // En tierra firme la infantería puede salir en paralelo con el quinto minero.
+    const economyReady=workers.length>=5||!delta&&planned('worker')>=5
+    // La tecnológica deja una plaza al primer explorador. Si tarda demasiado
+    // el laboratorio, la libera antes de salir o al tener que defenderse.
+    const reserveScout=t.personality==='tecnologica'&&!planned('drone')&&!t.nextScout&&
+      !t.dark&&g.time<t.wave-25&&!t.intel.contacts.some(c=>dist(base,c)<22)
+    const recruit=!!school&&room>Number(reserveScout)&&economyReady&&planned('soldier')<(i===1?2:1)
+      &&!train(school.id,'soldier')
     // Llegan cuando ya hay quien los cubra.
-    if(!isolated&&!hq.queue.length&&workers.length>=5&&
-      of('gunner').length<Math.min(limit,Math.floor(line.length/3),Math.floor((g.time-since)/gap)+1)) train(hq.id,'gunner')
+    if(!isolated&&school&&!school.queue.length&&workers.length>=5&&
+      planned('gunner')<Math.min(limit,Math.floor(line.length/3),Math.floor((g.time-since)/gap)+1)) train(school.id,'gunner')
     for(const factory of of('factory')) if(!factory.queue.length&&room>Number(recruit)) {
       if(isolated&&!t.tech.includes('auto'))continue
-      const key=isolated?(t.tech.includes('flight')?'heli':'drone'):line.length%3===2&&t.tech.includes('flight')?'heli':
+      if(reserveScout&&!t.tech.includes('auto')&&room-Number(recruit)===1)continue
+      const fallback=isolated?(t.tech.includes('flight')?'heli':'drone'):line.length%3===2&&t.tech.includes('flight')?'heli':
         line.length%3===1&&t.tech.includes('auto')?'drone':'tank'
+      const key=t.personality?vehiclePlan(t,isolated,planned('drone'),fallback):fallback
       train(factory.id,key)
     }
     airdrop(i,t,base)
@@ -1548,38 +1868,77 @@ export function createGame(seed=0) {
     if(counter)seize(i,t,base,every)
     // En la neblina ven venir los ataques más tarde, salvo que ya les estén pegando.
     const alarm=22*(all.some(b=>g.time-(b.hitAt??-9)<3)?1:1-(1-fogRules.guard)*g.weather.fog)
-    const threat=nearest(base,b=>b.team>=0&&b.team!==i&&b.type!=='mine'&&dist(b,base)<alarm)
+    const threat=nearest(base,b=>b.team>=0&&b.team!==i&&b.type!=='mine'&&dist(b,base)<alarm&&
+      (!profile||!veil(base,b)||all.some(u=>defs[u.type].hit&&dist(u,b)<16&&!veil(u,b))))
     // Los rivales solo usan 'move' para ir a su puesto, así que siguen disponibles.
     // Las muy dañadas solo defienden: esperan reparación antes de volver a salir.
-    const ready=army.filter(b=>(b.task==='idle'||b.task==='move')&&(!isolated||threat||defs[b.type].air)&&(threat||b.hp>=b.maxHp*.4))
+    if(profile)response(i,t,base,threat,every)
+    const ready=army.filter(b=>(b.task==='idle'||b.task==='move')&&(threat||b.id!==t.scoutId)&&(!isolated||threat||defs[b.type].air)&&(threat||b.hp>=b.maxHp*.4))
     const front=ready.filter(b=>!defs[b.type].splash)
     if(threat) ready.forEach(u=>{if(!defs[u.type].splash||!defs[threat.type].air)assign(u,'attack',threat)})
     // Una ciudad a oscuras no puede reponer bajas: se repliega a defender.
     else if(!t.dark&&g.time>=t.wave&&front.length>=(isolated?1:3)) {
-      const target=!teams[0].recovering&&t.repelled&&weakSpot(base)||assaultTarget(base)
+      const target=objective(t,base)
       if(!target)return
+      if(profile)t.lastDiversion=target.type!=='hq'
       t.repelled=false
       // Conservá una escolta de infantería aun en las primeras oleadas pequeñas.
       const infantry=front.findIndex(u=>u.type==='soldier')
       if(infantry>1) front.splice(1,0,front.splice(infantry,1)[0])
-      const wave=front.slice(0,t.wrath?front.length:Math.min(group[1],group[2]+Math.max(0,Math.floor((g.time-100)/group[0]))))
+      const reserve=fortify&&!isolated?1:0
+      const quota=group[2]+Number(t.personality==='militarista')+Math.max(0,Math.floor((g.time-100)/group[0]))
+      const wave=front.slice(0,t.wrath?front.length:Math.min(front.length-reserve,group[1],quota))
       if(t.wrath) t.wrath=false
       // Los morteros acompañan a la oleada y nunca salen solos.
       wave.push(...ready.filter(u=>defs[u.type].splash))
       t.raid={ids:wave.map(u=>u.id),hp:wave.reduce((n,u)=>n+u.hp,0)}
-      for(const u of wave){
-        assign(u,'attack',target)
-        if(!(cordillera||delta)) continue
-        // Alternan los tres accesos. Los flancos rodean la sierra por fuera
-        // para llegar a la capital por el norte o el sur en vez de por el este.
-        const z=crossings[t.front??(i===1?0:2)]
-        crossingOrder(u,z,target)
-        if(u.via&&z!==target.z)u.via.flank=nearestOpen(grid,{x:target.x+3,z:target.z+Math.sign(z-target.z)*27})
+      if(profile)t.raid.target=target.id
+      const split=t.personality&&splitRaid(t,base,wave,target)
+      if(!split){
+        // Los grupos chicos alternan accesos. Si se cortaron todos los puentes
+        // en el Delta solo quedan las unidades aéreas, que van directo.
+        const routes=t.personality?[...openBridges]:crossings
+        const n=t.front??(i===1?0:routes.length-1)
+        const z=(cordillera||delta)&&routes.length?routes[n%routes.length]:null
+        for(const u of wave){
+          assign(u,'attack',target)
+          if(z==null)continue
+          crossingOrder(u,z,target)
+          if(u.via&&z!==target.z)u.via.flank=nearestOpen(grid,{x:target.x+3,z:target.z+Math.sign(z-target.z)*27})
+        }
+        if(z!=null)t.front=(n+1)%routes.length
       }
-      if(cordillera||delta)t.front=((t.front??(i===1?0:2))+1)%crossings.length
-      t.wave=g.time+every
+      t.wave=g.time+Math.round(every*(profile?.pace??1))
     }
-    muster(army,base.post)
+    muster(t.scoutId?army.filter(u=>u.id!==t.scoutId):army,base.post)
+  }
+  // Dos columnas parten en el mismo paso. Cada una necesita vanguardia terrestre
+  // propia. La aviación y los morteros se reparten después de la primera línea.
+  function splitRaid(t,base,wave,target){
+    if(wave.length<4||openBridges.size<2||target.x>=river(target.z))return false
+    const line=wave.filter(u=>!defs[u.type].air&&!defs[u.type].splash&&u.x>river(u.z))
+    if(line.length<2)return false
+    const cost=z=>{
+      const p={x:river(z),z}
+      return dist(base.post,p)+dist(p,target)
+    }
+    const routes=[...openBridges].sort((a,b)=>cost(a)-cost(b)).slice(0,2)
+    t.raid.crossings=routes
+    const units=line.concat(wave.filter(u=>!line.includes(u)))
+    for(const [index,u] of units.entries()){
+      assign(u,'attack',target)
+      if(u.x<=river(u.z))continue
+      const n=index%2,z=routes[n],side=Math.sign(z-routes[1-n])
+      // Los dos accesos a la ciudad quedan en flancos opuestos aunque se use
+      // el puente central. Los aviones de apoyo no dependen del tablero.
+      const flank=nearestOpen(grid,{x:target.x+4,z:Math.max(2,Math.min(size-2,target.z+side*17))})
+      if(defs[u.type].air)u.via=flank
+      else{
+        crossingOrder(u,z,target)
+        if(u.via)u.via.flank=flank
+      }
+    }
+    return true
   }
   // Separación suave en el mismo plano, sin empujar hacia celdas bloqueadas.
   function separate(dt) {
@@ -1591,6 +1950,7 @@ export function createGame(seed=0) {
       if(d>=min)continue
       const step=Math.min(dt*1.4,(min-d)/2)
       for(const u of [a,b]){
+        if(u.task==='hold')continue
         const sign=u===a?1:-1
         const x=u.x+sign*step*(d?dx/d:1),z=u.z+sign*step*(d?dz/d:0)
         if(within(x,z)&&(defs[u.type].air||!mapFor(u)[code(x,z)])){u.x=x;u.z=z}
@@ -1729,6 +2089,21 @@ export function createGame(seed=0) {
     for(const e of copy.entities)if(e.task==='board'&&gone.has(e.target))Object.assign(e,{task:'idle',target:null,path:[]})
     return riders
   }
+  // La ausencia de un extremo de patrulla o una escolta dañada no debe
+  // inutilizar el resto de una partida. Solo se cancela esa orden.
+  function restoreTactic(u){
+    const point=p=>Number.isFinite(p?.x)&&Number.isFinite(p?.z)&&within(p.x,p.z,0)
+    if(u.formation&&!shapes.includes(u.formation))delete u.formation
+    if(!['advance','patrol','hold','escort'].includes(u.task)&&!(u.task==='move'&&u.formation))return
+    if(!combatant(u)||!u.path.every(point)||(u.via&&!point(u.via))||
+      (u.task!=='hold'&&!point(u.dest))||(u.task!=='escort'&&u.target!=null))return assign(u)
+    if(u.task==='patrol'&&(!point(u.patrol?.other)||(u.patrol.viaZ!=null&&!crossings.includes(u.patrol.viaZ))))return assign(u)
+    if(u.task==='escort'){
+      const guide=byId.get(u.target)
+      if(!guide||guide===u||guide.team!==0||!defs[guide.type].unit||!point(u.offset?.from)||
+        !Number.isFinite(u.offset.x)||!Number.isFinite(u.offset.z))assign(u)
+    }
+  }
   // Reemplaza una partida recién creada. Devuelve false, sin tocar nada, si la copia no sirve.
   function load(data){
     const sound=e=>(defs[e?.type]||e?.type==='truck'||e?.type==='house')&&Array.isArray(e.path)&&Array.isArray(e.queue)&&
@@ -1743,7 +2118,15 @@ export function createGame(seed=0) {
     ;({sky,before,skyAt,boltAt,noise,counter,nextAI,alertTime}=copy.inner)
     // Las primeras partidas guardadas no tenían dificultad: eran todas normales.
     Object.assign(g,{level:Object.hasOwn(levels,copy.level)?copy.level:'normal',time:copy.time,hour:copy.hour,day:copy.day,weather:{...g.weather,...copy.weather}})
-    copy.teams.forEach((t,i)=>Object.assign(teams[i],t))
+    copy.teams.forEach((t,i)=>{
+      if(typeof t.personality!=='string'||!Object.hasOwn(personalities,t.personality))delete t.personality
+      // Una partida antigua conserva su IA clásica aunque se hayan elegido
+      // perfiles antes de cargarla. Conservar la referencia que usa la interfaz.
+      for(const key of ['personality','intel','scoutId','nextScout','opening','lastAlarm','lastDiversion','lastFind']){
+        if(!Object.hasOwn(t,key))delete teams[i][key]
+      }
+      Object.assign(teams[i],t)
+    })
     entities.splice(0,Infinity,...copy.entities)
     shells.splice(0,Infinity,...(copy.shells??[]))
     // Las partidas anteriores al silo no tienen misiles ni radiación.
@@ -1752,7 +2135,12 @@ export function createGame(seed=0) {
     zones.splice(0,Infinity,...valid(copy.zones,['x','z','r','start','until']))
     clouds.splice(0,Infinity,...valid(copy.clouds,['x','z','r','start','until']))
     byId.clear()
-    for(const e of entities)byId.set(e.id,e)
+    for(const e of entities){
+      byId.set(e.id,e)
+      if(e.rally&&(!rallyMaker(e)||!Number.isInteger(e.rally.x)||!Number.isInteger(e.rally.z)||
+        !within(e.rally.x,e.rally.z)))delete e.rally
+    }
+    for(const e of entities)restoreTactic(e)
     events.length=0
     if(delta)for(const z of crossings)if(!copy.bridges.includes(z))cut(z)
     refreshGrid()

@@ -50,22 +50,36 @@ En Cordillera y el Delta, seleccioná tropas terrestres o un camión. Pulsá **R
 
 El botón **Dificultad** de la portada alterna entre tres niveles. Vale para la próxima partida nueva y se recuerda. Una partida guardada conserva la suya.
 
-| Nivel | Primera oleada en el Valle | Pausa entre oleadas de cada rival | Máximo por oleada |
+| Nivel | Salida base de Carmín en el Valle | Intervalo base por rival | Máximo de primera línea |
 |---|---:|---:|---:|
 | Tranquila | 3 min 25 s | 200 s | 4 |
 | Normal | 1 min 55 s | 145 s | 7 |
 | Difícil | 1 min 30 s | 110 s | 10 |
 
-También cambia cuántas tropas puede reunir cada rival. En Difícil salen de a tres desde el principio y vuelven a atacar 50 segundos después de replegarse.
+La personalidad modifica estos tiempos. Para salir necesitan tropas disponibles y una base sin amenazas inmediatas. En Difícil pueden reagruparse en 50 segundos después de una retirada.
 
 Cada rival suma artilleros con mortero, que acompañan a las oleadas: uno desde los 8 minutos en Tranquila, hasta dos desde los 5 min 30 s en Normal y hasta tres desde los 3 min 50 s en Difícil. Apuntan mejor a los edificios y a las tropas quietas. Los helicópteros y drones los alcanzan sin riesgo de recibir sus proyectiles.
 
 Costos, daño, vida y extracción son iguales en los tres niveles.
 
-## Rivales que se adaptan
+## Personalidades estratégicas
 
-- **Se repliegan.** Una oleada que perdió la mitad de su vida frente a tropas o torres más fuertes vuelve a su base a repararse. Podés perseguirla: mientras huye no dispara.
-- **Buscan tu punto débil.** Si rechazaste una oleada, la siguiente va al edificio con menos defensa cerca. Después vuelven a insistir con la capital.
+En la portada abrí **Rivales** y elegí la estrategia de Carmín e Índigo por separado. **Automática** rota con cada partida nueva y evita repetir el perfil del otro rival. También podés elegir la misma estrategia para ambos manualmente. Consultá sus perfiles con **P** o seleccionando una unidad rival. Las partidas anteriores a esta versión conservan el comportamiento clásico.
+
+| Personalidad | Plan | Primera salida respecto del horario base |
+|---|---|---|
+| Expansionista | Contrata un geólogo temprano, amplía el equipo a siete mineros y explota nuevas vetas. | 10 s después |
+| Militarista | Investiga armamento primero, aumenta la vanguardia dentro del cupo y acorta los intervalos. | 16 s antes |
+| Tecnológica | Reserva espacio para un dron, investiga aviación y prioriza fuentes eléctricas detectadas. | 15 s después |
+| Defensiva | Instala torretas antes del laboratorio, deja una reserva y responde tras resistir un asalto. | 30 s después |
+| Oportunista | Adelanta su salida cuando otro rival combate cerca de tu capital y busca instalaciones vulnerables. | 5 s después |
+
+Los drones de reconocimiento usan el mismo presupuesto, cupo y tiempo de fabricación que cualquier otro dron. Las observaciones duran 65 segundos. El humo y la neblina reducen la detección. Las fábricas pueden cambiar su producción ante vehículos terrestres, aeronaves o defensas antiaéreas observadas. Los geólogos generan reservas neutrales que cualquiera puede aprovechar.
+
+Cuando una oleada reúne al menos cuatro unidades, dos de ellas combatientes terrestres de primera línea, puede dividirse para usar dos puentes abiertos y llegar por flancos distintos. Las columnas salen juntas y sus tiempos de llegada dependen del camino. En el Delta destruir puentes limita estas maniobras.
+
+- **Se repliegan.** Evalúan la vida restante y la fuerza defensiva. La IA defensiva se retira antes que la militarista. Una superioridad abrumadora puede acelerar la retirada.
+- **Buscan tu punto débil.** Tras un rechazo pueden elegir otra instalación detectada. Si no hay información reciente, vuelven a apuntar a la capital.
 - **Contraatacan.** En Normal y Difícil, si perdés de golpe más de la mitad de un ejército importante, adelantan el próximo ataque. Tenés unos 15 segundos antes de que salgan.
 - **Se reagrupan al tomar tu capital.** Unos segundos después salen a buscar al ingeniero y las fuentes. Conviene tener al ingeniero lejos del combate.
 
@@ -186,6 +200,35 @@ Todo se hace con el **clic izquierdo**:
 
 Las tropas van a ese blanco y no cambian por los defensores. Un círculo rojo lo marca. Con **X** aparece la lista de objetivos por ciudad; el rayo ⚡ señala las fuentes de energía.
 
+## Mando táctico
+
+Elegí combatientes o pulsá **M** para seleccionar el ejército. Abrí **Tácticas (Y)**. Si la selección incluye civiles, quedan fuera del grupo táctico. Tocá una formación y marcá un destino en el suelo. Volvé a tocar la misma formación para recuperar la distribución automática. La elección vale hasta cambiar de selección.
+
+| Formación | Distribución al llegar |
+|---|---|
+| Línea | Frente perpendicular al rumbo de marcha |
+| Columna | Una fila orientada en la dirección del avance |
+| Cuña | Punta hacia el destino y dos alas por detrás |
+| Dispersión | Mayor distancia entre puestos |
+| Círculo | Anillo alrededor del punto elegido |
+
+Cada unidad elige su camino para sortear edificios y cruzar puentes. El terreno puede desplazar los puestos. La formación se arma al llegar.
+
+- **Patrullar** alterna entre la posición de partida de cada unidad y el destino marcado. Las tropas se detienen para combatir.
+- **Mantener posición** permite disparar sin perseguir. **Detener** libera la posición.
+- **Escoltar** requiere tocar otra unidad propia, por ejemplo un minero. Si la escolta se rezaga, primero intenta alcanzarla.
+- **Avanzar atacando** interrumpe la marcha para combatir y después sigue hacia el destino.
+
+**Esc** cancela la elección pendiente. También podés señalar un destino con clic derecho en el minimapa, salvo para escoltar. En celular tocá el terreno para confirmar.
+
+### Puntos de reunión
+
+Seleccioná un centro cívico, complejo militar o fábrica terminado. Pulsá **Reunión** y marcá suelo libre con acceso terrestre. La bandera se ve al seleccionar ese edificio. Las tropas que salgan después irán al punto. Los civiles conservan sus tareas automáticas. **Quitar bandera** deja de enviar nuevas tropas. Las ya despachadas siguen en camino. Las banderas y órdenes activas se guardan con la partida.
+
+### Alertas de defensa
+
+**T** centra la cámara en el último impacto informado sin cambiar la selección. Un círculo rojo pulsa en el minimapa durante 15 segundos. Abrí **Alertas** para consultar los cinco avisos más recientes de la sesión. Cada fila muestra el estado actual, el sector y el minuto del impacto. Tocala para ir al lugar. **Reforzar** envía hasta cuatro combatientes libres cercanos con la orden de avanzar atacando.
+
 ## Reclutar para el ataque
 
 Pulsá **R** o el cohete de la derecha para abrir **Mineros y tropas** desde cualquier lugar del mapa.
@@ -276,6 +319,7 @@ Tras la explosión, los restos arden hasta los 5,7 segundos desde el impacto. Al
 | Q y E o arrastre con el botón central | Girar |
 | Rueda sobre el terreno | Acercar o alejar |
 | Espacio / M | Centro cívico / ejército |
+| Y / T | Tácticas / ir al último ataque |
 | B / G / N | Recorrer arquitectos / ingenieros / mineros |
 | R / X | Reclutar / lista de objetivos |
 | C | Lanzar una cortina de humo con los blindados elegidos |
@@ -298,6 +342,9 @@ npm.cmd test
 node delta-check.mjs
 node recuperacion-check.mjs
 node guardado-check.mjs
+node mando-check.mjs
+node rivales-check.mjs
+node balance.mjs normal militarista defensiva
 node dificultad-check.mjs
 node ciclo-check.mjs
 node seguridad-check.mjs

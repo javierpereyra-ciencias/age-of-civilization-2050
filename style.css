@@ -213,3 +213,41 @@ body:not(.touch) #quick [data-act=area]{display:none}
 @media(max-width:600px) and (orientation:portrait){#recover{top:calc(max(8px,env(safe-area-inset-top)) + 100px);font-size:13px}}
 
 @media(max-width:400px){#intro .brand{letter-spacing:1px;gap:8px;font-size:11px}}
+
+#rivals{margin-left:auto;padding:9px 17px;font-size:14px;background:#0b202deb}
+#rivals:hover{color:var(--mint)}
+.rival-setting,.rival-summary{display:block;border-top:1px solid var(--line);padding:12px 4px}
+.rival-setting{display:grid;grid-template-columns:1fr 1.7fr;align-items:center;gap:7px}
+.rival-setting select{background:#163747;color:#fff;border:1px solid #7be9d877;padding:10px;font:inherit;border-radius:6px;width:100%}
+.rival-setting span,.rival-summary div{grid-column:1/-1;font-size:14px;color:#c2dbe2}
+@media(max-height:450px){#rivals{padding:6px 12px}.rival-summary{padding:5px}}
+@media(max-width:365px){#rivals{padding:8px 10px}}
+/* Mando táctico */
+#rallyFlag{left:0;top:0;pointer-events:none;color:#ffdf68;filter:drop-shadow(0 2px 2px #000)}
+#rallyFlag svg{width:30px;height:30px;fill:#a36613;transform:translate(-4px,-100%)}
+#commands.tactical .actions{display:grid;gap:5px;min-width:0}
+.shapes,.maneuvers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+#commands.tactical button{width:100%;min-height:40px;padding:5px 2px;gap:3px;line-height:1.1}
+#commands.tactical .shapes button{background:#102834;color:#a3e7de}
+#commands.tactical .shapes [aria-pressed=true]{background:var(--mint);color:#092432}
+#commands.tactical .maneuvers button{min-height:55px}
+#commands.tactical .actions{width:min(490px,55vw)}
+#alarms{left:var(--gap);top:calc(var(--gap) + 106px);padding:4px;max-height:48vh;overflow:auto;border-left:3px solid #ff705f}
+#alarms button{min-height:36px;font-size:12px;padding:6px 10px}
+#alarms [data-alarm=log]{width:100%;background:transparent;border:0;color:#ffc4b9;min-height:30px}
+.report{display:flex;gap:3px;margin-bottom:3px}
+.report button:first-child{align-items:flex-start;flex-direction:column;gap:3px;flex:1}
+.report span{font-size:11px;color:#ffce8d}
+.report .severe{color:#ff9286}
+@media(max-height:560px){
+ #alarms{top:88px;max-height:38vh}
+ #commands.tactical .info{display:none}
+ #commands.tactical .actions{width:min(460px,58vw)}
+}
+@media(max-width:600px) and (orientation:portrait){
+ #alarms{top:calc(max(8px,env(safe-area-inset-top)) + 142px);max-height:33vh}
+ .clean #alarms:not([hidden])~#toast{top:auto;bottom:calc(var(--dock) + var(--map) + 56px);max-width:69vw}
+ #commands.tactical .actions{width:100%}
+ #commands.tactical button{font-size:11px;overflow-wrap:anywhere}
+ #commands.tactical .info .sub{display:none}
+}

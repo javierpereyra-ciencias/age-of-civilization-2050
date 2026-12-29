@@ -46,7 +46,9 @@ test('Extracción, obras, investigación, energía y producción',()=>{
 })
 test('Cruce terrestre por puente, selección grupal y orden de detención',()=>{
   const g=createGame(),units=list(g,'tank'),ids=units.map(u=>u.id)
-  g.order(ids,76,35)
+  // Aislar el cruce del fuego rival. Una baja no puede recibir la orden de detenerse.
+  for(const u of units)u.hp=u.maxHp=10000
+  assert.equal(g.order(ids,76,35),undefined)
   let crossing=false
   for(let i=0;i<300;i++){
     g.step(.1)
@@ -56,9 +58,10 @@ test('Cruce terrestre por puente, selección grupal y orden de detención',()=>{
     }
   }
   assert.ok(crossing&&units.every(u=>u.x>70))
-  g.order(ids,20,60)
+  assert.equal(g.order(ids,20,60),undefined)
   g.step(1)
-  g.order(ids,null,null)
+  assert.ok(units.every(u=>g.entities.includes(u)))
+  assert.equal(g.order(ids,null,null),undefined)
   assert.ok(units.every(u=>u.task==='idle'))
 })
 test('Los rivales progresan y ganan sin intervención del jugador',()=>{
