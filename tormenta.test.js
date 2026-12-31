@@ -11,7 +11,7 @@ function calm(seed=0){
  return g
 }
 
-test('El complejo militar forma infantería más rápido que el centro y sigue sin él',()=>{
+test('El complejo militar forma infantería más rápido y se detiene al caer la capital',()=>{
  const g=calm(),b=first(g,'barracks'),hq=first(g,'hq')
  Object.assign(g.teams[0],{metal:5000,crystal:5000})
  assert.equal(g.train(b.id,'soldier'),undefined)
@@ -26,10 +26,13 @@ test('El complejo militar forma infantería más rápido que el centro y sigue s
  assert.deepEqual([b.queue.length,hq.queue.length],[2,2])
  hq.hp=0
  g.step(.1)
- assert.equal(g.winner,null)
- assert.equal(g.recruit('soldier',1).made,1)
+ assert.equal(g.winner,-1)
+ assert.equal(g.recruit('soldier',1).made,0)
+ const progress=b.queue[0].progress
  g.step(40)
- assert.equal(units(g,'soldier').length,3)
+ assert.equal(b.queue[0].progress,progress)
+ assert.equal(units(g,'soldier').length,2)
+ assert.equal(units(g,'gunner').length,0)
 })
 
 test('Se pueden construir varios complejos y el límite de unidades no depende de los edificios',()=>{

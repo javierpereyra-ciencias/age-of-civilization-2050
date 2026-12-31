@@ -12,6 +12,9 @@ try{
  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
  await page.addInitScript(()=>{
+  window.Audio=class extends Audio{
+   constructor(src){super(src);window.introAudio=this}
+  }
   const raf=requestAnimationFrame.bind(window)
   window.requestAnimationFrame=cb=>raf(()=>cb(0))
  })
@@ -26,6 +29,8 @@ try{
  await shot('campana')
  await click('[data-mission=valle]')
  assert.equal((await step(200)).mission.id,'valle')
+ const silentIntro=()=>page.evaluate(()=>introAudio.paused&&introAudio.volume===0)
+ assert.ok(await silentIntro())
  await key('o')
  await op('trade',1)
  await op('truce',2)
@@ -35,6 +40,7 @@ try{
  assert.equal(await page.evaluate(()=>{const p=document.querySelector('article');return p.scrollWidth<=p.clientWidth}),true)
  await key('Escape')
  const state=await step(300)
+ assert.ok(await silentIntro())
  assert.ok(state.teams[2].truceUntil>59&&state.teams[1].nextTrade>44)
  console.log('Diplomacia y panel móvil OK')
  await page.setViewportSize({width:1200,height:720})
@@ -73,6 +79,7 @@ try{
  await page.waitForFunction(()=>window.render_game_to_text&&JSON.parse(render_game_to_text()).mission?.id==='cordillera')
  await step(200)
  await click('[data-act=pass]')
+ assert.ok(await silentIntro())
  assert.equal((await step(200)).camera.z,80)
  await shot('paso')
  assert.deepEqual(errors,[])

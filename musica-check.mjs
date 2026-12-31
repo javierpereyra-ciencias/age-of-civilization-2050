@@ -8,7 +8,7 @@ await Promise.all([false,true].map(async auto=>{
  const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--autoplay-policy='+policy]})
  try{
   const page=await browser.newPage({offline:true,viewport:auto?{width:1280,height:720}:{width:390,height:844}})
-  page.setDefaultTimeout(8000)
+  page.setDefaultTimeout(20000)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url())})
@@ -29,22 +29,31 @@ await Promise.all([false,true].map(async auto=>{
   await page.goto(new URL('./Jugar.html',import.meta.url).href)
   if(auto){
    // No evaluar JavaScript en la página antes de comprobar el arranque sin interacción.
-   await page.waitForTimeout(3200)
+   // Los selectores de Playwright pueden activar el documento al consultarlo.
+   await page.waitForTimeout(5000)
    console.log(await page.evaluate(()=>({elapsed:track.currentTime,paused:track.paused,muted:track.muted,automatic:window.automaticStart})))
    assert.ok(await page.evaluate(()=>window.automaticStart))
    console.log('Reproducción sin interacción confirmada')
   }
   await page.waitForFunction(()=>window.track?.readyState>=2)
   assert.equal(await page.evaluate(b64=>track.src.split(',')[1]===b64,source),true)
-  assert.equal(await page.locator('#enter,#introMusic,#portadaAudio').count(),0,'La portada no tiene botón de música')
+  assert.equal(await page.locator('#enter,#introMusic,#portadaAudio').count(),0,'La portada no tiene pantalla de activación')
   for(const id of ['#intro','#start','#level','[data-map=valle]'])assert.ok(await page.locator(id).isVisible())
   await page.waitForTimeout(1300)
   await page.screenshot({path:'output/entrada-'+(auto?'escritorio':'celular')+'.jpg'})
   if(!auto){
    assert.ok(await page.evaluate(()=>track.paused))
+   assert.equal(await page.locator('#menuSound').getAttribute('data-state'),'blocked')
    await page.click('#intro .eyebrow')
   }
   await page.waitForFunction(()=>track.currentTime>.12&&!track.paused)
+  await page.locator('#menuSound[data-state=playing]').waitFor()
+  assert.match(await page.title(),/^♫/)
+  await page.click('#menuSound')
+  await page.click('#intro .eyebrow')
+  assert.ok(await page.evaluate(()=>track.paused))
+  await page.click('#menuSound')
+  await page.waitForFunction(()=>!track.paused)
   assert.ok(await page.locator('#start').isVisible())
   await page.click('#level')
   assert.ok(await page.evaluate(()=>!track.paused))
@@ -77,6 +86,7 @@ await Promise.all([false,true].map(async auto=>{
   await page.waitForFunction(()=>track.currentTime<2&&!track.paused)
   console.log(policy,await page.evaluate(()=>({duration:track.duration,loop:track.loop,volume:track.volume})))
   await page.click('#start')
+  assert.doesNotMatch(await page.title(),/^♫/)
   // Solo acompaña la portada: al empezar se apaga y nada la vuelve a encender.
   assert.ok(await page.evaluate(()=>track.paused&&track.volume===0))
   await page.click('[data-act=sound]')

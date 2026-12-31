@@ -82,7 +82,6 @@ try{
  assert.match(await page.locator('.rank').innerText(),/Élite/)
  await shot('elite')
  await step(850000)
- if((await step(0)).mode==='recovery'){await click('[data-act=close]');await step(850000)}
  assert.equal((await step(6000)).mode,'end')
  await click('[data-act=report]')
  assert.match(await page.locator('article ol').innerText(),/Derrota/)

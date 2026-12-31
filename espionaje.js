@@ -22,7 +22,7 @@ export function createEspionage({g,defs,bases,assign,veil,cover,force,emit,histo
     if(g.winner!==null)return 'La partida terminó'
     if(!rival(i)||!g.teams[i].alive)return 'Elegí un rival activo'
     if(g.teams[i].truceUntil>g.time)return 'Hay una tregua vigente'
-    if(player.dark||player.recovering)return 'Restablecé la energía y el centro cívico'
+    if(player.dark||!player.alive)return 'Restablecé la energía'
   }
   function spy(i,action){
     const reason=blocked(i)

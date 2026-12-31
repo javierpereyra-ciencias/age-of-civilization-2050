@@ -2,9 +2,11 @@
 
 ## Empezar a jugar
 
-**Inicio predeterminado en Windows.** Hacé doble clic en [Jugar.cmd](Jugar.cmd) junto a Jugar.html. Abre la portada en una ventana de Chrome o Edge con un perfil exclusivo para el juego. Las partidas de ese perfil se guardan por separado. Si no encuentra esos navegadores, abre el HTML con el predeterminado.
+**Con música automática en Windows.** Desde las acciones del proyecto en Codex elegí **Jugar con música**. También podés hacer doble clic en [Jugar.cmd](Jugar.cmd) desde el Explorador. Ambas opciones abren Chrome o Edge en una ventana propia con reproducción automática habilitada para el perfil del juego. Las partidas de ese perfil se guardan por separado. Para llevar una partida desde la vista de Codex, exportala en Partidas e importala en el mismo mapa. Si Windows no encuentra Chrome ni Edge, abre el HTML con el navegador predeterminado.
 
-**Desde Jugar.html.** La música empieza sola con la portada. Si el navegador bloquea el sonido automático, suena con el primer clic, toque o tecla. También vale tocar la pantalla mientras carga: en ese caso la portada aparece ya con música. Para que empiece siempre sola, permití el sonido de la página en los ajustes de sitio del navegador. Al iniciar o continuar una partida, la música se corta de inmediato. El parlante de la partida controla los efectos y la radio.
+**Desde Jugar.html.** El enlace al HTML en Codex abre una vista integrada que puede bloquear la reproducción automática. Si el parlante aparece en amarillo, el navegador pidió una interacción. Un clic, toque o tecla en la portada habilita la música. El símbolo ♫ en el título indica que la pista está avanzando. Podés silenciarla desde el parlante del menú.
+
+La música suena exclusivamente en la presentación. Se detiene al iniciar o continuar una partida, también en campaña. El sonido de la partida controla el ambiente, los efectos y la radio por separado de la música de portada.
 
 La versión HTML funciona en Chrome o Edge de escritorio con WebGL 2 y aceleración gráfica. Incluye el juego, las fuentes y las licencias. Funciona sin instalar Node, iniciar un servidor o conectarse a internet. Se juega con teclado y mouse o con los dedos. La cámara inicial recorre el escenario elegido mientras elegís si iniciar o consultar la ayuda.
 
@@ -81,7 +83,6 @@ Cuando una oleada reúne al menos cuatro unidades, dos de ellas combatientes ter
 - **Se repliegan.** Evalúan la vida restante y la fuerza defensiva. La IA defensiva se retira antes que la militarista. Una superioridad abrumadora puede acelerar la retirada.
 - **Buscan tu punto débil.** Tras un rechazo pueden elegir otra instalación detectada. Si no hay información reciente, vuelven a apuntar a la capital.
 - **Contraatacan.** En Normal y Difícil, si perdés de golpe más de la mitad de un ejército importante, adelantan el próximo ataque. Tenés unos 15 segundos antes de que salgan.
-- **Se reagrupan al tomar tu capital.** Unos segundos después salen a buscar al ingeniero y las fuentes. Conviene tener al ingeniero lejos del combate.
 
 ## Veteranía
 
@@ -117,9 +118,9 @@ El registro empieza con una muestra cada 10 segundos. En partidas largas se ampl
 
 ## Objetivo de los tres escenarios
 
-Dirigís Austral, la ciudad turquesa. Carmín e Índigo se expanden al otro lado del río. Para ganar, eliminá los dos centros cívicos rivales. Austral puede seguir peleando si cae su capital. El mapa está visible desde el inicio. La partida se guarda sola y podés seguirla otro día.
+Dirigís Austral, la ciudad turquesa. Carmín e Índigo se expanden al otro lado del río. Para ganar, eliminá los dos centros cívicos rivales. En campaña también podés ganar cumpliendo el objetivo del mapa. El mapa está visible desde el inicio. La partida se guarda sola y podés seguirla otro día.
 
-**Si cae tu centro cívico**, necesitás al menos un ingeniero vivo y una fuente de energía terminada. Una solar cuenta aun de noche. El combate se pausa al caer la capital. Pulsá **Elegir ubicación** para recorrer el mapa con el reloj detenido. Al colocar la obra o cancelar se reanuda el combate. Con **Seguir al mando** volvés a jugar de inmediato y podés reconstruir después con **Sin capital · Reconstruir gratis** o con un ingeniero (**G**). Marcá terreno libre lejos del fuego. La obra requiere 18 segundos de trabajo y no consume metal ni cristal. Defendé al ingeniero y la fuente hasta que se complete. Si se destruye la obra, podés volver a intentarlo mientras cumplas esas dos condiciones. Si falta alguna antes de completar el centro, perdés y la pantalla explica el motivo. La regla de recuperación se aplica solo a Austral.
+**Si cae tu centro cívico, perdés la partida** en cualquier mapa y dificultad, aunque todavía tengas ingenieros y energía. La barra del botón Base muestra su vida y cambia a amarillo al 60 % y a rojo al 25 %. Pulsá el botón o la barra espaciadora para volver a la capital. Las partidas anteriores necesitan un centro cívico en pie y terminado para reanudarse.
 
 1. Tus tres mineros ya extraen metal y cristal. Encargá dos más en el centro cívico o con **R**. Al salir van solos a un yacimiento.
 2. Con **B** elegís al arquitecto y con **G** al ingeniero, que arma torres y torretas. Seleccioná un edificio y buscá un terreno donde su silueta se vea verde. Hacé clic para iniciar la obra. Si recibe otra orden, la construcción se interrumpe. Podés reanudarla con clic derecho o sumar varios especialistas a la misma obra.
@@ -170,7 +171,7 @@ El ingeniero (**G**) entierra minas por 40 de metal y 10 de cristal. Cada una ll
 | Minero (55 de metal) | N | Extrae metal y cristal, y excava yacimientos nuevos donde le marques. Libre, trabaja solo: uno en cristal cada tres en metal. Es quien paga todo lo demás |
 | Geólogo (90 de metal) | Centro cívico | Busca vetas en la zona que le marques y acelera la extracción cuando ya hay seis. Lleva casco azul y chaleco verde |
 | Arquitecto (70 de metal) | B | Levanta edificios y repara estructuras a martillazos |
-| Ingeniero (80 de metal) | G | Reconstruye la capital, construye torres antiaéreas y torretas. En la fábrica arma blindados, drones y helicópteros. También repara vehículos |
+| Ingeniero (80 de metal) | G | Construye torres antiaéreas y torretas. En la fábrica arma blindados, drones y helicópteros. También repara vehículos |
 
 - **Reparar lleva tiempo.** Cada martillazo devuelve 9 puntos de vida y cuesta metal. Recuperar media capital lleva algo más de un minuto. Nadie repara bajo fuego: la estructura tiene que pasar 15 segundos sin impactos.
 - **Sin ingeniero no hay vehículos.** El pedido espera hasta que haya uno en la fábrica. Con dos o tres, se arma más rápido.

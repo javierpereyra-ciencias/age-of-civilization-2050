@@ -389,3 +389,15 @@ En realistic-graphics pasaron 221 pruebas de npm test, progreso-check.mjs, guard
 Las tres misiones usan los mapas existentes y fijan personalidades por escenario. El registro local conserva mejores tiempos y desbloqueos. La partida conserva el objetivo, los segundos de control, las treguas, los plazos de comercio y los informes. Las partidas sin misión siguen siendo libres. Operaciones se abre con O o el globo y pausa la simulación. Los centros cívicos de los tres equipos cambian de arquitectura al completar edificios y tecnologías.
 
 Pasaron las 241 pruebas de npm test y las cinco pruebas específicas de campaña incluidas en ese total. Se compiló el HTML y se verificó que Jugar.html y publicar/index.html tienen el mismo hash. En Chrome, fase5-check.mjs probó el menú, la diplomacia, el espionaje, una metrópolis, la victoria por recursos y el salto a la Cordillera. Se usaron partidas preparadas para la tecnología y la victoria. Se revisaron las capturas en output/fase5. También pasaron movil-check.mjs, check.mjs y guardado-check.mjs. El cliente de juego ejecutó una partida libre. No se midió el balance de tres misiones jugadas de principio a fin ni los FPS en sesiones largas.
+
+## Fase 6 · Defensa del centro cívico
+
+La destrucción del centro cívico de Austral decide la derrota en ese mismo paso, incluso si se cumple la misión o caen las dos capitales rivales. Durante la explosión final se bloquean las órdenes y se conserva el ejército superviviente para el informe. Se retiró la reconstrucción de la capital. Las partidas anteriores requieren una capital terminada y con vida. El botón Base muestra una barra de salud, amarilla al 60 % y roja al 25 %.
+
+Pasaron 242 pruebas de npm test, 18 combinaciones de mapa, dificultad y modo, y las verificaciones de Chrome con recuperacion-check.mjs, check.mjs, guardado-check.mjs y progreso-check.mjs. Se revisaron la captura del cliente de juego y el final de campaña en pantalla móvil emulada. Jugar.html y publicar/index.html tienen el mismo hash.
+
+## Música de presentación y acceso desde Codex
+
+El enlace directo a Jugar.html abre una vista que puede requerir interacción antes de reproducir audio. La acción Jugar con música definida en .codex/environments/environment.toml ejecuta Jugar.cmd en Windows, con el perfil separado de Chrome o Edge. Se ejecutó el comando y se observó ♫ en el título de la ventana de Chrome, indicador que solo aparece al avanzar el audio. No se verificó la aparición de la acción en la barra de Codex.
+
+Se eliminó el aviso fijo de tocar la pantalla. La portada tiene un parlante independiente para silenciar y un indicador amarillo de bloqueo. Pasaron musica-check.mjs y fase5-check.mjs. En Chrome con reproducción automática habilitada se midieron 4,97 segundos de avance sin activación de usuario. Con la política restrictiva se verificó el bloqueo y el inicio al interactuar. La pista queda pausada y a volumen cero en partida libre, al continuar y en campaña, incluido el cambio de mapa. El cliente de juego confirmó el inicio de la partida.

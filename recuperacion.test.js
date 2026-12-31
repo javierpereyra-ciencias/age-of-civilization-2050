@@ -1,145 +1,103 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {maxUnits,createGame,defs} from './sim.js'
+import {createGame} from './sim.js'
 
-const own=(g,type)=>g.entities.filter(e=>e.team===0&&(!type||e.type===type))
-const first=(g,type)=>own(g,type)[0]
+const own=(g,type)=>g.entities.find(e=>e.team===0&&e.type===type)
 function destroy(g,...types){
- for(const e of own(g))if(types.includes(e.type))e.hp=0
+ for(const e of g.entities)if(!e.team&&types.includes(e.type))e.hp=0
  g.step(.05)
-}
-function resisting(g){
- assert.equal(g.winner,null)
- assert.ok(!g.lossReason)
- assert.equal(g.teams[0].alive,true)
- assert.equal(g.teams[0].recovering,true)
 }
 function defeated(g){
  assert.equal(g.winner,-1)
  assert.equal(g.teams[0].alive,false)
- assert.equal(typeof g.lossReason,'string')
- assert.ok(g.lossReason.trim().length)
+ assert.match(g.lossReason,/centro cívico|capital/i)
+ assert.ok(!own(g,'hq'))
 }
 
-test('Austral conserva su ejército y economía sin capital, incluso con la única solar de noche',()=>{
- const g=createGame(),team=g.teams[0],tank=first(g,'tank')
- g.step(96)
- assert.equal(g.day,0)
- assert.equal(g.train(first(g,'hq').id,'worker'),undefined)
- destroy(g,'wind','hq')
- resisting(g)
- assert.equal(team.power,0)
- assert.equal(team.reserved,0)
- assert.equal(team.cap,maxUnits)
- assert.ok(!first(g,'hq'))
- assert.ok(g.entities.includes(tank))
- const metal=team.metal
- assert.equal(g.order([tank.id],18,45),undefined)
- g.step(5)
- resisting(g)
- assert.ok(team.metal>metal)
- assert.ok(tank.z<55)
-})
+for(const campaign of [false,true]){
+ test((campaign?'Campaña':'Partida libre')+' termina al caer el centro incluso con ingeniero y fuentes en pie',()=>{
+  const g=createGame()
+  if(campaign)assert.ok(g.startMission())
+  const eng=own(g,'engineer')
+  assert.ok(eng.hp>0&&own(g,'solar').hp>0&&own(g,'wind').hp>0)
+  assert.ok(g.canBuild(eng.id,'hq',28,48))
+  destroy(g,'hq')
+  defeated(g)
+  assert.ok(eng.hp>0&&own(g,'solar').hp>0&&own(g,'wind').hp>0)
+  assert.equal(g.stats.totals[0].lost,0)
+  assert.ok(g.events.some(e=>e.type==='destroy'&&e.kind==='hq'&&e.team===0))
+  assert.ok(g.build(eng.id,'hq',28,60))
+  const before=g.save()
+  g.step(300)
+  assert.deepEqual(g.save(),before)
+ })
+}
 
-test('Un ingeniero sin recursos ni arquitecto puede reconstruir un único centro y volver a producir',()=>{
- const g=createGame(),team=g.teams[0],eng=first(g,'engineer')
- assert.ok(g.canBuild(eng.id,'hq',28,48))
- destroy(g,'hq')
- resisting(g)
- assert.ok(g.build(first(g,'architect').id,'hq',28,60))
- assert.ok(g.build(eng.id,'hq',-5,60))
- destroy(g,'architect','worker')
- team.metal=team.crystal=0
- assert.equal(g.canBuild(eng.id,'hq',28,60),undefined)
- assert.equal(g.build(eng.id,'hq',28,60),undefined)
- const h=first(g,'hq')
- assert.ok(g.build(eng.id,'hq',28,48))
- assert.equal(own(g,'hq').length,1)
- assert.equal(eng.target,h.id)
- assert.equal(eng.task,'build')
- assert.equal(team.metal,0)
- assert.equal(team.crystal,0)
- g.step(5)
- resisting(g)
- assert.ok(h.progress>0&&h.progress<1)
- assert.equal(team.cap,maxUnits)
- g.step(defs.hq.time+5)
- assert.equal(h.progress,1)
- assert.equal(team.recovering,false)
- assert.equal(team.cap,maxUnits)
- assert.ok(g.build(eng.id,'hq',28,48))
+test('Una capital en pie mantiene la partida sin ingenieros ni electricidad',()=>{
+ const g=createGame()
  destroy(g,'engineer','wind','solar')
  assert.equal(g.winner,null)
- team.metal=defs.worker.metal
- assert.equal(g.train(h.id,'worker'),undefined)
- g.step(defs.worker.time*5+1)
- assert.equal(own(g,'worker').length,1)
-})
-
-test('Si destruyen la obra antes de terminarla se puede volver a empezar',()=>{
- const g=createGame(),eng=first(g,'engineer')
+ assert.ok(g.teams[0].alive)
+ assert.ok(g.teams[0].dark)
  destroy(g,'hq')
- assert.equal(g.build(eng.id,'hq',28,60),undefined)
- g.step(2)
- destroy(g,'hq')
- resisting(g)
- assert.equal(g.build(eng.id,'hq',28,48),undefined)
- g.step(defs.hq.time+10)
- assert.equal(first(g,'hq').progress,1)
- assert.equal(g.teams[0].recovering,false)
-})
-
-for(const [reason,types] of [['ingeniero',['engineer']],['fuente terminada',['wind','solar']]]){
- test('Sin '+reason+' la caída de la capital es definitiva, incluso en un mismo turno',()=>{
-  const g=createGame()
-  destroy(g,'hq',...types)
-  defeated(g)
- })
- test('Sin '+reason+' el centro en obra no alcanza para evitar la derrota',()=>{
-  const g=createGame()
-  destroy(g,'hq')
-  assert.equal(g.build(first(g,'engineer').id,'hq',28,60),undefined)
-  g.step(2)
-  resisting(g)
-  destroy(g,...types)
-  defeated(g)
- })
-}
-
-test('Una central en construcción no reemplaza a la última fuente operativa',()=>{
- const g=createGame()
- assert.equal(g.build(first(g,'architect').id,'solar',28,48),undefined)
- const active=first(g,'solar')
- assert.equal(own(g,'solar').length,2)
- active.hp=0
- destroy(g,'wind','hq')
  defeated(g)
 })
 
-test('Los centros rivales siguen siendo los objetivos de victoria durante la resistencia',()=>{
+test('La caída propia prevalece sobre la destrucción simultánea de las dos capitales rivales',()=>{
  const g=createGame()
- destroy(g,'hq')
- resisting(g)
- for(const e of g.entities)if(e.team>0&&e.type==='hq')e.hp=0
+ for(const e of g.entities)if(e.type==='hq')e.hp=0
  g.step(.05)
- assert.equal(g.winner,0)
- assert.ok(!g.lossReason)
+ defeated(g)
 })
 
-test('En un combate real del Valle el ingeniero salva la partida replegándose al noroeste',()=>{
- const g=createGame(0),team=g.teams[0],initial=first(g,'hq')
- // Sin antiaéreas ni tropas que respondan, los paracaidistas voltean la última fuente.
- for(const t of g.teams)t.nextDrop=1e9
- // Los rivales también buscan al ingeniero: hay que ponerlo a salvo antes del asalto final.
- assert.equal(g.order([first(g,'engineer').id],21,46),undefined)
- // La IA ataca por su cuenta. No se modifica la vida ni la posición de ninguna unidad.
- while(!team.recovering&&g.winner===null&&g.time<600)g.step(.05)
- resisting(g)
- assert.ok(!g.entities.includes(initial))
- assert.equal(g.build(first(g,'engineer').id,'hq',15,46),undefined)
- const limit=g.time+40
- while(team.recovering&&g.winner===null&&g.time<limit)g.step(.05)
+test('La caída propia prevalece sobre el objetivo de campaña en el mismo paso',()=>{
+ const g=createGame()
+ g.startMission()
+ Object.assign(g.stats.totals[0],{metal:1400,crystal:420})
+ g.teams[0].tech.push('grid','auto')
+ destroy(g,'hq')
+ defeated(g)
+})
+
+test('La caída de una sola capital rival no elimina al jugador ni al otro rival',()=>{
+ const g=createGame()
+ for(const i of [1,2]){
+  g.entities.find(e=>e.type==='hq'&&e.team===i).hp=0
+  g.step(.05)
+  assert.equal(g.teams[i].alive,false)
+  assert.equal(g.winner,i===1?null:0)
+  assert.ok(!g.lossReason)
+ }
+})
+
+for(const state of ['ausente','en obra','destruido']){
+ test('No se reanuda una partida antigua con el centro '+state,()=>{
+  const g=createGame(),data=g.save()
+  const hq=own(data,'hq')
+  data.teams[0].recovering=true
+  if(state==='ausente')data.entities=data.entities.filter(e=>e!==hq)
+  if(state==='en obra')hq.progress=.9
+  if(state==='destruido')hq.hp=0
+  const before=g.save()
+  assert.equal(g.load(data),false)
+  assert.deepEqual(g.save(),before)
+ })
+}
+
+test('Una partida anterior con el centro intacto sigue siendo jugable',()=>{
+ const g=createGame(),data=g.save()
+ data.teams[0].recovering=false
+ assert.ok(g.load(data))
+ g.step(1)
  assert.equal(g.winner,null)
- assert.equal(team.recovering,false)
- assert.equal(first(g,'hq').progress,1)
+ destroy(g,'hq')
+ defeated(g)
+})
+
+test('En un combate real del Valle proteger al ingeniero no evita la derrota',()=>{
+ const g=createGame(0)
+ for(const t of g.teams)t.nextDrop=1e9
+ assert.equal(g.order([own(g,'engineer').id],21,46),undefined)
+ while(g.winner===null&&g.time<600)g.step(.05)
+ defeated(g)
 })

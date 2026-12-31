@@ -37,7 +37,7 @@ export function objectives(g){
 }
 export function checkMission(g,defs,dt){
  const m=g.mission
- if(!m||g.teams[0].recovering)return false
+ if(!m||!g.teams[0].alive)return false
  if(m.id==='cordillera'){
   const {own,enemy}=control(g,defs)
   if(own>=2&&!enemy)m.held=Math.min(90,m.held+dt)

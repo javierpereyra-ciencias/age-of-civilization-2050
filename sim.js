@@ -41,7 +41,7 @@ const design = (name, metal, crystal, time, radius, hp, power, desc, extra={}) =
   ({name,metal,crystal,time,radius,hp,power,desc,...extra})
 
 export const defs = {
-  hq:design('Centro cívico',0,0,18,4,1500,20,'Forma personal y tropas. Si cae, un ingeniero puede reconstruirlo gratis mientras quede una fuente terminada.',{options:['worker','architect','engineer','geologist','soldier','gunner'],range:12.5,hit:15,delay:1.2,burst:3,gap:.15}),
+  hq:design('Centro cívico',0,0,18,4,1500,20,'Forma personal y tropas. Protegelo. Si cae, perdés la partida.',{options:['worker','architect','engineer','geologist','soldier','gunner'],range:12.5,hit:15,delay:1.2,burst:3,gap:.15}),
   geologist:design('Geólogo',90,0,10,.55,75,0,'Busca minas nuevas sin parar: excava 12 s y descubre metal o cristal para tus mineros. Con 6 activas, estudia una y ahí se extrae un 25 % más rápido.',{unit:true,speed:3.4,digTime:12}),
   barracks:design('Complejo militar',140,20,12,2,420,-3,'Forma soldados y artilleros un 50 % más rápido que el centro cívico, y sigue formándolos si el centro cae. Podés tener varios.',{options:['soldier','gunner']}),
   factory:design('Fábrica',180,30,14,3,660,-18,'Taller de vehículos terrestres y aéreos. Necesita un ingeniero para armarlos.',{options:['tank','drone','heli']}),
@@ -116,6 +116,7 @@ export const fogRules={hours:[7,8.5,13,14.5],reach:.67,radar:.85,guard:.67,sight
 export const reach=(type,fog)=>defs[type].range*(1-(1-(defs[type].flak||type==='hq'?fogRules.radar:fogRules.reach))*(fog||0))
 // Un rival tarda powerDelay segundos en poder reponer una fuente destruida.
 export const sourceDamage=3,darkDamage=3,powerDelay=90
+export const hasCapital=entities=>entities.some(e=>e.team===0&&e.type==='hq'&&e.hp>0&&e.progress===1)
 export const isSource=type=>type!=='hq'&&defs[type].power>0
 // Los tiros directos no usan probabilidad de acierto. La experiencia aumenta
 // el daño de la ráfaga completa, sin alterar dispersión ni tiempos de recarga.
@@ -272,7 +273,6 @@ export function createGame(seed=0) {
   // Las órdenes de interfaz solo operan sobre el equipo local. Los rivales
   // llaman las mismas reglas de costo, proximidad y tiempo desde manage().
   const local=action=>(id,...args)=>byId.get(id)?.team===0?action(id,...args):'Seleccioná una entidad propia'
-  teams[0].recovering=false
   const g={level:'normal',setLevel,entities,teams,events,shells,missiles,zones,clouds,time:0,hour:9,day:1,winner:null,lossReason:'',step,order,hot:p=>hot(p),blow,buyBoat,save,load,smoke,concealed,
     byId:id=>byId.get(id),diplomacy,
     get stats(){return history.data},report:()=>history.report(),
@@ -455,10 +455,8 @@ export function createGame(seed=0) {
   function pay(t,d){t.metal-=d.metal;t.crystal-=d.crystal}
   function canBuild(id,type,x,z) {
     const e=byId.get(id),d=defs[type]
-    if(type==='hq'){
-      if(e?.type!=='engineer'||e.team!==0)return 'Seleccioná un ingeniero'
-      if(!teams[0].recovering||entities.some(v=>v.team===0&&v.type==='hq'))return 'Ya hay un centro cívico o una obra en marcha'
-    }else if(!defs[e?.type]?.unit||!defs[e.type].options?.includes(type)) return defense(type)?'Las defensas las arma un ingeniero':'Seleccioná un arquitecto'
+    if(type==='hq')return 'El centro cívico es único y no se puede reconstruir'
+    if(!defs[e?.type]?.unit||!defs[e.type].options?.includes(type)) return defense(type)?'Las defensas las arma un ingeniero':'Seleccioná un arquitecto'
     const err=check(e,d)
     if(err) return err
     if(type==='silo'&&entities.some(v=>v.team===e.team&&v.type==='silo')) return 'Ya tenés un silo'
@@ -527,7 +525,7 @@ export function createGame(seed=0) {
       const all=makers(team,key,id),ready=all.filter(e=>e.progress===1)
       const shop=defs.hq.options.includes(key)?'hq':'factory'
       if(!ready.length) add('maker',all.length?defs[shop].name+' en obra':'Sin '+defs[shop].name.toLowerCase(),
-        shop==='hq'?(all.length?'Esperá a que termine el centro cívico':'Reconstruí el centro cívico con un ingeniero'):
+        shop==='hq'?(all.length?'Esperá a que termine el centro cívico':'Sin centro cívico'):
           all.length?'Esperá a que termine la fábrica':'Construí una fábrica con el arquitecto')
       else if(ready.every(e=>e.queue.length>=5)) add('queue','Cola llena','La cola está llena: esperá a que salga una unidad')
       if(shop==='factory'&&!own('engineer').length) add('engineer','Sin ingeniero','Formá un ingeniero en el centro cívico para armar vehículos',true)
@@ -1424,7 +1422,7 @@ export function createGame(seed=0) {
   function airdrop(i,t,base) {
     const [first,every,squad]=levels[g.level].drops,{metal,crystal}=defs.para
     t.nextDrop??=first+(i-1)*every/2
-    if(g.time<t.nextDrop||t.dark||!t.tech.includes('flight')||teams[0].recovering) return
+    if(g.time<t.nextDrop||t.dark||!t.tech.includes('flight')) return
     if(t.metal<metal*squad||t.crystal<crystal*squad||entities.some(e=>e.team===i&&e.type==='plane')) return
     const points=landings(squad)
     if(!points.length) return
@@ -1530,7 +1528,7 @@ export function createGame(seed=0) {
     if(e.type==='plane') return fly(e,dt)
     if(e.fall>0) return descend(e,dt)
     if(e.type==='para'&&e.rockets<=0) return withdraw(e,dt)
-    if(e.type==='para'&&!byId.get(e.target)?.hp&&!(teams[0].recovering&&g.time-teams[0].fell<1)) {
+    if(e.type==='para'&&!byId.get(e.target)?.hp) {
       const v=quarry(e)
       if(v) assign(e,'attack',v)
     }
@@ -1553,14 +1551,7 @@ export function createGame(seed=0) {
     if(v&&atPeace(e.team,v.team))return assign(e)
     if(e.target&&(!v||v.hp<=0)) {
       if(e.task==='gather') gatherOrDig(e)
-      else if(e.team>0&&e.task==='attack'&&teams[0].recovering){
-        // Recién caída la capital se reagrupan. Ese respiro permite empezar la reconstrucción.
-        const respite=g.time-teams[0].fell<1
-        if(respite)t.wave=Math.min(t.wave,g.time+10)
-        const target=respite||atPeace(e.team,0)?null:assaultTarget(e)
-        if(target)assign(e,'attack',target)
-        else assign(e)
-      }else assign(e)
+      else assign(e)
       return
     }
     if(e.task==='move') {
@@ -1744,10 +1735,6 @@ export function createGame(seed=0) {
       if(dist(u,p)>2) assign(u,'move',null,p)
     }
   }
-  function assaultTarget(from){
-    return entities.find(b=>b.team===0&&b.type==='hq'&&b.hp>0)||
-      nearest(from,b=>b.team===0&&b.progress===1&&(isSource(b.type)||b.type==='engineer'))
-  }
   // Vida por daño sostenido. round reparte attackPower entre los tiros de una
   // ráfaga y la recarga empieza en el primero: contar cada tiro duplicaría daño.
   const force=list=>list.reduce((n,e)=>{
@@ -1832,7 +1819,7 @@ export function createGame(seed=0) {
   }
   // Un rival en combate deja expuesto otro frente. Cada ventana se aprovecha una vez.
   function response(i,t,base,threat,every){
-    if(t.dark||teams[0].recovering||!levels[g.level].counter)return
+    if(t.dark||!levels[g.level].counter)return
     if(t.personality==='defensiva'&&threat){
       t.lastAlarm=g.time
       return
@@ -1853,8 +1840,8 @@ export function createGame(seed=0) {
     emit('counter',{x:base.x,z:base.z,team:i,id:0})
   }
   function objective(t,base){
-    const capital=assaultTarget(base)
-    if(teams[0].recovering||t.wrath)return capital
+    const capital=entities.find(b=>b.team===0&&b.type==='hq'&&b.hp>0)
+    if(t.wrath)return capital
     if(!t.personality)return t.repelled&&weakSpot(base)||capital
     // Solo se desvían de la capital hacia instalaciones vistas recientemente.
     const contacts=t.intel?.contacts||[]
@@ -2075,25 +2062,6 @@ export function createGame(seed=0) {
     const name=['norte','central','sur'][crossings.indexOf(span.z)]
     emit('alert',span,{text:'Puente '+name+' destruido'+(openBridges.size?'':' · Sólo quedan las vías fluvial y aérea')})
   }
-  // Una fuente terminada sigue siendo útil aunque la noche apague sus paneles.
-  // El centro en obra no reemplaza a la fuente ni al último ingeniero.
-  function resolveAustral(){
-    const team=teams[0]
-    const ready=check=>entities.some(e=>e.team===0&&e.hp>0&&e.progress===1&&check(e))
-    if(ready(e=>e.type==='hq')){
-      if(team.recovering)updateTeams()
-      team.recovering=false
-      return
-    }
-    const power=ready(e=>isSource(e.type)),engineer=ready(e=>e.type==='engineer')
-    if(power&&engineer&&!team.recovering)team.fell=g.time
-    team.recovering=power&&engineer
-    if(team.recovering)return
-    team.alive=false
-    g.lossReason=!power&&!engineer?'Sin centro cívico, fuentes terminadas ni ingenieros.':
-      !power?'Sin centro cívico ni fuentes de energía terminadas.':'Sin centro cívico ni ingenieros para reconstruirlo.'
-    for(const e of entities)if(e.team===0)e.hp=0
-  }
   function step(dt) {
     if(g.winner!==null||!(dt>0)||!Number.isFinite(dt)) return
     if(dt>.1){while(dt>.1&&g.winner===null){step(.1);dt-=.1} if(dt>0) step(dt);return}
@@ -2126,11 +2094,13 @@ export function createGame(seed=0) {
     separate(dt)
     if(delta)for(const e of entities)if(e.type==='bridge'&&e.hp<=0)collapse(e)
     let rebuild=false,casualties=false
-    if(teams[0].recovering||entities.some(e=>e.team===0&&e.type==='hq'&&e.hp<=0))resolveAustral()
-    for(const e of entities) if(e.team>0&&e.type==='hq'&&e.hp<=0) {
+    for(const e of entities) if(e.type==='hq'&&e.hp<=0) {
       teams[e.team].alive=false
-      for(const b of entities) if(b.team===e.team) b.hp=0
-      emit('alert',e,{text:'Capital rival eliminada'})
+      if(e.team===0)g.lossReason='Tu centro cívico fue destruido.'
+      else{
+        for(const b of entities) if(b.team===e.team) b.hp=0
+        emit('alert',e,{text:'Capital rival eliminada'})
+      }
     }
     for(let i=entities.length-1;i>=0;i--) {
       const e=entities[i]
@@ -2225,7 +2195,7 @@ export function createGame(seed=0) {
     const sound=e=>(defs[e?.type]||e?.type==='truck'||e?.type==='house')&&Array.isArray(e.path)&&Array.isArray(e.queue)&&
       [e.id,e.x,e.z,e.hp,e.maxHp,e.progress].every(Number.isFinite)&&(e.cargo??[]).every(sound)
     if(data?.version!==saveVersion||data.map!==mapName||!Number.isFinite(data.time)||data.teams?.length!==3||
-      !Array.isArray(data.bridges)||!skies[data.inner?.sky]||!data.entities?.length||!data.entities.every(sound))return false
+      !Array.isArray(data.bridges)||!skies[data.inner?.sky]||!data.entities?.length||!data.entities.every(sound)||!hasCapital(data.entities))return false
     const copy=structuredClone(data)
     // Las viviendas de partidas anteriores pasan a ser complejos militares.
     for(const e of copy.entities)if(e.type==='house')Object.assign(e,{type:'barracks',hp:defs.barracks.hp*e.hp/e.maxHp,maxHp:defs.barracks.hp})
@@ -2249,6 +2219,8 @@ export function createGame(seed=0) {
       for(const key of ['personality','intel','scoutId','nextScout','opening','lastAlarm','lastDiversion','lastFind']){
         if(!Object.hasOwn(t,key))delete teams[i][key]
       }
+      delete t.recovering
+      delete t.fell
       Object.assign(teams[i],t)
       restorePact(teams[i],t,g.time)
     })

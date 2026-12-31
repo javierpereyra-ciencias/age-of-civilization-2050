@@ -8,7 +8,7 @@ export function negotiate(g,i,action){
   if(g.winner!==null)return 'Partida terminada'
   if(i!==1&&i!==2)return 'Elegí una ciudad rival'
   const player=g.teams[0],city=g.teams[i]
-  if(!player.alive||player.recovering||player.dark)return 'Recuperá tu capital y su energía para negociar'
+  if(!player.alive||player.dark)return 'Restablecé la energía para negociar'
   if(!city.alive||city.dark)return 'Ciudad rival fuera de servicio'
   const {give,receive,tradeDelay,cost,crystal,duration,cooldown}=pactRules
   // Los intercambios no cuentan como extracción para los objetivos de campaña.

@@ -1,4 +1,4 @@
-import {defs,levels,personalities,skies,techs} from './sim.js'
+import {hasCapital,defs,levels,personalities,skies,techs} from './sim.js'
 
 const slots=['auto','prev1','prev2','manual1','manual2','manual3']
 const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)
@@ -39,7 +39,7 @@ function compatible(data){
   if(e.type==='plane'&&!listOf(e.way,point))return false
   return e.cargo==null||listOf(e.cargo,entity)
  }
- if(!g.entities?.length||g.entities.length>4096||!listOf(g.entities,entity))return false
+ if(!g.entities?.length||g.entities.length>4096||!listOf(g.entities,entity)||!hasCapital(g.entities))return false
  if(g.teams?.length!==3||!listOf(g.teams,t=>numeric(t,'metal','crystal','power','demand')&&
     listOf(t.tech,k=>has(techs,k))&&(t.personality==null||has(personalities,t.personality))&&
     (!t.raid||listOf(t.raid.ids,id))&&(!t.intel||listOf(t.intel.contacts,c=>point(c)&&validType(c.type)))))return false

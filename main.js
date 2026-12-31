@@ -60,23 +60,45 @@ addEventListener('error',()=>{
  document.body.classList.add('failed')
  $('#loader p').textContent='No se pudo iniciar el juego. Recargá la página o probá con otro navegador.'
 })
-// Arranca sola con la portada, sin controles, y se corta al empezar la partida.
+// El lanzador permite el inicio automático. En una pestaña decide el navegador.
 music.muted=false
 music.autoplay=true
 music.preload='auto'
 music.loop=true
 music.volume=.78
 const introGestures=new AbortController()
+const menuSound=$('#menuSound'),gameTitle=document.title
+let silent=false
+function musicStatus(state){
+ if(introClosed||menuSound.dataset.state===state)return
+ const playing=state==='playing'
+ menuSound.dataset.state=state
+ menuSound.innerHTML=icon(playing?Volume2:VolumeX)
+ menuSound.setAttribute('aria-pressed',String(playing))
+ menuSound.title=playing?'Silenciar música':state==='blocked'?'El navegador bloqueó la música. Usá Jugar.cmd para el inicio automático en Windows.':'Activar música'
+ document.title=(playing?'♫ ':'')+gameTitle
+}
+musicStatus('loading')
+music.addEventListener('timeupdate',()=>{
+ if(!music.paused&&music.currentTime>0&&!silent)musicStatus('playing')
+},{signal:introGestures.signal})
+music.addEventListener('pause',()=>musicStatus('paused'),{signal:introGestures.signal})
 function playMusic(){
- if(introClosed||document.hidden||!music.paused)return
+ if(introClosed||silent||document.hidden||!music.paused)return
  music.play().catch(error=>{
-  if(!['NotAllowedError','AbortError'].includes(error.name))console.warn('Audio de portada',error.name)
+  if(error.name==='NotAllowedError'&&music.paused&&!silent)musicStatus('blocked')
+  else if(error.name!=='AbortError'&&error.name!=='NotAllowedError')console.warn('Audio de portada',error.name)
  })
+}
+menuSound.onclick=()=>{
+ silent=!music.paused
+ if(silent)music.pause()
+ else playMusic()
 }
 // Si el navegador bloquea el inicio automático, suena con el primer gesto en la portada.
 for(const event of ['pointerdown','pointerup','click','keydown']){
  document.addEventListener(event,e=>{
-  if(!e.target.closest?.('#start,#resume'))playMusic()
+  if(!e.target.closest?.('#start,#resume,#menuSound'))playMusic()
  },{capture:true,signal:introGestures.signal})
 }
 document.addEventListener('visibilitychange',()=>{
@@ -85,6 +107,7 @@ document.addEventListener('visibilitychange',()=>{
 },{signal:introGestures.signal})
 function finishIntro(){
  introClosed=true
+ document.title=gameTitle
  introGestures.abort()
  music.autoplay=false
  music.pause()
@@ -172,7 +195,7 @@ function squadTargets(){
 const troopKeys=['worker','soldier','gunner','tank','drone','heli']
 const byId=g.byId
 const own=type=>g.entities.filter(e=>e.team===0&&(!type||e.type===type))
-const active=()=>mode==='play'&&!modal
+const active=()=>mode==='play'&&!modal&&g.winner===null
 const content=key=>defs[key]||techs[key]
 const tasks={dig:'Explorando',idle:'Disponible',move:'En camino',gather:'Recolectando',attack:'En combate',build:'Construyendo',repair:'Reparando'}
 tasks.board='Embarcando'
@@ -315,19 +338,10 @@ function popup(kind){
  }
  if(kind==='report')return showReport(panel,g,colors,factions,()=>popup(g.winner===null?'pause':'end'))
  if(kind==='rivals')return rivalSettings()
- if(kind==='recovery'){
-  const engineers=own('engineer').length
-  const sources=own().filter(e=>e.progress===1&&isSource(e.type)).length
-  $('article').innerHTML='<small>Combate en pausa</small><h2>Cayó tu centro cívico</h2>'+
-   '<p>Seguís en pie con <b>'+engineers+(engineers===1?' ingeniero':' ingenieros')+' y '+sources+(sources===1?' fuente de energía':' fuentes de energía')+'</b>. Protegé al menos uno de cada tipo hasta terminar la obra.</p>'+
-   '<p>Elegí un terreno seguro. El combate se reanuda al colocar el edificio o cancelar. Reconstruir es gratis y lleva '+defs.hq.time+' segundos de trabajo.</p>'+
-   '<button class="primary" data-act="rebuild">Elegir ubicación</button><button data-act="close">Seguir al mando</button>'
-  return
- }
  const help=kind==='help',pause=kind==='pause'
  const title=help?'Cómo jugar':pause?'Partida en pausa':g.winner===0?(g.mission?'Misión cumplida':'Victoria de Austral'):'Derrota de Austral'
  $('article').innerHTML='<small>Age of Civilization · 2050</small><h2>'+title+'</h2>'+
- (help?`<p><b>${g.mission?'Completá la misión o destruí ambos centros cívicos rivales.':'Destruí los dos centros cívicos rivales.'}</b> Si cae el tuyo, protegé a un ingeniero y una fuente de energía terminada. Pulsá Reconstruir y marcá un terreno seguro. La obra es gratis y lleva 18 segundos de trabajo. ${delta?'<b>Delta del Paraná.</b> K selecciona una lancha. Embarcá hasta cuatro infantes cercanos, hacé clic en una costa y al llegar pulsá U. Para volar un puente, seleccioná tropas armadas y hacé clic en el tablero. Las tropas sobre el puente se pierden. J cambia de cruce.':cordillera?'Seleccioná tropas terrestres y usá Ruta (J) para elegir el puente antes de dar la orden. El círculo amarillo marca el cruce.':'Los tres puentes conectan el valle.'} Tu ciudad es la turquesa.</p>
+ (help?`<p><b>${g.mission?'Completá la misión o destruí ambos centros cívicos rivales.':'Destruí los dos centros cívicos rivales.'}</b> Si cae tu centro cívico, perdés la partida. Vigilá su vida en el botón Base y pulsá Espacio para volver a defenderlo. ${delta?'<b>Delta del Paraná.</b> K selecciona una lancha. Embarcá hasta cuatro infantes cercanos, hacé clic en una costa y al llegar pulsá U. Para volar un puente, seleccioná tropas armadas y hacé clic en el tablero. Las tropas sobre el puente se pierden. J cambia de cruce.':cordillera?'Seleccioná tropas terrestres y usá Ruta (J) para elegir el puente antes de dar la orden. El círculo amarillo marca el cruce.':'Los tres puentes conectan el valle.'} Tu ciudad es la turquesa.</p>
  <p><b>Clic izquierdo</b> sobre una unidad y otro en el suelo para moverla. Para mover varias, mantené el izquierdo, rodealas con el marco, soltá y marcá el destino. Con tropas seleccionadas, hacé clic en un rival para atacarlo. Mayús suma unidades. <b>Clic derecho</b> para mover, atacar, extraer o reparar. Esc cancela.</p>
  <p><b>Elegir qué atacar (X).</b> Todo se hace con el <b>clic izquierdo</b>: uno sobre tus tropas y otro sobre lo que querés destruir, sea una unidad o un edificio como la eólica. El puntero dice qué vas a atacar y un círculo rojo marca el blanco. Con <b>X</b> aparece la lista de objetivos.</p>
  <p><b>Tácticas (Y).</b> Elegí una formación y marcá el terreno para moverte o combinala con una orden. Patrullar va y vuelve. Escoltar requiere tocar una unidad propia. Mantener posición permite disparar sin perseguir. Avanzar atacando retoma la marcha tras combatir. Esc cancela.</p>
@@ -437,7 +451,6 @@ function restore(past){
  if([x,z,a,d].every(Number.isFinite))Object.assign(f,{x,z,a,d,viaZ})
  Object.assign(groups,past.groups)
  begin()
- if(team.recovering&&!own('hq').length)return popup('recovery')
  notify('Partida recuperada · '+Math.floor(g.time/60)+' min')
 }
 const canRoute=()=>(cordillera||delta)&&selected.some(id=>{
@@ -446,12 +459,12 @@ const canRoute=()=>(cordillera||delta)&&selected.some(id=>{
 })
 const routeName=()=>['Auto',...crossingNames][crossings.indexOf(f.viaZ)+1]
 function action(a){
+ if(!modal&&g.winner!==null)return
  if(a==='campaign'&&(modal==='end'||mode==='intro'))return popup('campaign')
  if(a==='operations'&&active()&&g.winner===null)return popup('operations')
  if(a==='pass'&&active())return center(pass)
  if(a==='archives'&&(modal==='pause'||mode==='intro'&&!modal))return popup('archives')
  if(a==='report'&&(modal==='pause'||modal==='end'))return popup('report')
- if(a==='rebuild'&&modal==='recovery'){popup('');return action('recover')}
  if(a==='next'&&g.winner===0&&!delta)return g.mission?launchMission(nextMap):scenario(nextMap)
  if(a==='quality'){v.quality();draw();return popup('pause')}
  if(a==='restart')return location.reload()
@@ -476,13 +489,9 @@ function action(a){
   return hud()
  }
  if(a==='sound'){sound=!sound;mixer?.mute(!sound);updateSoundButton()}
- if(a==='home'||a==='recover'){
-  const hq=own('hq')[0],unit=byId(selected[0])
-  const engineer=unit?.team===0&&unit.type==='engineer'?unit:own('engineer')[0]
-  const e=hq||engineer
-  if(!e)return
-  center(e);select([e.id])
-  if(!hq&&team.recovering&&a==='recover')option('hq')
+ if(a==='home'){
+  const hq=own('hq')[0]
+  if(hq){center(hq);select([hq.id])}
   return
  }
  if(a==='army')select(own().filter(e=>defs[e.type].unit&&defs[e.type].hit).map(e=>e.id))
@@ -601,6 +610,7 @@ document.querySelectorAll('[data-lucide]').forEach(i=>i.outerHTML=icon({'circle-
 const soundButton=$('[data-act=sound]')
 soundButton.className='sound';updateSoundButton()
 $('#quick').innerHTML=[['area',BoxSelect,'Seleccionar varias unidades','Varias'],['builder',DraftingCompass,'Seleccionar arquitecto (B)','Arquitecto'],['engineer',Wrench,'Seleccionar ingeniero (G)','Ingeniero'],['miner',Pickaxe,'Seleccionar minero (N)','Minero'],['war',Rocket,'Reclutar mineros y tropas (R)','Reclutar'],['army',Swords,'Seleccionar ejército (M)','Ejército'],['home',Focus,'Ir al centro cívico (Espacio)','Base']].map(([a,i,t,s])=>'<button data-act="'+a+'" title="'+t+'">'+icon(i)+'<span>'+s+'</span></button>').join('')
+const baseButton=$('#quick [data-act=home]')
 const fleet=$('[data-act=boat]')
 fleet.hidden=!delta
 $('#start').onclick=()=>{
@@ -640,7 +650,7 @@ function updateNeeds(){
   const many=Math.min(room,d.metal?Math.floor(team.metal/d.metal):99,d.crystal?Math.floor(team.crystal/d.crystal):99)
   // Mientras falte un paso previo, los recursos solo distraen. La ayuda los sigue listando.
   const steps=list.filter(n=>!['metal','crystal'].includes(n.id)),brief=steps.some(n=>n.id==='tech'||n.id==='plant')?steps:list
-  const text=list.length?brief.map(n=>n.short).join('\n'):d.unit?'Alcanza para '+many:k==='hq'?'Listo':k==='barracks'?'Forma tropas':d.power>0?'+'+d.power+' MW':'Listo'
+  const text=list.length?brief.map(n=>n.short).join('\n'):d.unit?'Alcanza para '+many:k==='barracks'?'Forma tropas':d.power>0?'+'+d.power+' MW':'Listo'
   if(o.textContent!==text)o.textContent=text
   const state=hard.length?'no':list.length?'wait':'yes'
   if(o.dataset.state!==state)o.dataset.state=state
@@ -685,20 +695,20 @@ function hud(){
  if(!e)build=null
  if(nuke&&!(e?.type==='silo'&&e.armed))nuke=false
  v.strike(nuke)
- const rebuilding=team.recovering&&own('hq')[0]
- const recover=$('#recover')
- recover.hidden=!team.recovering
- $('#goal').hidden=team.recovering
- if(team.recovering){
-  const msg=build==='hq'?'En pausa · Marcá el terreno':rebuilding?'Centro cívico en obra · '+pct(rebuilding.progress):'Sin capital · Reconstruir gratis'
-  if(recover.textContent!==msg)recover.textContent=msg
-  recover.title='Protegé al último ingeniero y mantené una fuente de energía en pie'
+ const capital=own('hq')[0]
+ const basePct=capital?Math.ceil(100*capital.hp/capital.maxHp):0
+ if(baseButton.dataset.health!==String(basePct)){
+  baseButton.dataset.health=basePct
+  baseButton.style.setProperty('--health',basePct+'%')
+  baseButton.style.setProperty('--condition',basePct<=25?'#ff7868':basePct<=60?'#ffcf63':'var(--mint)')
+  baseButton.title='Centro cívico · '+basePct+' % de vida · Ir a la base (Espacio)'
+  baseButton.setAttribute('aria-label',baseButton.title)
  }
  defense.render()
  const troops=fighters().length>0
  const producer=e?.team===0&&e.progress===1&&['hq','barracks','factory'].includes(e.type)
  if(pending==='rally'?!producer:!troops)resetTactics()
- const signature=[tactical,pending,formation,!!e?.rally,team.recovering,rebuilding?.id,delta&&crossings.some(intact),f.viaZ,selected.join(),build,nuke,e?.armed,team.tech.join(),e?.progress===1,q?.key,e?.cargo?.length,war,batch,aim&&squadTargets().map(o=>o.key+o.count).join(),fighters().length>0,smokeLabel()].join('/')
+ const signature=[tactical,pending,formation,!!e?.rally,delta&&crossings.some(intact),f.viaZ,selected.join(),build,nuke,e?.armed,team.tech.join(),e?.progress===1,q?.key,e?.cargo?.length,war,batch,aim&&squadTargets().map(o=>o.key+o.count).join(),fighters().length>0,smokeLabel()].join('/')
  $('#commands').classList.toggle('idle',!e&&!war&&!aim&&!build)
  if(signature!==lastUI){
   lastUI=signature
@@ -706,7 +716,6 @@ function hud(){
   let opts=foes?[]:war?troopKeys:e?.team===0&&e.progress===1?(e.type==='lab'?['grid','shield','auto','flight','weapons','advanced','ballistic']:defs[e.type].options||[]):[]
   // Con el misil listo solo queda lanzarlo.
   if(e?.armed)opts=[]
-  if(team.recovering&&!rebuilding&&!foes&&!war&&e?.team===0&&e.type==='engineer')opts=['hq',...opts]
   const route=canRoute()&&!war&&crossings.some(intact)?'<button data-act="route" title="Cambiar puente para la próxima orden (J)">'+icon(Focus)+'Ruta · '+routeName()+'</button>':''
   const naval=delta&&!war&&!aim&&e?.team===0&&(e.type==='boat'||e.type==='hq')?
    (e.type==='boat'&&e.cargo.length<defs.boat.capacity?'<button data-act="board" title="Subir infantería cercana">'+icon(ShieldUser)+'Embarcar</button>':'')+
@@ -718,7 +727,7 @@ function hud(){
   $('#commands').classList.toggle('tactical',tactical)
   $('#commands').innerHTML='<div class="info"></div><div class="actions">'+(tactical?tacticsMenu():build||nuke||pending?'<button data-act="cancel">'+icon(Square)+'Cancelar</button>':extra+opts.map(k=>{
    const d=content(k),done=team.tech.includes(k),lock=d.requires&&!team.tech.includes(d.requires)
-   const name=k==='hq'?'Reconstruir':techs[k]?d.name:names[k]||d.name
+   const name=techs[k]?d.name:names[k]||d.name
    return (techs[k]&&d.requires&&k!=='ballistic'?icon(ArrowRight):'')+'<button data-key="'+k+'" class="'+(done||lock?'locked':'')+'">'+icon(icons[k])+(done?'✓ ':q?.key===k?'… ':'')+name+(defs[k]?'<span class="need" data-for="'+k+'"></span>':'')+'</button>'
   }).join('')+(foes?foes.map(o=>'<button data-foe="'+o.key+'" style="border-color:'+colors[o.team]+'">'+icon(icons[o.type]||Building2)+(names[o.type]||defs[o.type].name)+(o.count>1?' ×'+o.count:'')+'<span class="foe" style="color:'+colors[o.team]+'">'+factions[o.team]+(o.source?' ⚡':'')+'</span></button>').join('')+'<button data-act="aim">'+icon(Square)+'Volver</button>':'')+(!build&&opts.some(k=>defs[k]?.unit)?'<button data-act="batch" title="Cantidad por clic">'+icon(Layers)+'Pedir de a '+batch+'</button>':'')+(e?.team===0&&e.armed?'<button data-act="nuke" title="Elegir el blanco del misil">'+icon(Radiation)+'Lanzar</button>':'')+(!foes&&!war&&!build&&smokeLabel()?'<button data-act="smoke" title="Cortina de humo: tapa la visión de todos por '+smokeRules.time+' s (C)"'+(/ s$/.test(smokeLabel())?' class="locked"':'')+'>'+icon(CloudFog)+smokeLabel()+'</button>':'')+route+unload+naval+(!foes&&e?.team===0&&defs[e.type].unit?'<button data-act="stop">'+icon(Square)+'Detener</button>':''))+'</div>'
  }
@@ -1044,6 +1053,7 @@ function onMap(e){
 mini.onpointerdown=onMap
 mini.onpointermove=e=>{if(e.buttons===1)onMap(e)}
 window.onkeydown=e=>{
+ if(!modal&&g.winner!==null)return
  if(e.repeat)return
  const k=e.key.toLowerCase()
  if(['campaign','operations','archives','report'].includes(modal)){
@@ -1052,7 +1062,6 @@ window.onkeydown=e=>{
  }
  if(modal==='rivals'&&k!=='escape')return
  if(k==='f')return document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})
- if(modal==='recovery')return
  if(modal){if(modal!=='end'&&['escape','p','h'].includes(k))popup('');return}
  if(k==='h')return popup('help')
  if(!active())return
@@ -1117,21 +1126,18 @@ function answerDefense(events){
 function tick(dt){
  if(modal)return
  elapsed+=dt
- if(active()){
+ if(mode==='play'){
   const axis=(p,n)=>Number(keys.has(p))-Number(keys.has(n))
   f.a+=axis('e','q')*dt*1.6
   const dx=axis('d','a')+axis('arrowright','arrowleft'),dz=axis('s','w')+axis('arrowdown','arrowup')
   const c=Math.cos(f.a),s=Math.sin(f.a)
   f.x=clamp(f.x+(dx*c+dz*s)*dt*f.d*.68,5,size-5)
   f.z=clamp(f.z+(-dx*s+dz*c)*dt*f.d*.68,5,size-5)
-  // Al reconstruir se puede explorar el mapa sin consumir tiempo de combate.
-  if(team.recovering&&build==='hq'){elapsed-=dt;return}
   watch(dt)
   acc+=dt
-  const wasRecovering=team.recovering
   while(acc>=.05){
    g.step(.05);acc-=.05
-   if(g.winner!==null||team.recovering!==wasRecovering){acc=0;break}
+   if(g.winner!==null){acc=0;break}
   }
   mixer?.update(f,g.entities,waterSound,g,mountain,v.fires,elapsed)
   if(team.demand>team.power&&!lowPower&&g.time>=nextPower){
@@ -1232,14 +1238,6 @@ function tick(dt){
   // Procesar al final para que otro aviso del mismo paso no tape la emergencia.
   for(const e of events)if(e.type==='alert'&&e.voice==='defiendan')reportDefense(e)
   answerDefense(events)
-  if(team.recovering!==wasRecovering&&g.winner===null){
-   if(team.recovering){
-    build=null;aim=false;war=false
-    $('#toast').hidden=true
-    popup('recovery')
-   }else notify('Centro cívico recuperado')
-   hud()
-  }
   if(elapsed>=reprisalAt){reprisalAt=Infinity;notify('Los rivales preparan una represalia conjunta');tone(230,.5)}
   if(g.winner!==null)finish(events)
   if(elapsed>=uiAt){hud();uiAt=elapsed+.13}
@@ -1251,8 +1249,8 @@ let finale=null
 function finish(events){
  if(!finale){
   if(g.mission&&g.winner===0&&!log.finish(mapId,g.time))campaignWarning='<p>No se pudo guardar el progreso de campaña.</p>'
-  forget();hud()
-  const fallen=events.filter(e=>e.type==='destroy'&&e.kind==='hq').pop()
+  keys.clear();forget();hud()
+  const fallen=events.filter(e=>e.type==='destroy'&&e.kind==='hq'&&(g.winner===0||e.team===0)).pop()
   finale={at:elapsed+(fallen?finaleTime:0),fallen}
   build=null;aim=false;nuke=false;war=false;cancelDrag();select([])
   // Nadie marcha en el lugar mientras termina la escena.

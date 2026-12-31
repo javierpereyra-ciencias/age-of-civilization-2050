@@ -1,0 +1,10 @@
+version = 1
+name = "Proyecto Austral"
+
+[setup]
+script = ""
+
+[[actions]]
+name = "Jugar con música"
+icon = "run"
+command = 'cmd.exe /d /c Jugar.cmd'

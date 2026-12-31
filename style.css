@@ -207,10 +207,8 @@ body:not(.touch) #quick [data-act=area]{display:none}
 
 .fare{font-size:11px;color:var(--mint)}
 
-#recover{position:absolute;pointer-events:auto;top:calc(var(--gap) + 63px);left:var(--gap);padding:9px 13px;border-color:#ffcd70;background:#321f0bf2;color:#ffda8f}
-#recover:hover{background:#58360f}
-@media(max-height:560px){#recover{top:53px;left:6px;font-size:12px;padding:7px}}
-@media(max-width:600px) and (orientation:portrait){#recover{top:calc(max(8px,env(safe-area-inset-top)) + 100px);font-size:13px}}
+#quick [data-act=home]{position:relative;color:var(--condition)}
+#quick [data-act=home]::after{content:"";position:absolute;bottom:2px;left:12%;width:76%;height:3px;border-radius:2px;background:linear-gradient(to right,currentColor var(--health),#ffffff35 var(--health))}
 
 @media(max-width:400px){#intro .brand{letter-spacing:1px;gap:8px;font-size:11px}}
 
@@ -299,6 +297,10 @@ article.archive,article.report-view{width:min(780px,95vw);padding:24px;overscrol
 
 /* Campaña y operaciones */
 .brand [data-act=campaign]{font-size:14px;padding:9px 14px;color:var(--mint)}
+#intro #menuSound{padding:8px;color:var(--mint)}
+#intro #menuSound[data-state=blocked]{color:#ffcf63}
+@media(max-width:720px){#intro .brand span{display:none}}
+@media(max-width:390px){#intro .brand .logo{display:none}}
 article.strategy{width:min(740px,95vw);overscroll-behavior:contain;scrollbar-color:#456878 #102431}
 .strategy section{background:#112d3d;border:1px solid var(--line);border-radius:9px;padding:16px;margin:10px 0}
 .strategy h2,.strategy h3,.strategy p{margin:6px 0 10px}
