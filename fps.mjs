@@ -9,36 +9,8 @@ const [map='valle',profile='realista',seconds='9']=process.argv.slice(2)
 // El cuarto argumento activa una comparación a nitidez fija con el HTML indicado.
 const version=process.argv[5]
 const folder=version?'output/fases/'+version:'output/fps'
-let seed=1974
-const random=()=>version?(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296:Math.random()
 globalThis.location={hash:'#'+map}
-const {createGame,defs}=await import('./sim.js')
-const {blocked,water,bases}=await import('./world.js')
-
-// Se parte de una partida real de noche y con lluvia y se suman dos ejércitos enfrentados.
-function battle(){
- const g=createGame(0)
- g.step(112)
- const save=g.save(),hq=save.entities.find(e=>!e.team&&e.type==='hq')
- save.entities=save.entities.filter(e=>!(defs[e.type].unit&&defs[e.type].hit))
- const roster=[['tank',14],['soldier',6],['gunner',4],['heli',3],['drone',3]]
- const enemy=[['tank',16],['soldier',4],['heli',4],['drone',4]]
- const place=(list,team,x0)=>{
-  let n=0
-  for(const [type,count] of list)for(let i=0;i<count;i++){
-   let x,z
-   do{x=x0+(n%5)*2.1*(team?1:-1);z=bases[0].z-12+Math.floor(n/5)*2.6;n++}while(blocked(x,z)||water(x,z))
-   // Uno de cada tres cae como siempre. El resto resiste para sostener la carga.
-   const hp=defs[type].hp*(i%3?12:1)
-   save.entities.push({id:save.inner.counter++,type,team:team&&1+i%2,x,z,yaw:0,hp,maxHp:hp,progress:1,queue:[],
-    task:team?'attack':'idle',target:team?hq.id:null,path:[],cool:random(),repath:0})
-  }
- }
- place(roster,0,bases[0].x+15)
- place(enemy,1,bases[0].x+20)
- for(const t of save.teams.slice(1))t.wave=save.time+500
- return JSON.stringify({game:save,camera:{x:bases[0].x+15,z:bases[0].z,a:.55,d:39},groups:{}})
-}
+const {battle}=await import('./fpsBattle.mjs')
 await mkdir(folder,{recursive:true})
 const browser=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required']})
 const results=[]
@@ -60,7 +32,7 @@ try{
    }
    window.requestAnimationFrame=cb=>raf(t=>{const a=performance.now();cb(fixed?(start||=t)+n++*1000/60:t);window.cpu.push(performance.now()-a)})
    window.nextFrame=()=>new Promise(raf)
-  },{fixed:!!version,key:'austral-partida-'+map,value:scene==='batalla'?battle():null})
+  },{fixed:!!version,key:'austral-partida-'+map,value:scene==='batalla'?battle(!!version):null})
   await page.goto(new URL(version?'./output/fases/'+version+'.html':'./Jugar.html',import.meta.url).href+'?perfil='+profile+'#'+map)
   await page.click(scene==='batalla'?'#resume':'#start')
   const data=await page.evaluate(async ({seconds,fixed})=>{

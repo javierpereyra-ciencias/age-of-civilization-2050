@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {uploadActive} from './dynamicBuffers.js'
 import {cloud} from './mortar.js'
 
 // Sólo visual. Tiro directo: fogonazo con humo en la boca, proyectil sólido e impacto.
@@ -102,8 +103,8 @@ export function rounds(scene){
   }
   metal.count=shells;tracer.count=bullets
   metal.visible=shells>0;tracer.visible=bullets>0
-  if(shells)metal.instanceMatrix.needsUpdate=true
-  if(bullets)tracer.instanceMatrix.needsUpdate=true
+  uploadActive(metal.instanceMatrix,shells)
+  uploadActive(tracer.instanceMatrix,bullets)
   smoke.end()
  }
  return {fire,update,get flying(){return metal.count+tracer.count}}

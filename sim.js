@@ -1,3 +1,7 @@
+import {createStats} from './estadisticas.js'
+import {negotiate,restorePact} from './diplomacia.js'
+import {createEspionage} from './espionaje.js'
+import {missions,checkMission,restoreMission} from './campana.js'
 // A* con vecindad de ocho celdas. No permite atajos entre dos obstáculos.
 // La cola admite prioridades repetidas para que relajar una arista no
 // requiera buscar entradas previas en el montículo.
@@ -113,10 +117,26 @@ export const reach=(type,fog)=>defs[type].range*(1-(1-(defs[type].flak||type==='
 // Un rival tarda powerDelay segundos en poder reponer una fuente destruida.
 export const sourceDamage=3,darkDamage=3,powerDelay=90
 export const isSource=type=>type!=='hq'&&defs[type].power>0
-export function attackPower(type,team) {
+// Los tiros directos no usan probabilidad de acierto. La experiencia aumenta
+// el daño de la ráfaga completa, sin alterar dispersión ni tiempos de recarga.
+export const ranks=[
+  {name:'Recluta',xp:0,damage:0,armor:0},
+  {name:'Veterano',xp:100,damage:5,armor:0},
+  {name:'Especialista',xp:250,damage:5,armor:10},
+  {name:'Élite',xp:500,damage:15,armor:10}
+]
+export function rankOf(e){
+  const d=defs[e?.type]
+  if(!d?.unit||!d.hit)return -1
+  for(let i=ranks.length-1;i>0;i--)if(e.xp>=ranks[i].xp)return i
+  return 0
+}
+const resistance=e=>1-(ranks[rankOf(e)]?.armor||0)/100
+export function attackPower(type,team,e) {
   const hit=defs[type].hit||0
   if(type==='hq'||!team) return hit
-  return hit*(team.tech.includes('advanced')?1.4:team.tech.includes('weapons')?1.2:1)
+  const base=hit*(team.tech.includes('advanced')?1.4:team.tech.includes('weapons')?1.2:1)
+  return e?base*(1+(ranks[rankOf(e)]?.damage||0)/100):base
 }
 const vehicle=type=>defs[type].unit&&type!=='para'&&!crew.includes(type)&&!infantry.includes(type)
 const defense=type=>type==='tower'||type==='turret'||type==='mine'
@@ -254,9 +274,43 @@ export function createGame(seed=0) {
   const local=action=>(id,...args)=>byId.get(id)?.team===0?action(id,...args):'Seleccioná una entidad propia'
   teams[0].recovering=false
   const g={level:'normal',setLevel,entities,teams,events,shells,missiles,zones,clouds,time:0,hour:9,day:1,winner:null,lossReason:'',step,order,hot:p=>hot(p),blow,buyBoat,save,load,smoke,concealed,
+    byId:id=>byId.get(id),diplomacy,
+    get stats(){return history.data},report:()=>history.report(),
+    mission:null,startMission(){
+      if(g.time>0||g.mission||!setPersonalities(...missions[mapName].rivals))return false
+      g.mission={id:mapName,held:0}
+      history.note(0,'Misión · '+missions[mapName].name)
+      return true
+    },
     weather:{kind:'despejado',cloud:0,rain:0,wind:.35,hail:0,fog:0,misty:false,phase:Math.abs(Math.round(seed))%2},
     build:local(build),canBuild:local(canBuild),train:local(train),research:local(research),unload:local(unload),launch:local(strikeAt),
     setPersonalities,tactic,rally:local(rally),needs:(key,id)=>needs(0,key,id),recruit:(key,n,id)=>recruit(0,key,n,id)}
+  // La tregua vincula a Austral con una ciudad. Los otros frentes siguen activos.
+  const atPeace=(a,b)=>a===0?b>0&&teams[b]?.truceUntil>g.time:b===0&&a>0&&teams[a]?.truceUntil>g.time
+  function diplomacy(i,action){
+    const error=negotiate(g,i,action)
+    if(error)return error
+    if(action==='trade'){
+      history.note(0,'Intercambio de metal por cristal con '+(i===1?'Carmín':'Índigo'))
+      return
+    }
+    history.note(0,'Tregua con '+(i===1?'Carmín':'Índigo'))
+    operations.onTruce(i)
+    const city=teams[i]
+    city.raid=null
+    city.wave=Math.max(city.wave,city.truceUntil)
+    for(const e of entities){
+      if(e.team!==i&&e.team!==0)continue
+      if(e.team===i){
+        if(e.type==='plane')e.way=[]
+        if(e.type==='para')e.rockets=0
+        if(e.id===city.scoutId&&e.task==='move')assign(e)
+      }
+      if(e.burst&&atPeace(e.team,byId.get(e.burst.target)?.team))e.burst=null
+      if(e.target&&atPeace(e.team,byId.get(e.target)?.team))assign(e)
+    }
+    city.scoutId=null
+  }
   function setPersonalities(red,blue){
     const ids=[red,blue]
     if(g.time>0||ids.some(id=>typeof id!=='string'||!Object.hasOwn(personalities,id)))return false
@@ -283,6 +337,14 @@ export function createGame(seed=0) {
     return true
   }
   function emit(type,e,extra={}) {
+    if(type==='blackout')history.note(e.team,'Apagón')
+    if(type==='launch')history.note(e.team,'Lanzamiento de misil balístico')
+    if(type==='airdrop')history.note(e.team,'Inicio de operación aerotransportada')
+    if(type==='retreat')history.note(e.team,'Repliegue de tropas')
+    if(type==='counter')history.note(e.team,'Preparación de contraataque')
+    if(type==='promotion'&&extra.rank===ranks.length-1)history.note(e.team,defs[e.type].name+' alcanzó el rango Élite')
+    if(type==='destroy'&&e.type==='hq')history.note(e.team,'Caída del centro cívico')
+    if(type==='destroy'&&e.type==='bridge')history.note(-1,'Puente destruido')
     events.push({type,x:e.x,z:e.z,team:e.team,fromId:e.id,...extra})
     if(events.length>256) events.shift()
   }
@@ -298,11 +360,13 @@ export function createGame(seed=0) {
   }
   function spawn(type,team,x,z,progress=1) {
     const d=defs[type]
+    if(d.unit&&history.data)history.data.totals[team].created++
     const maxHp=Math.round(d.hp*(vehicle(type)&&teams[team].tech.includes('shield')?1.35:1))
     const e={id:counter++,type,team,x,z,yaw:0,hp:maxHp*(progress||.15),maxHp,progress,
       queue:[],task:'idle',target:null,path:[],cool:0,repath:0}
     if(team===-1&&type!=='bridge') e.amount=type==='metal'?3900:2200
     if(d.capacity) e.cargo=[]
+    if(d.unit&&d.hit){e.xp=0;e.kills=0}
     entities.push(e)
     byId.set(e.id,e)
     return e
@@ -535,6 +599,7 @@ export function createGame(seed=0) {
     let text=d.name+' · Listo'
     if(q.tech) {
       t.tech.push(q.key)
+      history.note(e.team,'Investigación completada · '+techs[q.key].name)
       if(q.key==='shield') for(const b of entities) {
         if(b.team!==e.team||!vehicle(b.type)||b.hp<=0) continue
         b.maxHp=Math.round(b.maxHp*1.35)
@@ -762,6 +827,7 @@ export function createGame(seed=0) {
     const units=ids.map(id=>byId.get(id)).filter(u=>u&&defs[u.type].unit&&u.team===0)
     if(!units.length) return 'Seleccioná unidades'
     if(target&&hidden(target)) return 'Objetivo no visible'
+    if(target&&atPeace(0,target.team))return 'Tregua en curso con esa ciudad'
     if(formation&&!target&&x!=null&&z!=null&&units.every(combatant))return tactic(ids,'move',x,z,null,viaZ,formation)
     // La escolta se queda en su sitio para no pisar ni disparar a la mina.
     if(x!=null&&z!=null&&target?.type==='mine'&&target.team>0&&!hot(target)){
@@ -913,7 +979,7 @@ export function createGame(seed=0) {
   function round(e) {
     const b=e.burst,d=defs[e.type],v=byId.get(b.target)
     // La ráfaga se corta si el blanco cae o se aleja.
-    if(!v||v.hp<=0||dist(e,aimPoint(e,v))>reach(e.type,g.weather.fog)+radius(v)+1.5||veil(e,v)) {
+    if(!v||v.hp<=0||atPeace(e.team,v.team)||dist(e,aimPoint(e,v))>reach(e.type,g.weather.fog)+radius(v)+1.5||veil(e,v)) {
       e.burst=null
       return
     }
@@ -921,7 +987,8 @@ export function createGame(seed=0) {
     const flight=d.splash?.9+dist(e,p)*.05:0
     if(flight) lead(v,p,flight)
     emit('shot',e,{weapon:e.type,toId:v.id,tx:p.x,tz:p.z,round:n-b.left,rounds:n,...(flight?{flight}:{})})
-    const power=attackPower(e.type,teams[e.team])/n
+    // Un ascenso entre tiros entra en vigor en la próxima ráfaga.
+    const power=(b.power??=attackPower(e.type,teams[e.team],e))/n
     if(flight) shells.push({x:e.x,z:e.z,tx:p.x,tz:p.z,at:g.time+flight,power,team:e.team,from:e.id,target:v.id})
     else harm(v,power*edge(e,v),e.id,{x:e.x,z:e.z,heavy:e.type==='tank'||e.type==='tower'||e.type==='para',...(e.type==='para'?{blast:blasts.rocket}:{})})
     b.wait+=d.gap||0
@@ -1016,13 +1083,34 @@ export function createGame(seed=0) {
     for(const v of entities) {
       if(v.hp<=0||v.team===s.team||aloft(v)||(v.team<0&&!(v.type==='bridge'&&v.id===s.target))) continue
       const d=v.type==='bridge'?0:Math.max(0,Math.hypot(v.x-s.tx,v.z-s.tz)-radius(v))
-      if(d<reach) harm(v,s.power*(1-.5*d/reach)*(defs[v.type].unit?1:1.4),s.from,{x:s.tx,z:s.tz,heavy:true,blast:blasts.mortar})
+      if(d<reach) harm(v,s.power*(1-.5*d/reach)*(defs[v.type].unit?1:1.4),s.from,{x:s.tx,z:s.tz,heavy:true,blast:blasts.mortar},s.team)
     }
   }
-  function harm(v,amount,attacker,from) {
+  function reward(attacker,v,lost){
+    if(v.team<0||lost<=0||v.type==='mine')return
+    const u=byId.get(attacker),rank=rankOf(u)
+    if(rank<0||u.hp<=0||u.team===v.team)return
+    const armed=rankOf(v)>=0
+    // No se premia atacar civiles, transportes ni obras sin terminar.
+    if(!armed&&(defs[v.type].unit||v.progress<1))return
+    const kill=armed&&v.hp<=0
+    if(kill)u.kills=(u.kills||0)+1
+    u.xp=Math.min(ranks.at(-1).xp,(u.xp||0)+lost*(armed?.5:.1)+(kill?25:0))
+    const next=rankOf(u)
+    if(next>rank)emit('promotion',u,{rank:next,unit:u.type})
+  }
+  function harm(v,amount,attacker,from,origin) {
+    // Un mortero puede impactar después de la firma, incluso si cayó el artillero.
+    const team=origin??byId.get(attacker)?.team
+    if(atPeace(team,v.team))return
     v.hitAt=g.time
     v.from=from
-    v.hp-=amount*exposed(v)
+    const before=v.hp
+    v.hp-=amount*exposed(v)*resistance(v)
+    if(before>0)reward(attacker,v,before-Math.max(v.hp,0))
+    if(before>0&&v.hp<=0&&defs[v.type].unit){
+      if(team>=0&&team!==v.team)history.data.totals[team].kills+=1+(v.cargo?.length||0)
+    }
     if(v.team===0&&!defs[v.type].unit&&v.type!=='mine'&&g.time>=(v.nextDefenseAlert??0)){
       v.nextDefenseAlert=g.time+15
       emit('alert',v,{text:'¡Defiendan, boludos! · '+defs[v.type].name+' bajo ataque',
@@ -1037,6 +1125,7 @@ export function createGame(seed=0) {
     if(g.winner!==null) return 'Partida terminada'
     if(e.type!=='silo'||e.hp<=0||e.progress<1) return 'Seleccioná un silo'
     if(!e.armed) return 'Primero armá un misil'
+    if(teams.some((t,i)=>t.alive&&atPeace(0,i)))return 'No se puede lanzar durante una tregua'
     if(teams[e.team].dark) return 'Sin energía para lanzar'
     if(!Number.isFinite(x)||!Number.isFinite(z)||!within(x,z)) return 'Fuera del mapa'
     e.armed=false
@@ -1061,7 +1150,7 @@ export function createGame(seed=0) {
       if(d>=reach) continue
       let amount=damage*(1-.6*d/reach)
       if(v.type==='hq') amount=Math.max(0,Math.min(amount,v.maxHp*capital,v.hp-1))
-      harm(v,amount/exposed(v),m.from,{...p,heavy:true,blast:blasts.missile})
+      harm(v,amount/exposed(v),m.from,{...p,heavy:true,blast:blasts.missile},m.team)
     }
     contaminate(p,fallout.strike)
   }
@@ -1069,14 +1158,14 @@ export function createGame(seed=0) {
   function checkMines() {
     for(const m of entities) {
       if(m.type!=='mine'||m.hp<=0||m.progress<1) continue
-      if(hidden(m)) {
+      if(hidden(m)&&!atPeace(0,m.team)) {
         const scout=entities.find(u=>u.team===0&&u.hp>0&&defs[u.type].unit&&u.type!=='tank'&&dist(u,m)<mineRules.sight)
         if(scout) {
           m.seen=true
           emit('spotted',m)
         }
       }
-      const heavy=entities.filter(u=>u.type==='tank'&&u.hp>0&&u.team!==m.team&&dist(u,m)<=mineRules.splash)
+      const heavy=entities.filter(u=>u.type==='tank'&&u.hp>0&&u.team!==m.team&&!atPeace(u.team,m.team)&&dist(u,m)<=mineRules.splash)
       const first=heavy.find(u=>dist(u,m)<=mineRules.trigger)
       if(!first) continue
       m.hp=0
@@ -1153,7 +1242,7 @@ export function createGame(seed=0) {
     if(!e.team) zone.cleaned=true
   }
   // Nadie dispara por su cuenta a una mina: hay que ordenarlo.
-  const rival=(e,b)=>b.team>=0&&b.team!==e.team&&b.type!=='mine'
+  const rival=(e,b)=>b.team>=0&&b.team!==e.team&&b.type!=='mine'&&!atPeace(e.team,b.team)
   // El mortero necesita distancia y un blanco en tierra. La antiaérea solo ve aeronaves y paracaidistas.
   const suits=(d,e,b)=>d.flak?aloft(b)||b.type==='para':d.rocket?!aloft(b):!d.splash||!aloft(b)&&dist(e,b)-radius(b)>=d.near
   function gatherAgain(e) {
@@ -1284,6 +1373,7 @@ export function createGame(seed=0) {
       const node=spawn(kind,-1,p.x,p.z)
       node.amount=kind==='metal'?600:350
       node.foundBy=e.team
+      history.note(e.team,'Yacimiento descubierto · '+defs[kind].name)
       t.lastFind=kind
       refreshGrid()
       emit('complete',e,{text:'Nuevo yacimiento de '+defs[kind].name.toLowerCase()+' · '+node.amount+' disponibles'})
@@ -1373,7 +1463,7 @@ export function createGame(seed=0) {
     }
   }
   // El edificio más cercano al que puede llegar o tirarle desde donde está.
-  const quarry=e=>nearest(e,b=>b.team===0&&!defs[b.type].unit&&b.type!=='mine'&&
+  const quarry=e=>!atPeace(0,e.team)&&nearest(e,b=>b.team===0&&!defs[b.type].unit&&b.type!=='mine'&&
     (!detached(e,b)||dist(e,b)<=defs.para.range+radius(b)))
   function descend(e,dt) {
     const {wind,heading}=g.weather
@@ -1436,6 +1526,7 @@ export function createGame(seed=0) {
   }
   function tick(e,dt) {
     if(e.hp<=0||e.team<0||e.progress<1) return
+    if(operations.jammed(e)){e.burst=null;return}
     if(e.type==='plane') return fly(e,dt)
     if(e.fall>0) return descend(e,dt)
     if(e.type==='para'&&e.rockets<=0) return withdraw(e,dt)
@@ -1459,13 +1550,14 @@ export function createGame(seed=0) {
       }
     }
     let v=byId.get(e.target)
+    if(v&&atPeace(e.team,v.team))return assign(e)
     if(e.target&&(!v||v.hp<=0)) {
       if(e.task==='gather') gatherOrDig(e)
       else if(e.team>0&&e.task==='attack'&&teams[0].recovering){
         // Recién caída la capital se reagrupan. Ese respiro permite empezar la reconstrucción.
         const respite=g.time-teams[0].fell<1
         if(respite)t.wave=Math.min(t.wave,g.time+10)
-        const target=respite?null:assaultTarget(e)
+        const target=respite||atPeace(e.team,0)?null:assaultTarget(e)
         if(target)assign(e,'attack',target)
         else assign(e)
       }else assign(e)
@@ -1505,6 +1597,7 @@ export function createGame(seed=0) {
       } else if(e.task==='gather') {
         const qty=Math.min(v.amount,dt*(v.type==='metal'?3.3:1.9)*(t.tech.includes('auto')?1.6:1)*(studied(e.team,v)?1.25:1))
         t[v.type]+=qty
+        history.data.totals[e.team][v.type]+=qty
         v.amount-=qty
         if(v.amount<=0) v.hp=0
       } else if(v.progress<1) {
@@ -1527,6 +1620,10 @@ export function createGame(seed=0) {
         v.hp=Math.min(v.maxHp,v.hp+delta*v.maxHp*.85)
         if(v.progress>=1) {
           emit('complete',v,{text:defs[v.type].name+' · Listo'})
+          if(v.type!=='mine'){
+            history.data.totals[e.team].built++
+            history.note(e.team,'Construcción terminada · '+defs[v.type].name)
+          }
           assign(e)
         }
       } else {
@@ -1548,7 +1645,7 @@ export function createGame(seed=0) {
       if(!v)return
     }
     // Cerca de la capital responde primero a quien la defiende, también si la neblina obliga a acercarse.
-    if(e.team>0&&v?.type==='hq'&&dist(e,v)<18) {
+    if(e.team>0&&v?.type==='hq'&&!atPeace(e.team,0)&&dist(e,v)<18) {
       const guard=nearest(e,b=>b.team===0&&defs[b.type].hit&&b.type!=='hq'&&(d.air||!defs[b.type].flak)&&dist(e,b)<=d.range+radius(b)&&suits(d,e,b)&&!veil(e,b))
       if(guard) v=guard
     }
@@ -1588,7 +1685,7 @@ export function createGame(seed=0) {
     if(Array.isArray(t.intel?.contacts))for(const c of t.intel.contacts){
       if(c&&Number.isFinite(c.at)&&c.at<=g.time&&g.time-c.at<65&&Object.hasOwn(defs,c.type))contacts.set(c.id,c)
     }
-    const eyes=all.filter(u=>u.hp>0&&u.progress===1&&defs[u.type].hit&&
+    const eyes=all.filter(u=>u.hp>0&&u.progress===1&&defs[u.type].hit&&!operations.jammed(u)&&
       (defs[u.type].unit||rateOf(u))&&!defs[u.type].raid)
     const sight=1-(1-fogRules.guard)*g.weather.fog
     for(const b of entities){
@@ -1614,7 +1711,7 @@ export function createGame(seed=0) {
       assign(scout,'move',null,{...base.post})
     }
     t.scoutId=null
-    if(t.dark||g.time<(t.nextScout||0)||t.wave-g.time<21||g.weather.fog>.65)return
+    if(t.dark||atPeace(i,0)||g.time<(t.nextScout||0)||t.wave-g.time<21||g.weather.fog>.65)return
     const drone=all.find(u=>u.type==='drone'&&(u.task==='idle'||u.task==='move')&&
       u.hp>=.8*u.maxHp&&dist(u,base)<28)
     if(!drone)return
@@ -1655,7 +1752,7 @@ export function createGame(seed=0) {
   // ráfaga y la recarga empieza en el primero: contar cada tiro duplicaría daño.
   const force=list=>list.reduce((n,e)=>{
     const d=defs[e.type],t=teams[e.team]
-    return n+Math.max(0,e.hp)*attackPower(e.type,t)*reloadRate(e,d,t)/d.delay
+    return n+Math.max(0,e.hp)/resistance(e)*attackPower(e.type,t,e)*reloadRate(e,d,t)/d.delay
   },0)
   // La antiaérea no cuenta: no frena un ataque por tierra.
   const guards=(p,reach)=>entities.filter(b=>b.team===0&&b.hp>0&&b.progress===1&&defs[b.type].hit&&!defs[b.type].flak&&dist(b,p)<reach)
@@ -1777,6 +1874,7 @@ export function createGame(seed=0) {
   function manage(i) {
     const {every,army:[start,pace,most],group,counter,mines:field,mortars:[since,gap,limit]}=levels[g.level]
     const t=teams[i],base=bases[i],all=entities.filter(e=>e.team===i)
+    const peaceful=atPeace(0,i)
     const of=type=>all.filter(e=>e.type===type)
     const hq=of('hq')[0],workers=of('worker'), lab=of('lab')[0]
     const architect=of('architect')[0],engineer=of('engineer')[0]
@@ -1814,7 +1912,7 @@ export function createGame(seed=0) {
         }
       }
     }
-    if(field&&!t.dark&&g.time>=(t.nextMine||0)&&t.metal>=160&&engineer&&engineer.task!=='build'&&mines(i)<field[0]&&(t.laid||0)<field[1]&&!all.some(b=>b.progress<1)
+    if(field&&!peaceful&&!t.dark&&g.time>=(t.nextMine||0)&&t.metal>=160&&engineer&&engineer.task!=='build'&&mines(i)<field[0]&&(t.laid||0)<field[1]&&!all.some(b=>b.progress<1)
       &&entities.filter(b=>b.team===0&&b.type==='tank').length>=5) {
       t.nextMine=g.time+20
       // Sobre el camino que une las dos capitales, antes de la distancia de tiro.
@@ -1863,21 +1961,23 @@ export function createGame(seed=0) {
       const key=t.personality?vehiclePlan(t,isolated,planned('drone'),fallback):fallback
       train(factory.id,key)
     }
-    airdrop(i,t,base)
-    review(i,t,base,army)
-    if(counter)seize(i,t,base,every)
+    if(!peaceful){
+      airdrop(i,t,base)
+      review(i,t,base,army)
+      if(counter)seize(i,t,base,every)
+    }
     // En la neblina ven venir los ataques más tarde, salvo que ya les estén pegando.
     const alarm=22*(all.some(b=>g.time-(b.hitAt??-9)<3)?1:1-(1-fogRules.guard)*g.weather.fog)
-    const threat=nearest(base,b=>b.team>=0&&b.team!==i&&b.type!=='mine'&&dist(b,base)<alarm&&
+    const threat=nearest(base,b=>b.team>=0&&b.team!==i&&b.type!=='mine'&&!atPeace(i,b.team)&&dist(b,base)<alarm&&
       (!profile||!veil(base,b)||all.some(u=>defs[u.type].hit&&dist(u,b)<16&&!veil(u,b))))
     // Los rivales solo usan 'move' para ir a su puesto, así que siguen disponibles.
     // Las muy dañadas solo defienden: esperan reparación antes de volver a salir.
-    if(profile)response(i,t,base,threat,every)
+    if(profile&&!peaceful)response(i,t,base,threat,every)
     const ready=army.filter(b=>(b.task==='idle'||b.task==='move')&&(threat||b.id!==t.scoutId)&&(!isolated||threat||defs[b.type].air)&&(threat||b.hp>=b.maxHp*.4))
     const front=ready.filter(b=>!defs[b.type].splash)
     if(threat) ready.forEach(u=>{if(!defs[u.type].splash||!defs[threat.type].air)assign(u,'attack',threat)})
     // Una ciudad a oscuras no puede reponer bajas: se repliega a defender.
-    else if(!t.dark&&g.time>=t.wave&&front.length>=(isolated?1:3)) {
+    else if(!peaceful&&!t.dark&&g.time>=t.wave&&front.length>=(isolated?1:3)) {
       const target=objective(t,base)
       if(!target)return
       if(profile)t.lastDiversion=target.type!=='hq'
@@ -1894,6 +1994,7 @@ export function createGame(seed=0) {
       t.raid={ids:wave.map(u=>u.id),hp:wave.reduce((n,u)=>n+u.hp,0)}
       if(profile)t.raid.target=target.id
       const split=t.personality&&splitRaid(t,base,wave,target)
+      history.note(i,(split?'Ofensiva en dos frentes':'Ofensiva')+' · '+wave.length+' unidades')
       if(!split){
         // Los grupos chicos alternan accesos. Si se cortaron todos los puentes
         // en el Delta solo quedan las unidades aéreas, que van directo.
@@ -1997,6 +2098,14 @@ export function createGame(seed=0) {
     if(g.winner!==null||!(dt>0)||!Number.isFinite(dt)) return
     if(dt>.1){while(dt>.1&&g.winner===null){step(.1);dt-=.1} if(dt>0) step(dt);return}
     g.time+=dt
+    for(let i=1;i<teams.length;i++)if(teams[i].truceUntil<=g.time){
+      delete teams[i].truceUntil
+      if(teams[i].alive){
+        const text='Fin de la tregua con '+(i===1?'Carmín':'Índigo')
+        history.note(0,text)
+        emit('peaceEnd',{...bases[i],team:i,id:0},{text})
+      }
+    }
     updateWeather()
     updateTeams()
     if(g.time>=nextAI) {
@@ -2038,6 +2147,7 @@ export function createGame(seed=0) {
       }
       if(e.hp>0) continue
       casualties=true
+      if(!e.gone&&defs[e.type].unit)history.data.totals[e.team].lost+=1+(e.cargo?.length||0)
       if(e.cargo)for(const u of e.cargo)u.hp=0
       if(!defs[e.type].unit) rebuild=true
       if(e.team>0&&teams[e.team].alive&&isSource(e.type)) {
@@ -2059,13 +2169,19 @@ export function createGame(seed=0) {
     if(casualties) updateTeams()
     if(!teams[0].alive) g.winner=-1
     else if(!teams[1].alive&&!teams[2].alive) g.winner=0
+    else if(g.mission&&checkMission(g,defs,dt)){
+      g.winner=0
+      history.note(0,'Objetivo cumplido · '+missions[mapName].name)
+    }
+    operations.update()
+    history.update()
   }
   // La copia incluye el estado interno del clima y de la IA: una partida recuperada
   // sigue exactamente igual que si nunca se hubiera interrumpido.
   function save(){
     const {time,hour,day,weather}=g
     return structuredClone({version:saveVersion,map:mapName,level:g.level,time,hour,day,weather,teams,entities,shells,missiles,zones,clouds,
-      bridges:[...openBridges],inner:{sky,before,skyAt,boltAt,noise,counter,revision,nextAI,alertTime}})
+      mission:g.mission,stats:history.data,bridges:[...openBridges],inner:{sky,before,skyAt,boltAt,noise,counter,revision,nextAI,alertTime}})
   }
   // Las partidas anteriores podían tener camiones: cada uno pasa a ser un minero.
   // Devuelve los pasajeros, que bajan al lado, y el costo de los que estaban en cola.
@@ -2115,6 +2231,14 @@ export function createGame(seed=0) {
     for(const e of copy.entities)if(e.type==='house')Object.assign(e,{type:'barracks',hp:defs.barracks.hp*e.hp/e.maxHp,maxHp:defs.barracks.hp})
     for(const t of copy.teams)t.cap=maxUnits
     const riders=retire(copy)
+    function restoreRank(e){
+      if(rankOf(e)>=0){
+        e.xp=Number.isFinite(e.xp)?Math.max(0,Math.min(ranks.at(-1).xp,e.xp)):0
+        e.kills=Number.isSafeInteger(e.kills)&&e.kills>=0?e.kills:0
+      }
+      if(e.cargo)for(const u of e.cargo)restoreRank(u)
+    }
+    for(const e of copy.entities)restoreRank(e)
     ;({sky,before,skyAt,boltAt,noise,counter,nextAI,alertTime}=copy.inner)
     // Las primeras partidas guardadas no tenían dificultad: eran todas normales.
     Object.assign(g,{level:Object.hasOwn(levels,copy.level)?copy.level:'normal',time:copy.time,hour:copy.hour,day:copy.day,weather:{...g.weather,...copy.weather}})
@@ -2126,6 +2250,7 @@ export function createGame(seed=0) {
         if(!Object.hasOwn(t,key))delete teams[i][key]
       }
       Object.assign(teams[i],t)
+      restorePact(teams[i],t,g.time)
     })
     entities.splice(0,Infinity,...copy.entities)
     shells.splice(0,Infinity,...(copy.shells??[]))
@@ -2151,8 +2276,14 @@ export function createGame(seed=0) {
     }
     // Después de rehacer la grilla, para que nadie recalcule un camino vigente.
     revision=copy.inner.revision
+    g.mission=restoreMission(copy.mission,mapName)
+    history.restore(copy.stats)
+    operations.restore(copy.teams[0].spy)
     return true
   }
+  const history=createStats(g,defs,force)
+  const operations=createEspionage({g,defs,bases,assign,veil,cover,force,emit,history,dist,fogRules})
+  g.spy=operations.spy
   bases.forEach(({x,z},i)=>{
     const s=i?-1:1
     spawn('hq',i,x,z)
@@ -2201,5 +2332,6 @@ export function createGame(seed=0) {
   }
   refreshGrid()
   updateTeams()
+  history.restore()
   return g
 }

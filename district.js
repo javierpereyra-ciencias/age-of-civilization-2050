@@ -1,8 +1,10 @@
 import * as T from 'three'
+import {uploadActive} from './dynamicBuffers.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {defs} from './sim.js'
 import {canopy} from './biomeCanopy.js'
 import {size} from './world.js'
+import {urbanBuilding,urbanLevel,cityGrowth} from './evolucion.js'
 
 // Urbanización de los tres núcleos. El segundo mapa almacena iluminancia estática.
 export function district(scene,initial,marks){
@@ -171,12 +173,15 @@ export function district(scene,initial,marks){
  const shadows=new T.InstancedMesh(new T.PlaneGeometry(2,2).rotateX(-Math.PI/2),shade,512)
  shadows.frustumCulled=false;scene.add(shadows)
  const mat=new T.Matrix4(),footprint=new T.Vector3()
+ const buildings=[]
  function update(entities,day,t,teams,wind=.35){
   gardens.breeze.value=t
   gardens.gale.value=1+1.7*Math.max(0,wind-.35)
   let n=0
+  for(let i=0;i<teams.length;i++)buildings[i]=0
   for(const e of entities){
    const d=defs[e.type]
+   if(!d.unit&&e.team>=0&&urbanBuilding(e))buildings[e.team]++
    if(d.air||e.fall>0||n===512)continue
    const r=d.radius*(d.unit?1.36:1.38)
    if(e.type==='tank'||e.type==='worker'){
@@ -185,8 +190,11 @@ export function district(scene,initial,marks){
    }else mat.makeScale(r,1,r)
    shadows.setMatrixAt(n++,mat.setPosition(e.x,.045,e.z))
   }
-  shadows.count=n;shadows.instanceMatrix.needsUpdate=true
+  shadows.count=n
+  uploadActive(shadows.instanceMatrix,n)
   const night=1-T.MathUtils.smoothstep(day,.05,.76)
+  update.night=night
+  for(let i=0;i<teams.length;i++)update.levels[i]=urbanLevel(buildings[i],teams[i].tech.length)
   for(const {team,street,bulbs} of cities){
    const on=!teams?.[team].dark&&teams?.[team].alive!==false
    street.emissiveIntensity=on?.46*night:0
@@ -195,5 +203,7 @@ export function district(scene,initial,marks){
   }
  }
  update.sources=sources
+ update.levels=[]
+ update.growth=cityGrowth()
  return update
 }

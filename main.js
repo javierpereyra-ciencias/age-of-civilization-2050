@@ -3,8 +3,15 @@ import '@fontsource/barlow/latin-700.css'
 import '@fontsource/barlow-condensed/latin-800.css'
 import '@fontsource/barlow-condensed/latin-700.css'
 import './style.css'
+import {Globe} from 'lucide'
+import {missions,pass,objectives,campaignLog} from './campana.js'
+import {showCampaign,showOperations,missionText,missionButton} from './estrategia.js'
+import {urbanStage} from './evolucion.js'
 import {createDefense} from './defense.js'
-import {personalities} from './sim.js'
+import {personalities,ranks,rankOf} from './sim.js'
+import {createArchive} from './archivos.js'
+import {showArchive} from './partidas.js'
+import {showReport} from './informe.js'
 import {Flag,Route,Footprints,LocateFixed,ChevronLeft,Rows3} from 'lucide'
 import {createAudio} from './audio.js'
 import {createRadio} from './radio.js'
@@ -84,7 +91,14 @@ function finishIntro(){
  music.volume=0
 }
 playMusic()
-// Una partida guardada por escenario, solo en este navegador.
+// El guardado rápido mantiene la clave usada por las versiones anteriores.
+let storage
+try{storage=localStorage}catch{}
+const log=campaignLog(storage),missionKey='austral-mision'
+let campaignWarning=''
+$('[data-act=operations]').innerHTML=icon(Globe)+'<span>Operaciones</span>'
+const archive=createArchive(storage,mapId)
+const restoreKey='austral-cargar-'+mapId
 const slot=id=>'austral-partida-'+id
 // Una partida legítima nunca contiene marcas HTML ni claves que alteren prototipos.
 const clean=v=>typeof v==='string'?!/[<>&"'`]/.test(v):!v||typeof v!=='object'||
@@ -99,16 +113,35 @@ function forget(){
  savedAt=null
  try{localStorage.removeItem(slot(mapId))}catch{}
 }
-let resumed=false,savedAt=null,nextSave=0
+let resumed=false,savedAt=null,nextSave=30,saveError='',switching=false
+const preview=document.createElement('canvas')
+preview.width=192;preview.height=108
+let thumbnail
+function snapshot(){
+ const {x,z,a,d,viaZ}=f
+ return {game:g.save(),camera:{x,z,a,d,viaZ},groups,thumbnail,date:Date.now()}
+}
+function capture(){
+ try{
+  const scale=Math.max(preview.width/canvas.width,preview.height/canvas.height)
+  const w=canvas.width*scale,h=canvas.height*scale
+  preview.getContext('2d').drawImage(canvas,(preview.width-w)/2,(preview.height-h)/2,w,h)
+  thumbnail=preview.toDataURL('image/jpeg',.72)
+ }catch{thumbnail=undefined}
+}
 // Los primeros 30 segundos de una partida nueva no pisan la anterior.
 function keep(){
- if(mode!=='play'||g.winner!==null||!resumed&&g.time<30)return
+ if(switching||mode!=='play'||g.winner!==null||!resumed&&g.time<30||savedAt===g.time)return
  nextSave=g.time+20
- const {x,z,a,d,viaZ}=f
  try{
-  localStorage.setItem(slot(mapId),JSON.stringify({game:g.save(),camera:{x,z,a,d,viaZ},groups}))
+  archive.auto(snapshot())
   savedAt=g.time
- }catch{savedAt=null}
+  saveError=''
+ }catch{
+  savedAt=null
+  saveError='Falló el autoguardado. Abrí Partidas para exportar una copia.'
+  notify(saveError)
+ }
 }
 const g=createGame(season),v=createView(g),f=v.focus,team=g.teams[0]
 
@@ -137,7 +170,7 @@ function squadTargets(){
  return targets(g,{x:squad.reduce((n,u)=>n+u.x,0)/squad.length,z:squad.reduce((n,u)=>n+u.z,0)/squad.length})
 }
 const troopKeys=['worker','soldier','gunner','tank','drone','heli']
-const byId=id=>g.entities.find(e=>e.id===id)
+const byId=g.byId
 const own=type=>g.entities.filter(e=>e.team===0&&(!type||e.type===type))
 const active=()=>mode==='play'&&!modal
 const content=key=>defs[key]||techs[key]
@@ -267,10 +300,20 @@ $('#rivals').onclick=()=>popup('rivals')
 function popup(kind){
  if(kind&&mode==='play'){photo=false;document.getElementById("hud").hidden=false}
  mixer?.pause(Boolean(kind))
- if(kind==='pause')keep()
+ if(kind==='pause'&&!modal){paint();capture();keep()}
  modal=kind;keys.clear();cancelDrag();$('#tip').hidden=true
  $('#overlay').hidden=!kind
+ const panel=$('article')
+ panel.className='panel'
+ panel.scrollTop=0
+ panel.onclick=panel.onchange=null
  if(!kind)return
+ if(kind==='campaign')return showCampaign(panel,log,g.level,launchMission,()=>popup(mode==='intro'?'':'end'))
+ if(kind==='operations')return showOperations(panel,g,factions,()=>{popup('');hud()})
+ if(kind==='archives'){
+  return showArchive(panel,{archive,mapId,snapshot,playing:mode==='play',load:loadSlot,back:()=>popup(mode==='play'?'pause':'')})
+ }
+ if(kind==='report')return showReport(panel,g,colors,factions,()=>popup(g.winner===null?'pause':'end'))
  if(kind==='rivals')return rivalSettings()
  if(kind==='recovery'){
   const engineers=own('engineer').length
@@ -282,9 +325,9 @@ function popup(kind){
   return
  }
  const help=kind==='help',pause=kind==='pause'
- const title=help?'Cómo jugar':pause?'Partida en pausa':g.winner===0?'Victoria de Austral':'Derrota de Austral'
+ const title=help?'Cómo jugar':pause?'Partida en pausa':g.winner===0?(g.mission?'Misión cumplida':'Victoria de Austral'):'Derrota de Austral'
  $('article').innerHTML='<small>Age of Civilization · 2050</small><h2>'+title+'</h2>'+
- (help?`<p><b>Destruí los dos centros cívicos rivales.</b> Si cae el tuyo, protegé a un ingeniero y una fuente de energía terminada. Pulsá Reconstruir y marcá un terreno seguro. La obra es gratis y lleva 18 segundos de trabajo. ${delta?'<b>Delta del Paraná.</b> K selecciona una lancha. Embarcá hasta cuatro infantes cercanos, hacé clic en una costa y al llegar pulsá U. Para volar un puente, seleccioná tropas armadas y hacé clic en el tablero. Las tropas sobre el puente se pierden. J cambia de cruce.':cordillera?'Seleccioná tropas terrestres y usá Ruta (J) para elegir el puente antes de dar la orden. El círculo amarillo marca el cruce.':'Los tres puentes conectan el valle.'} Tu ciudad es la turquesa.</p>
+ (help?`<p><b>${g.mission?'Completá la misión o destruí ambos centros cívicos rivales.':'Destruí los dos centros cívicos rivales.'}</b> Si cae el tuyo, protegé a un ingeniero y una fuente de energía terminada. Pulsá Reconstruir y marcá un terreno seguro. La obra es gratis y lleva 18 segundos de trabajo. ${delta?'<b>Delta del Paraná.</b> K selecciona una lancha. Embarcá hasta cuatro infantes cercanos, hacé clic en una costa y al llegar pulsá U. Para volar un puente, seleccioná tropas armadas y hacé clic en el tablero. Las tropas sobre el puente se pierden. J cambia de cruce.':cordillera?'Seleccioná tropas terrestres y usá Ruta (J) para elegir el puente antes de dar la orden. El círculo amarillo marca el cruce.':'Los tres puentes conectan el valle.'} Tu ciudad es la turquesa.</p>
  <p><b>Clic izquierdo</b> sobre una unidad y otro en el suelo para moverla. Para mover varias, mantené el izquierdo, rodealas con el marco, soltá y marcá el destino. Con tropas seleccionadas, hacé clic en un rival para atacarlo. Mayús suma unidades. <b>Clic derecho</b> para mover, atacar, extraer o reparar. Esc cancela.</p>
  <p><b>Elegir qué atacar (X).</b> Todo se hace con el <b>clic izquierdo</b>: uno sobre tus tropas y otro sobre lo que querés destruir, sea una unidad o un edificio como la eólica. El puntero dice qué vas a atacar y un círculo rojo marca el blanco. Con <b>X</b> aparece la lista de objetivos.</p>
  <p><b>Tácticas (Y).</b> Elegí una formación y marcá el terreno para moverte o combinala con una orden. Patrullar va y vuelve. Escoltar requiere tocar una unidad propia. Mantener posición permite disparar sin perseguir. Avanzar atacando retoma la marcha tras combatir. Esc cancela.</p>
@@ -308,16 +351,33 @@ function popup(kind){
  <p><b>Radiación.</b> El área verde dura 2 minutos tras el impacto o 90 segundos tras la destrucción de una central terminada. El arco exterior indica el tiempo restante. La flecha muestra hacia dónde la llevaría el viento, que puede cambiar.</p>
  <p><b>Descontaminar.</b> Seleccioná un ingeniero y mandalo a la zona verde. La limpia tres veces más rápido, pero pierde vida mientras trabaja. Varios ingenieros terminan antes y se exponen menos.</p>
  <p><b>Laboratorio.</b> Investigá las dos mejoras de armas en orden. Si falta energía, la producción se demora. La noche apaga las centrales solares.</p>
+ <p><b>Veteranía.</b> Las tropas ganan experiencia al combatir. A los 100 XP ganan un 5 % de daño. A los 250 reducen un 10 % el daño recibido por impactos. A los 500 pasan a Élite y la bonificación de daño sube al 15 %. Las bajas civiles no dan experiencia.</p>
+ <p><b>Partidas y estadísticas.</b> Pausá con P para guardar, exportar una copia o consultar la evolución de Austral. Al terminar, Estadísticas compara los tres bandos.</p>
  <p><b>Cámara.</b> Arrastrá con el botón derecho para recorrer el mapa o con la rueda presionada para girar. Girá la rueda para acercar o alejar.</p>
  <p><b>WASD</b> desplaza · <b>Q/E</b> gira · <b>Espacio</b> capital · <b>M</b> ejército · <b>Ctrl + 1–9</b> guarda grupos · <b>1–9</b> selecciona · <b>P</b> pausa · <b>F</b> pantalla completa · <b>V</b> ocultar mandos.</p>`:
  '<p>'+Math.floor(g.time/60)+' min · '+levels[g.level].name+' · '+team.tech.length+(team.tech.length===1?' tecnología':' tecnologías')+' · '+team.pop+(team.pop===1?' unidad':' unidades')+'</p>')+
+ (!help?missionText(g)+campaignWarning:'<p><b>Operaciones (O)</b> · Consultá el desarrollo urbano, negociá acuerdos y enviá misiones de reconocimiento.</p>')+
  (pause?profileSummary():'')+
  (pause&&savedAt!==null?'<p>Partida guardada en este navegador. Podés cerrar y seguir después.</p>':'')+
+ (pause&&saveError?'<p role="alert">'+saveError+'</p>':'')+
  (!help&&!pause&&g.lossReason?'<p>'+g.lossReason+'</p>':'')+
  (help||pause?'<button class="primary" data-act="close">'+(mode==='intro'?'Volver':'Continuar')+'</button>':'')+
- (pause?'<button data-act="quality">Gráficos · '+v.profile+'</button>':'')+
+ (pause?'<button data-act="archives">Partidas</button><button data-act="quality">Gráficos · '+v.profile+'</button>':'')+
+ (!help?'<button data-act="report">Estadísticas</button>':'')+
  (!help&&!pause&&g.winner===0&&!delta?'<button class="primary" data-act="next">Siguiente nivel · '+(cordillera?'Delta del Paraná':'Paso Cordillerano')+'</button>':'')+
+ (!pause&&!help&&g.mission?'<button data-act="campaign">Campaña</button>':'')+
  (!help?'<button data-act="restart">Nueva partida</button>':'')
+}
+function launchMission(id){
+ if(id!==mapId||mode!=='intro'){
+  try{sessionStorage.setItem(missionKey,id)}catch{return notify('No se pudo guardar el cambio de misión')}
+  return scenario(id)
+ }
+ if(!g.startMission())return
+ popup('')
+ try{localStorage.setItem('austral-clima',String(season+1))}catch{}
+ begin()
+ notify(missions[id].name+' · '+missions[id].goal)
 }
 function scenario(id){
  location.replace('#'+id)
@@ -351,16 +411,28 @@ if(stored(mapId)?.game){
  $('#start').textContent='Nueva partida'
  $('#start').title='Reemplaza la partida guardada de este escenario a los 30 segundos'
 }
-resume.onclick=()=>{
- const past=stored(mapId)
- if(!g.load(past?.game)){
+function loadSlot(id){
+ const data=archive.read(id)
+ if(!data||!createGame().load(data.game))throw Error('La partida no es compatible.')
+ if(mode==='intro')return restore(data)
+ // Una página nueva evita arrastrar vegetación despejada, ruinas y efectos.
+ sessionStorage.setItem(restoreKey,id)
+ switching=true
+ location.reload()
+}
+resume.onclick=()=>restore(archive.read('auto'))
+function restore(past){
+ let ok=false
+ try{ok=g.load(past?.game)}catch{}
+ if(!ok){
   // Una versión anterior del juego o datos dañados. No se intenta adivinar el estado.
-  forget()
   resume.disabled=true
   resume.textContent='La partida guardada no es compatible'
   return
  }
  resumed=true
+ thumbnail=past.thumbnail
+ popup('')
  const {x,z,a,d,viaZ}=past.camera||{}
  if([x,z,a,d].every(Number.isFinite))Object.assign(f,{x,z,a,d,viaZ})
  Object.assign(groups,past.groups)
@@ -374,8 +446,13 @@ const canRoute=()=>(cordillera||delta)&&selected.some(id=>{
 })
 const routeName=()=>['Auto',...crossingNames][crossings.indexOf(f.viaZ)+1]
 function action(a){
+ if(a==='campaign'&&(modal==='end'||mode==='intro'))return popup('campaign')
+ if(a==='operations'&&active()&&g.winner===null)return popup('operations')
+ if(a==='pass'&&active())return center(pass)
+ if(a==='archives'&&(modal==='pause'||mode==='intro'&&!modal))return popup('archives')
+ if(a==='report'&&(modal==='pause'||modal==='end'))return popup('report')
  if(a==='rebuild'&&modal==='recovery'){popup('');return action('recover')}
- if(a==='next'&&g.winner===0&&!delta)return scenario(nextMap)
+ if(a==='next'&&g.winner===0&&!delta)return g.mission?launchMission(nextMap):scenario(nextMap)
  if(a==='quality'){v.quality();draw();return popup('pause')}
  if(a==='restart')return location.reload()
  if(a==='close')return popup('')
@@ -543,7 +620,7 @@ function begin(){
  }catch{
   sound=false;updateSoundButton();soundButton.disabled=true;soundButton.title='Audio no disponible'
  }
- nextSave=g.time+20
+ nextSave=resumed?g.time+20:30
  mode='play';$('#intro').hidden=true;$('#hud').hidden=false
  select(own('hq').map(e=>e.id))
 }
@@ -578,6 +655,14 @@ $('#commands').onpointerover=ev=>{
  $('#tip').hidden=false
 }
 $('#commands').onpointerout=()=>$('#tip').hidden=true
+// Evita recrear iconos y barras si la información no cambió. La ficha
+// de selección es un nodo nuevo al cambiar el menú de órdenes.
+const lastMarkup=new WeakMap()
+function renderPanel(node,html){
+ if(lastMarkup.get(node)===html)return
+ node.innerHTML=html
+ lastMarkup.set(node,html)
+}
 function hud(){
  if(mode!=='play')return
  if(delta){
@@ -676,7 +761,7 @@ function hud(){
     const crew=zone?g.entities.filter(u=>busy(u)&&Math.hypot(u.x-zone.x,u.z-zone.z)<zone.r).length:0
     sub=zone&&busy(e)?'Limpiando · Faltan '+Math.ceil((zone.until-g.time)/(1+cleanup.rate*crew))+' s':'En camino a la zona radiactiva'
    }
-   if(d.hit)sub+=(sub?' · ':'')+'Daño '+attackPower(e.type,g.teams[e.team]).toLocaleString('es-AR',{maximumFractionDigits:1})+(d.burst?' en ráfaga de '+d.burst:'')
+   if(d.hit)sub+=(sub?' · ':'')+'Daño '+attackPower(e.type,g.teams[e.team],e).toLocaleString('es-AR',{maximumFractionDigits:1})+(d.burst?' en ráfaga de '+d.burst:'')
    if(e.team>0&&!d.unit){
     const rival=g.teams[e.team]
     if(rival.dark)sub='Sin energía'
@@ -715,15 +800,20 @@ function hud(){
  else if(pending){label='Orden';title=orders[pending];bar='';sub=pending==='escort'?'Elegí una unidad propia':pending==='rally'?'Marcá suelo libre para las tropas':'Marcá un destino'}
  else if(troops&&!aim)label=orders[e.task]||formations[formation]||label
  if(pending||tactical)$('.info').classList.add('survey')
- $('.info').innerHTML='<small style="color:'+(colors[e?.team]||'white')+'">'+label+'</small><strong>'+title+'</strong>'+bar+'<div class="sub">'+sub+'</div>'
- $('#stats').innerHTML=[[Pickaxe,Math.floor(team.metal),'Metal','#ffbb78'],[Gem,Math.floor(team.crystal),'Cristal','#70dfff'],[Zap,team.demand+' / '+team.power,'Consumo / generación en MW · Producción al '+pct(team.rate),team.rate<1?'#ff6051':'#ffdc62'],[Users,team.pop+' / '+team.cap,'Unidades / límite','#79fbd6']].map(([i,n,t,c])=>'<span title="'+t+'"><i style="color:'+c+'">'+icon(i)+'</i>'+n+'</span>').join('')
+ if(e&&selected.length===1&&!pending&&!tactical&&!aim&&rankOf(e)>=0){
+  const n=rankOf(e),rank=ranks[n],next=ranks[n+1],xp=Math.floor(e.xp||0)
+  const details='Daño +'+rank.damage+' % · Protección '+rank.armor+' % · Bajas '+(e.kills||0)
+  bar+='<div class="rank" title="'+details+'">'+rank.name+' · '+xp+(next?' / '+next.xp:'')+' XP</div>'
+ }
+ renderPanel($('.info'),'<small style="color:'+(colors[e?.team]||'white')+'">'+label+'</small><strong>'+title+'</strong>'+bar+'<div class="sub">'+sub+'</div>')
+ renderPanel($('#stats'),[[Pickaxe,Math.floor(team.metal),'Metal','#ffbb78'],[Gem,Math.floor(team.crystal),'Cristal','#70dfff'],[Zap,team.demand+' / '+team.power,'Consumo / generación en MW · Producción al '+pct(team.rate),team.rate<1?'#ff6051':'#ffdc62'],[Users,team.pop+' / '+team.cap,'Unidades / límite','#79fbd6']].map(([i,n,t,c])=>'<span title="'+t+'"><i style="color:'+c+'">'+icon(i)+'</i>'+n+'</span>').join(''))
  const pad=n=>String(Math.floor(n)).padStart(2,'0')
  const [climate,mark]=g.weather.misty?['Neblina',CloudFog]:g.weather.hail>.3?['Granizo',CloudHail]:climates[g.weather.kind]
- $('#time').innerHTML=icon(mark||(g.hour>=6&&g.hour<20?Sun:Moon))+pad(g.hour)+':'+pad(g.hour%1*60)+'<small>'+moment(g.hour)+' · '+climate+'</small>'
+ renderPanel($('#time'),icon(mark||(g.hour>=6&&g.hour<20?Sun:Moon))+pad(g.hour)+':'+pad(g.hour%1*60)+'<small>'+moment(g.hour)+' · '+climate+'</small>')
  $('#time').title='Las nubes reducen la energía solar, el viento aumenta la eólica y la lluvia frena a las unidades terrestres. Sopla hacia el '+downwind()
- $('#goal').innerHTML=icon(Target)+' Destruí las capitales rivales &nbsp; '+g.teams.slice(1).filter(t=>!t.alive).length+' / 2'+g.teams.map((t,i)=>!i||!t.alive?'':'<span class="grid" data-dark="'+t.dark+'" style="color:'+colors[i]+'" title="'+factions[i]+(t.dark?' · Sin energía, no puede recuperarse':' · Fuentes de energía por destruir')+'">'+icon(t.dark?ZapOff:Zap)+(t.dark?'Apagón':t.sources)+'</span>').join('')+(team.dark?' · Sin energía · Construí una fuente':team.rate<1?' · Déficit eléctrico · Producción al '+pct(team.rate):'')+
+ renderPanel($('#goal'),(g.mission?missionButton(g):icon(Target)+' Destruí las capitales rivales &nbsp; '+g.teams.slice(1).filter(t=>!t.alive).length+' / 2')+g.teams.map((t,i)=>!i||!t.alive?'':'<span class="grid" data-dark="'+t.dark+'" style="color:'+colors[i]+'" title="'+factions[i]+(t.dark?' · Sin energía, no puede recuperarse':' · Fuentes de energía por destruir')+'">'+icon(t.dark?ZapOff:Zap)+(t.truceUntil>g.time?'Paz '+Math.ceil(t.truceUntil-g.time)+' s':t.dark?'Apagón':t.sources)+'</span>').join('')+(team.dark?' · Sin energía · Construí una fuente':team.rate<1?' · Déficit eléctrico · Producción al '+pct(team.rate):'')+
   (g.missiles.length?'<span class="grid" style="color:#ff8a6a" title="Misil en vuelo">'+icon(Bomb)+Math.ceil(Math.min(...g.missiles.map(m=>m.at))-g.time)+' s</span>':'')+
-  (g.zones.length?'<span class="grid" style="color:#c4ff57" title="Radiación: segundos hasta que se disipe la última zona">'+icon(Radiation)+Math.ceil(Math.max(...g.zones.map(z=>z.until))-g.time)+' s</span>':'')
+  (g.zones.length?'<span class="grid" style="color:#c4ff57" title="Radiación: segundos hasta que se disipe la última zona">'+icon(Radiation)+Math.ceil(Math.max(...g.zones.map(z=>z.until))-g.time)+' s</span>':''))
 }
 // Ataca el objetivo elegido en la lista. Solo van las tropas armadas del grupo.
 function strikeAt(key){
@@ -956,12 +1046,17 @@ mini.onpointermove=e=>{if(e.buttons===1)onMap(e)}
 window.onkeydown=e=>{
  if(e.repeat)return
  const k=e.key.toLowerCase()
+ if(['campaign','operations','archives','report'].includes(modal)){
+  if(k==='escape')$('article [data-back]')?.click()
+  return
+ }
  if(modal==='rivals'&&k!=='escape')return
  if(k==='f')return document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})
  if(modal==='recovery')return
  if(modal){if(modal!=='end'&&['escape','p','h'].includes(k))popup('');return}
  if(k==='h')return popup('help')
  if(!active())return
+ if(k==='o'&&!e.ctrlKey)return action('operations')
  if(k==='t'&&!e.ctrlKey)return defense.jump()
  if(k==='y'&&!e.ctrlKey)return action('tactics')
  if(k==='escape'&&(pending||tactical)){resetTactics();hud();return}
@@ -1049,6 +1144,11 @@ function tick(dt){
   const events=g.events.splice(0)
   for(let i=booms.length-1;i>=0;i--)if(elapsed>=booms[i].at)mixer?.effect(booms.splice(i,1)[0].e)
   for(const e of events){
+   if((e.type==='spy'||e.type==='peaceEnd')&&e.text){notify(e.text);continue}
+   if(e.type==='promotion'){
+    if(!e.team&&elapsed-shouted>3)notify('Ascenso · '+defs[e.unit].name+' · '+ranks[e.rank].name)
+    continue
+   }
    if(e.type==='destroy'&&e.kind==='hq')for(const [wait,type] of [[.55,'blast'],[1.05,'blast'],[1.5,'blast'],[2.3,'destroy']])booms.push({at:elapsed+wait,e:{type,kind:'hq',x:e.x,z:e.z}})
    if(['shot','destroy','hammer','lightning','blast','launch','nuke','smoke'].includes(e.type))mixer?.effect(e)
    if(e.type==='lightning'){v.effect(e,elapsed);continue}
@@ -1141,7 +1241,6 @@ function tick(dt){
    hud()
   }
   if(elapsed>=reprisalAt){reprisalAt=Infinity;notify('Los rivales preparan una represalia conjunta');tone(230,.5)}
-  if(g.time>=nextSave)keep()
   if(g.winner!==null)finish(events)
   if(elapsed>=uiAt){hud();uiAt=elapsed+.13}
  }
@@ -1151,6 +1250,7 @@ const finaleTime=5.6,booms=[]
 let finale=null
 function finish(events){
  if(!finale){
+  if(g.mission&&g.winner===0&&!log.finish(mapId,g.time))campaignWarning='<p>No se pudo guardar el progreso de campaña.</p>'
   forget();hud()
   const fallen=events.filter(e=>e.type==='destroy'&&e.kind==='hq').pop()
   finale={at:elapsed+(fallen?finaleTime:0),fallen}
@@ -1181,6 +1281,14 @@ function tags(){
   flag.style.transform='translate('+p.x+'px,'+p.y+'px)'
  }
  if(mode==='play')defense.mark(rally)
+ if(g.mission?.id==='cordillera'){
+  const ctx=mini.getContext('2d')
+  ctx.save()
+  ctx.setTransform(mini.width/size,0,0,mini.height/size,0,0)
+  ctx.strokeStyle='#fff384';ctx.lineWidth=1.7
+  ctx.beginPath();ctx.arc(pass.x,pass.z,pass.r,0,Math.PI*2);ctx.stroke()
+  ctx.restore()
+ }
  const foe=byId(marked),busy=foe&&g.entities.some(u=>u.team===0&&u.task==='attack'&&u.target===foe.id)
  if(!busy)marked=foe&&foe.hp>0?marked:null
  const lost=busy&&g.concealed(foe)
@@ -1205,7 +1313,11 @@ function tags(){
   hoverTag.style.transform='translate('+(mouse.x+16)+'px,'+(mouse.y+16)+'px)'
  }
 }
-const draw=()=>{paint();tags()}
+const draw=()=>{
+ paint()
+ if(mode==='play'&&g.winner===null&&g.time>=nextSave){capture();keep()}
+ tags()
+}
 const paint=()=>v.draw(elapsed,mode==='intro',photo?[]:touch?.ids??drag?.preview??selected,build,mouse,photo)
 let last=performance.now()
 let shown=false
@@ -1217,16 +1329,27 @@ function frame(now){
  requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)
+try{
+ const mission=sessionStorage.getItem(missionKey)
+ sessionStorage.removeItem(missionKey)
+ if(mission===mapId)launchMission(mapId)
+ const id=!mission&&sessionStorage.getItem(restoreKey)
+ if(id){
+  sessionStorage.removeItem(restoreKey)
+  loadSlot(id)
+ }
+}catch{if(storage&&mode==='intro')notify('No se pudo restaurar la copia. Abrí Partidas.')}
 window.advanceTime=ms=>{
  for(let i=0;i<ms;i+=50)tick(Math.min(50,ms-i)/1000)
  hud();draw();last=performance.now()
 }
 window.render_game_to_text=()=>JSON.stringify({
+ mission:g.mission,objectives:objectives(g),city:urbanStage(g),
  tactical,pending,formation,alerts:defense.log,
  ending:!!finale,rounds:v.rounds,defenseRange:v.rangeRadius,sharpness:v.sharpness,bodies:v.bodies,shells:v.shells,
  wrecks:v.fires.map(({id,x,z,kind,start,lit})=>({id,x,z,kind,lit:lit-start,age:elapsed-start})),
  mode:modal||mode,level:g.level,audio:mixer?.state(),profile:v.profile,seconds:g.time,hour:g.hour,weather:g.weather,winner:g.winner,lossReason:g.lossReason,selected,build,nuke,missiles:g.missiles,zones:g.zones,clouds:g.clouds,concealed:g.entities.filter(g.concealed).map(e=>e.id),mushrooms:v.mushrooms,war,batch,aim,marked,touchMode:document.body.classList.contains('touch'),camera:f,teams:g.teams,
  map:{id:mapId,size,crossings,viaZ:f.viaZ??null},
  coordinates:`x este, z sur, 0..${size}. Río por x≈${size/2}, puentes en z ${crossings.join()}. screen en píxeles.`,
- entities:g.entities.map(({id,type,team,x,z,hp,maxHp,task,target,rally,formation,dest,disarmProgress,via,setup,dug,nextSurvey,foundBy,queue,progress,amount,cargo,armed,seen,fall,rockets})=>({armed,seen,fall,rockets,id,type,team,x,z,hp,maxHp,task,target,rally,formation,dest,disarmProgress,via,setup,dug,nextSurvey,foundBy,queue,progress,amount,cargo:cargo?.map(s=>s.id),damage:defs[type].hit?attackPower(type,g.teams[team]):undefined,screen:v.project({id,x,z},.6)}))
+ entities:g.entities.map(({id,type,team,x,z,hp,maxHp,task,target,rally,formation,dest,disarmProgress,via,setup,dug,nextSurvey,foundBy,queue,progress,amount,cargo,armed,seen,fall,rockets,xp,kills})=>({armed,seen,fall,rockets,id,type,team,x,z,hp,maxHp,task,target,rally,formation,dest,disarmProgress,via,setup,dug,nextSurvey,foundBy,queue,progress,amount,cargo:cargo?.map(s=>s.id),xp,kills,rank:ranks[rankOf(g.byId(id))]?.name,damage:defs[type].hit?attackPower(type,g.teams[team],g.byId(id)):undefined,screen:v.project({id,x,z},.6)}))
 },(_,v)=>typeof v==='number'?Math.round(v*100)/100:v)

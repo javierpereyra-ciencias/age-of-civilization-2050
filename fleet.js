@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {uploadActive} from './dynamicBuffers.js'
 
 // Un lote por pieza de prototipo. Los originales mantienen la jerarquía animada
 // y la selección por rayos. Cada instancia conserva su transformación exacta.
@@ -25,11 +26,11 @@ export function fleet(scene){
   })
   return parts
  }
- function draw(items){
+ function draw(items,matricesReady=false){
   for(const batch of batches.values())batch.count=0
   for(const {mesh,parts} of items.values()){
    if(!parts||!mesh.visible)continue
-   mesh.updateMatrixWorld(true)
+   if(!matricesReady)mesh.updateMatrixWorld(true)
    for(const [piece,batch] of parts){
     // Si se supera la capacidad se sigue dibujando la pieza individual.
     piece.visible=batch.count>=batch.instanceMatrix.count
@@ -40,9 +41,7 @@ export function fleet(scene){
    batch.visible=batch.count>0
    if(!batch.visible)continue
    batch.computeBoundingSphere()
-   batch.instanceMatrix.clearUpdateRanges()
-   batch.instanceMatrix.addUpdateRange(0,batch.count*16)
-   batch.instanceMatrix.needsUpdate=true
+   uploadActive(batch.instanceMatrix,batch.count)
   }
  }
  return {prepare,draw}

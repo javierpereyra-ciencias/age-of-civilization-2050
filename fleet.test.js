@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {model} from './models.js'
 import {fleet} from './fleet.js'
+import {uploadActive} from './dynamicBuffers.js'
 import {plantSurface} from './archSurface.js'
 
 test('La flota conserva ruedas, selección y sombras, incluso con más de 64 vehículos',()=>{
@@ -29,6 +30,34 @@ test('La flota conserva ruedas, selección y sombras, incluso con más de 64 veh
  for(const {mesh} of items)mesh.visible=false
  vehicles.draw(items)
  assert.ok(scene.children.every(o=>!o.count&&!o.visible))
+})
+test('La flota usa las matrices ya calculadas por la escena en cada cuadro',()=>{
+ const scene=new T.Scene(),vehicles=fleet(scene),mesh=model('tank')
+ scene.add(mesh)
+ const parts=vehicles.prepare(mesh,'tank')
+ for(const x of [2,17]){
+  mesh.position.x=x
+  mesh.rotation.y=.1*x
+  scene.updateMatrixWorld()
+  vehicles.draw([{mesh,parts}],true)
+  for(const [piece,batch] of parts){
+   const m=new T.Matrix4()
+   batch.getMatrixAt(0,m)
+   assert.deepEqual(m.elements,piece.matrixWorld.elements.map(Math.fround))
+   assert.deepEqual(batch.instanceMatrix.updateRanges,[{start:0,count:16}])
+  }
+ }
+})
+test('Las cargas parciales no acumulan rangos ni actualizan lotes vacíos',()=>{
+ for(const size of [3,4,16]){
+  const attr=new T.BufferAttribute(new Float32Array(size*120),size)
+  uploadActive(attr,0)
+  assert.equal(attr.version,0)
+  for(const n of [100,3,120]){
+   uploadActive(attr,n)
+   assert.deepEqual(attr.updateRanges,[{start:0,count:size*n}])
+  }
+ }
 })
 test('Las centrales comparten geometría pero se deterioran de forma independiente',()=>{
  const a=model('nuclear'),b=model('nuclear')

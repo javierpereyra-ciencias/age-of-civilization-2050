@@ -360,3 +360,32 @@ Pasaron 185 pruebas de npm test y las verificaciones de Chrome con check.mjs, mo
 En realistic-graphics se completó la fase 2. La portada permite configurar ambos rivales o rotar perfiles automáticamente. main.js llama a setPersonalities al iniciar. Las simulaciones sin esa llamada y las partidas previas conservan IA clásica. La pausa muestra los perfiles efectivos. sim.js gestiona geólogos, observación con memoria de 65 s, elección de unidades, objetivos eléctricos, respuesta a combates y salidas por dos puentes abiertos. Los tiempos de cada perfil están en personalities.
 
 Pasaron 203/203 pruebas de npm test. check.mjs, dificultad-check.mjs y rivales-check.mjs comprobaron el HTML autónomo en Chrome. El barrido de 45 casos combinó cada mapa, nivel y perfil de Carmín con el siguiente perfil para Índigo y Austral pasivo. Nueve casos de Tranquila requirieron ampliar la simulación de 640 a 1600 s. Todos terminaron en derrota del jugador inactivo. Con node balance.mjs normal militarista defensiva ganaron asalto preparado y asalto a la energía. Queda evaluar el equilibrio con jugadores reales y más combinaciones de rivales.
+
+## Fase 3 · Renderizado y cadencia en Realista
+
+Base local 077427f. Se reutilizó el índice de entidades para selección, objetivos de mineros y bajas. Se actualizan las matrices una vez antes de preparar la flota, el reflejo y la cámara principal. Las cargas parciales se limitan a instancias y partículas activas. La interfaz conserva los nodos que siguen mostrando el mismo contenido.
+
+En Chrome con AMD Radeon y Direct3D 11, pantalla de 1920 × 1080, lienzo de 1813 × 1020, nitidez 1 y mapa Valle. Dos pares en orden alternado, cada corrida con 180 cuadros previos y 300 medidos. En calma se obtuvieron 59,9 FPS en las cuatro corridas. En batalla nocturna con lluvia y 58 unidades, base 49,3 y 49,4 FPS frente a candidata 48,6 y 49,3 FPS. El percentil 95 del intervalo fue 33,4 ms en las cuatro batallas. No se demostró una mejora de FPS ni 60 FPS sostenidos en combate. Las mediciones son de callbacks del navegador.
+
+En una corrida separada de render-check.mjs se compararon el estado sin audio y el PNG del lienzo 3D, ambos idénticos en cuatro capturas. Se desactivó AudioContext solo en esa prueba porque el sonido usa aleatoriedad según el reloj real. Con audio activo la imagen del tiro directo variaba incluso entre dos copias de la referencia. Bytes solicitados a bufferSubData en 30 pasos por escena, referencia y candidata, sin contar texturas ni asignaciones iniciales.
+
+| Escena | Base | Fase 3 |
+|---|---:|---:|
+| Capital | 1318560 | 437280 |
+| Río | 1330080 | 448800 |
+| Combate | 4228436 | 1594260 |
+| Ruinas | 7858680 | 1788972 |
+
+Pruebas locales con npm test (207 aprobadas), check.mjs y mando-check.mjs. Para repetir, colocar los HTML en output/fases/base077427f.html y output/fases/fase3b.html. Correr por separado node fps.mjs valle realista 5 base077427f y node fps.mjs valle realista 5 fase3b. La comparación de imagen se ejecuta con node render-check.mjs output/fases/base077427f.html Jugar.html. Queda medir sesiones largas y aislar el costo de GPU durante el combate.
+
+## Fase 4 · Progresión, partidas e informes
+
+Las unidades armadas de los tres equipos ascienden a los 100, 250 y 500 XP. El primer ascenso da 5 % más daño porque el tiro directo ya acierta. La protección de especialista cubre impactos y explosiones. Partidas ofrece tres espacios manuales y dos copias rotativas además del guardado rápido por escenario, miniaturas, exportación e importación JSON. Al cargar desde pausa se recarga la página para reconstruir el escenario. Estadísticas muestra diez indicadores, gráficos y cronología. Los rivales solo aparecen en el informe al terminar.
+
+En realistic-graphics pasaron 221 pruebas de npm test, progreso-check.mjs, guardado-check.mjs, dificultad-check.mjs, movil-check.mjs, seguridad-check.mjs y check.mjs. Se reanudó una copia auténtica de fase 3 a los 81 segundos con tropas reclutas y registro parcial. Las pruebas móviles fueron emuladas. Queda medir el rendimiento de partidas largas con esta versión y el efecto de los ascensos en el equilibrio.
+
+## Fase 5 · Campaña, diplomacia, espionaje y ciudades
+
+Las tres misiones usan los mapas existentes y fijan personalidades por escenario. El registro local conserva mejores tiempos y desbloqueos. La partida conserva el objetivo, los segundos de control, las treguas, los plazos de comercio y los informes. Las partidas sin misión siguen siendo libres. Operaciones se abre con O o el globo y pausa la simulación. Los centros cívicos de los tres equipos cambian de arquitectura al completar edificios y tecnologías.
+
+Pasaron las 241 pruebas de npm test y las cinco pruebas específicas de campaña incluidas en ese total. Se compiló el HTML y se verificó que Jugar.html y publicar/index.html tienen el mismo hash. En Chrome, fase5-check.mjs probó el menú, la diplomacia, el espionaje, una metrópolis, la victoria por recursos y el salto a la Cordillera. Se usaron partidas preparadas para la tecnología y la victoria. Se revisaron las capturas en output/fase5. También pasaron movil-check.mjs, check.mjs y guardado-check.mjs. El cliente de juego ejecutó una partida libre. No se midió el balance de tres misiones jugadas de principio a fin ni los FPS en sesiones largas.

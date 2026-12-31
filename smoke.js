@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {uploadActive} from './dynamicBuffers.js'
 import {cover} from './sim.js'
 
 // Sólo visual. La simulación decide dónde está cada cortina, cuánto tapa y cuándo termina.
@@ -58,7 +59,8 @@ export function smokes(scene){
   }
   points.visible=n>0
   geometry.setDrawRange(0,n)
-  if(n)positions.needsUpdate=data.needsUpdate=true
+  uploadActive(positions,n)
+  uploadActive(data,n)
  }
  return {update}
 }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {uploadActive} from './dynamicBuffers.js'
 import {water} from './world.js'
 
 // Sólo visual. La simulación decide cuándo y dónde cae cada proyectil.
@@ -54,7 +55,8 @@ export function cloud(scene,capacity){
   end(){
    points.visible=n>0
    geometry.setDrawRange(0,n)
-   if(n)positions.needsUpdate=data.needsUpdate=true
+   uploadActive(positions,n)
+   uploadActive(data,n)
   }
  }
 }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {uploadActive} from './dynamicBuffers.js'
 import {model} from './models.js'
 import {defs} from './sim.js'
 import {mountain,river,bridge,delta,water} from './world.js'
@@ -285,10 +286,12 @@ export function wrecks(scene){
    }
   }
   rubble.count=pieces
-  if(pieces)rubble.instanceMatrix.needsUpdate=rubble.instanceColor.needsUpdate=true
+  uploadActive(rubble.instanceMatrix,pieces)
+  uploadActive(rubble.instanceColor,pieces)
   points.visible=n>0
   geometry.setDrawRange(0,n)
-  if(n)positions.needsUpdate=data.needsUpdate=true
+  uploadActive(positions,n)
+  uploadActive(data,n)
  }
  return {add,update,fires}
 }

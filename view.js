@@ -12,6 +12,7 @@ import {rounds} from './rounds.js'
 import {missiles} from './missile.js'
 import {fallen} from './fallen.js'
 import {district} from './district.js'
+import {pass} from './campana.js'
 import {terrain} from './terrain.js'
 import {model,modelLight} from './models.js'
 import {environment,optics,profiles} from './optics.js'
@@ -125,6 +126,10 @@ export function createView(g){
  const coverage=new T.Mesh(coverageGeo,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,toneMapped:false}))
  coverage.visible=false
  scene.add(coverage)
+ const zone=new T.Mesh(ringGeo,new T.MeshBasicMaterial({color:0xffe978,transparent:true,opacity:.86,depthWrite:false,toneMapped:false}))
+ zone.position.set(pass.x,.15,pass.z)
+ zone.scale.setScalar(pass.r)
+ scene.add(zone)
  function showRange(type,x,z,color){
   if(type!=='turret'&&type!=='tower'&&type!=='gunner')return
   coverage.visible=true
@@ -366,6 +371,7 @@ export function createView(g){
  }
  let previousTime=0
  function draw(t,intro,selected,build,mouse,photo=false){
+  zone.visible=!photo&&g.mission?.id==='cordillera'
   if(g.time<previousTime)update.resetMarks()
   previousTime=g.time
   clock=t
@@ -439,8 +445,8 @@ export function createView(g){
   // Sin sombra ni hueco en la vegetación: nada delata una mina rival sin descubrir.
   const shown=g.entities.filter(e=>!unseen(e))
   update(t,shown,l,air.wind,air.rain||0,g.time,profile.id,air.hail||0);urban(shown,l,t,g.teams,air.wind);steam(t,l,g.entities,canvas.height,g.blow)
-  const alive=new Set(g.entities)
-  for(const [id,i] of items)if(!alive.has(i.e)){
+  // Al reanudar puede cambiar el objeto incluso si se reutiliza su ID.
+  for(const [id,i] of items)if(g.byId(id)!==i.e){
    if(i.mound)scene.remove(i.mound)
    i.plant?.dispose()
    i.bar?.remove()
@@ -461,10 +467,15 @@ export function createView(g){
    if(!i){
     const mesh=e.type==='bridge'?new T.Group():model(e.type,e.team)
     const plant=e.type==='nuclear'?plantSurface(mesh):null
+    const growth=e.type==='hq'?urban.growth(mesh,e.team):null
     mesh.userData.entity=e;field.attach(mesh);scene.add(mesh)
-    i={mesh,e,plant,parts:vehicles.prepare(mesh,e.type),ring:ring(colors[e.team]||'#ffffff')};items.set(e.id,i)
+    i={mesh,e,plant,growth,parts:vehicles.prepare(mesh,e.type),ring:ring(colors[e.team]||'#ffffff')};items.set(e.id,i)
    }
    const {mesh,ring:r}=i,def=defs[e.type]
+   if(i.growth){
+    const team=g.teams[e.team]
+    i.growth(e.progress===1?urban.levels[e.team]:0,urban.night,team.alive&&!team.dark)
+   }
    if(i.plant)i.plant.userData.damageLevel.value=1-e.hp/e.maxHp
    const flying=e.type==='plane'?8.4+.15*Math.sin(t+e.id)+mountain(e.x,e.z):e.fall>0?7.6*(e.fall/airborne.fall)**1.15+mountain(e.x,e.z):def.air?3.4+.25*Math.sin(2*t+e.id)+mountain(e.x,e.z):0
    if(def.digTime){
@@ -477,7 +488,7 @@ export function createView(g){
     }else if(i.mound)i.mound.visible=false
    }
    if(e.type==='worker'&&e.target&&!intro){
-    const dest=g.entities.find(b=>b.id===e.target)
+    const dest=g.byId(e.target)
     if(dest&&Math.hypot(e.x-dest.x,e.z-dest.z)<=defs[dest.type].radius+2){
      for(let j=0;j<3;j++){
       const u=(t*1.4+j/3+e.id*.1)%1,p=e.task==='gather'?u:1-u
@@ -545,9 +556,16 @@ export function createView(g){
   shells.update(t,canvas.height,l,g.blow);direct.update(t,canvas.height,l,g.blow);bodies.update(t)
   screens.update(t,g.time,g.clouds,canvas.height,l)
   nukes.update(t,g.time,g.missiles,g.zones,striking&&!photo?ground(mouse.x,mouse.y):null,reach,canvas.height,l,g.entities.filter(e=>e.task==='clean'&&e.swing>0),g.blow)
-  vehicles.draw(items)
-  reflectRiver(renderer,scene,cam,profile,t)
-  post.render(scene,cam,d)
+  // Las piezas y ambas cámaras comparten las mismas transformaciones.
+  // A partir de acá solo cambian visibilidad, instancias y uniformes.
+  scene.updateMatrixWorld()
+  vehicles.draw(items,true)
+  const auto=scene.matrixWorldAutoUpdate
+  scene.matrixWorldAutoUpdate=false
+  try{
+   reflectRiver(renderer,scene,cam,profile,t)
+   post.render(scene,cam,d)
+  }finally{scene.matrixWorldAutoUpdate=auto}
   if(!intro) minimap(shown)
  }
  function quality(){profile=profiles[(profiles.indexOf(profile)+1)%profiles.length];level=0;patience=10;resize();return profile.name}

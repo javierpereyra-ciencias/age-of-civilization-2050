@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {uploadActive} from './dynamicBuffers.js'
 import {fallout} from './sim.js'
 
 // Sólo visual. La simulación decide el vuelo, el impacto y la duración de cada zona.
@@ -204,7 +205,8 @@ export function missiles(scene){
   }
   points.visible=n>0
   geometry.setDrawRange(0,n)
-  if(n)positions.needsUpdate=data.needsUpdate=true
+  uploadActive(positions,n)
+  uploadActive(data,n)
  }
  return {blast,glow,update,get bursts(){return bursts.length}}
 }

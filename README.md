@@ -83,14 +83,37 @@ Cuando una oleada reúne al menos cuatro unidades, dos de ellas combatientes ter
 - **Contraatacan.** En Normal y Difícil, si perdés de golpe más de la mitad de un ejército importante, adelantan el próximo ataque. Tenés unos 15 segundos antes de que salgan.
 - **Se reagrupan al tomar tu capital.** Unos segundos después salen a buscar al ingeniero y las fuentes. Conviene tener al ingeniero lejos del combate.
 
+## Veteranía
+
+Cada unidad armada de los tres bandos conserva su experiencia (XP) al sobrevivir, repararse y reanudar una partida. Seleccioná una sola unidad para ver el rango y cuánto falta para ascender. En computadora, dejá el puntero sobre el rango para ver las bonificaciones y bajas militares.
+
+| Rango | XP desde | Daño adicional | Reducción del daño por impactos |
+|---|---:|---:|---:|
+| Recluta | 0 | 0 % | 0 % |
+| Veterano | 100 | 5 % | 0 % |
+| Especialista | 250 | 5 % | 10 % |
+| Élite | 500 | 15 % | 10 % |
+
+Cada punto de vida quitado a una unidad armada da 0,5 XP y el golpe final suma 25 XP. Una estructura enemiga terminada da 0,1 XP por punto de vida. No se premia atacar civiles, transportes, puentes, minas ni obras incompletas. La protección no cubre la contaminación. La bonificación de daño se aplica desde la siguiente ráfaga.
+
 ## Guardar y continuar
 
 No hace falta guardar a mano. El juego guarda cada 20 segundos, al pausar y al cerrar o recargar la pestaña. Al volver, la portada muestra **Continuar partida** y los minutos jugados en cada escenario.
 
-- Hay una partida por escenario. Se recuperan recursos, tropas, obras, clima, cámara y grupos de Ctrl + 1 a 9.
+- En **Partidas** hay tres espacios manuales por escenario, el autoguardado y dos copias anteriores. Se recuperan recursos, tropas, obras, clima, cámara y grupos de Ctrl + 1 a 9. La miniatura muestra el terreno en el momento del guardado.
+- Para guardar manualmente, pulsá **P → Partidas → Guardar**. La opción está disponible desde el inicio. Confirmá antes de reemplazar o borrar una copia. **Cargar** durante una partida recarga la página para restaurar también el escenario.
+- Para trasladar la partida, elegí **Exportar**. En el otro navegador abrí el mismo escenario, entrá en **Partidas** y pulsá **Importar** en el espacio manual elegido. Seleccioná el JSON y luego **Cargar**. Si falla el almacenamiento local, usá **Exportar actual** desde la pausa.
 - **Nueva partida** reemplaza la guardada de ese escenario recién a los 30 segundos de juego. Si la elegiste sin querer, recargá antes.
-- Al ganar o perder, la partida guardada se borra.
-- Queda en ese navegador y ese equipo. Si borrás los datos del navegador o jugás en modo incógnito, se pierde.
+- Al ganar o perder, se elimina el autoguardado principal. Las dos copias anteriores y las manuales siguen disponibles.
+- Los espacios locales pertenecen a ese navegador y perfil. Exportá tus copias antes de borrar sus datos o cerrar una sesión de incógnito.
+
+## Estadísticas
+
+Desde la pausa consultá los datos de Austral. Tras una victoria o derrota, usá **Estadísticas** para comparar los tres bandos. Elegí un indicador y mové el deslizador para leer los valores de cada momento. La tabla muestra el último estado y la cronología reúne los acontecimientos más recientes.
+
+Se registran población, extracción acumulada de metal y cristal, generación y demanda eléctrica, unidades creadas y perdidas, bajas infligidas, edificios construidos y poder militar. Este último es un índice de fuerza de las tropas activas basado en vida, protección y daño sostenido. Las pérdidas pueden incluir tropas eliminadas al caer una capital sin que el atacante reciba bajas adicionales.
+
+El registro empieza con una muestra cada 10 segundos. En partidas largas se amplía el intervalo para limitar el tamaño de los guardados. Las partidas antiguas comienzan a registrar desde la reanudación y las tropas sin experiencia previa empiezan como reclutas.
 
 ## Objetivo de los tres escenarios
 
@@ -342,6 +365,7 @@ npm.cmd test
 node delta-check.mjs
 node recuperacion-check.mjs
 node guardado-check.mjs
+node progreso-check.mjs
 node mando-check.mjs
 node rivales-check.mjs
 node balance.mjs normal militarista defensiva
@@ -381,3 +405,20 @@ Para escuchar la actividad industrial, acercate a la fábrica y encargá un blin
 Las voces en castellano rioplatense vienen incluidas en Jugar.html. Cuando atacan cualquier edificio, fuente de energía, defensa u obra de Austral, la radio alterna «¡Defiendan, boludos!» y «¡Fuego en el hoyo!» entre ataques. El aviso identifica el componente afectado. Cada estructura tiene su propia espera de 15 segundos. Los ataques que comienzan dentro de tres segundos se agrupan en un único llamado con los nombres de los objetivos. Si una tropa terrestre o aérea devuelve el fuego contra el agresor en los primeros cuatro segundos, responde por radio. Las dos exclamaciones usan la voz argentina de la jefa de operaciones de Sound. «Perdimos la capital» se reserva para la derrota definitiva. Durante el grito bajan los efectos de combate y se conserva la respuesta por radio hasta que termina. Elegí un arquitecto con B o un blindado con el mouse. Probá tres selecciones rápidas del mismo tipo para escuchar una respuesta informal. Incluye «Che, boludo, ¿qué pasa?». Hay una espera de 20 segundos entre bromas.
 
 Con M seleccionás el ejército. Si hay unidades terrestres y aéreas en el grupo, ambas tripulaciones se turnan al responder a tus órdenes. Dejá terminar cada respuesta para escuchar la siguiente. La central anuncia ataques, obras, unidades, investigaciones, problemas de energía y el resultado de la partida. El parlante controla también las voces.
+
+## Campaña y operaciones
+
+Abrí **Campaña** desde el menú. Cada misión fija las personalidades rivales y usa la dificultad elegida. Podés ganar cumpliendo su objetivo o destruyendo ambas capitales. Las victorias habilitan el mapa siguiente y el navegador conserva tu mejor tiempo por misión. Las partidas libres siguen disponibles desde el selector de escenarios.
+
+- **El primer invierno**. Extraé 1.400 de metal y 420 de cristal e investigá dos tecnologías. Gastar lo extraído no resta progreso y el trueque no cuenta como extracción.
+- **Corredor de montaña**. Pulsá el indicador de misión para centrar el círculo amarillo. Acumulá 90 segundos con dos combatientes terrestres propios y sin combatientes terrestres rivales dentro. Si entran enemigos, el contador se detiene y conserva el tiempo ganado.
+- **Las islas a oscuras**. Destruí todas las fuentes de energía de ambos rivales. También cuenta una capital destruida.
+
+Abrí **Operaciones** con **O** o el botón del globo. El reloj se detiene mientras decidís. Volvé al mapa para que avancen las operaciones.
+
+- El trueque entrega 70 de metal por 25 de cristal del rival. Cada socio necesita 45 segundos para repetirlo.
+- Una tregua cuesta 120 de metal y 40 de cristal. Dura 60 segundos y deben pasar 180 desde la firma para renovarla. El otro rival sigue combatiendo. No podés lanzar misiles durante una tregua ni pactar con un misil en vuelo.
+- Un dron libre puede reconocer la base rival y regresar. Con laboratorio y Aeronáutica podés solicitar una observación satelital de 8 segundos. Los informes reflejan los contactos observados y caducan al minuto. Con laboratorio y Automatización podés interferir durante 20 segundos las antiaéreas detectadas. La tregua impide espiar al firmante.
+- El centro cívico se amplía según las construcciones terminadas del arquitecto y las tecnologías investigadas. Barrio requiere 5 edificios, Ciudad requiere 6 y 2 tecnologías, y Metrópolis requiere 8 y 4 tecnologías. El apagón apaga las luces y conserva la arquitectura.
+
+El guardado de cada mapa conserva la misión en curso, los acuerdos y los informes. El registro de mejores tiempos es local a cada navegador y se guarda por separado de las copias exportadas.
