@@ -5,6 +5,18 @@ Alcance solicitado: terreno, edificios y vehículos originales, economía y cuat
 
 **Para iniciar con música automática en Windows, abrir [Jugar.cmd](Jugar.cmd) junto a [Jugar.html](Jugar.html).** Es la edición autónoma con recursos y voces incluidos. El ZIP histórico corresponde a una versión anterior. El trabajo continúa en `realistic-graphics`. Los commits locales `3240c88` (juego y recursos) y `e582c36` (pruebas) parten de `a89bb33`. Se conserva `main` en `06ce5b4`. Sin fusión ni publicación.
 
+### Versión local · Laboratorio simple, sirena y Tomahawk
+
+g.buildNear(tipo) levanta una obra sin elegir lugar: lo usan el botón Laboratorio del centro cívico y la tecla Z. El panel del laboratorio tiene una rama por renglón, con techs[].gives, precio y requisito (researchState en main.js). Tomahawk: 120 de daño, radio 2,6 y ventaja de 25 % contra edificios. La sirena de audio.js es antiaérea, con canal propio, y también suena con misiles en vuelo. Pruebas: laboratorio.test.js y laboratorio-check.mjs. Falta el balance con jugadores. Sin commit.
+
+### Versión local · Texturas de unidades y hackeo de vehículos
+
+archSurface.js suma cinco acabados (11 a 15) para tropas y vehículos: camuflaje, correaje, chapa con juntas y saltaduras, pintura del bando y pintura civil. espionaje.js suma hijackRules: blindados y helicópteros cambian de bando tras un enlace de 4 s. La regla es igual para las tres ciudades. Los rivales esperan levels[].hijack segundos y cada víctima queda protegida 120 s. El recorrido automático de Cordillera ahora también hackea: sin responder, perdía. Pruebas: secuestro.test.js, secuestro-check.mjs y texturas-check.mjs. Falta el balance con jugadores. Sin commit.
+
+### Versión local · Artillero de racimo y minigun M134
+
+Nueva unidad cluster (110/35, Armamento I): uniforme arena, chaleco ocre y sombrero. El proyectil se abre y suelta ocho bombas. Rinde entre 1,6 y 2 veces el mortero contra grupos y 0,9 contra edificios. El soldado lleva una M134: seis balas por ráfaga en lugar de tres, con el mismo daño total. Su zumbido se sintetiza en audio.js y rifle.wav ya no se incluye en el HTML. Recorridos nuevos: racimo-check.mjs y minigun-check.mjs. audio-check.mjs conviene correrlo solo. Falta probar el balance en partidas completas. Sin commit.
+
 ### Versión local · Neblina
 
 Tercera y última parte acordada. Un día sí y uno no, de 7 a 14.30: acorta un tercio el alcance de todos y oculta a las tropas rivales a más de 13. Mediciones en PRUEBAS.md. SHA-256 de Jugar.html 99DF6B89EF7F5F08B2A86A64987159E9098A775798ECD70D6A5387FA39FA18DA. Publicada el 26 de diciembre de 2026 junto con las explosiones y el humo: origin/main 08a95b1.
@@ -401,3 +413,22 @@ Pasaron 242 pruebas de npm test, 18 combinaciones de mapa, dificultad y modo, y 
 El enlace directo a Jugar.html abre una vista que puede requerir interacción antes de reproducir audio. La acción Jugar con música definida en .codex/environments/environment.toml ejecuta Jugar.cmd en Windows, con el perfil separado de Chrome o Edge. Se ejecutó el comando y se observó ♫ en el título de la ventana de Chrome, indicador que solo aparece al avanzar el audio. No se verificó la aparición de la acción en la barra de Codex.
 
 Se eliminó el aviso fijo de tocar la pantalla. La portada tiene un parlante independiente para silenciar y un indicador amarillo de bloqueo. Pasaron musica-check.mjs y fase5-check.mjs. En Chrome con reproducción automática habilitada se midieron 4,97 segundos de avance sin activación de usuario. Con la política restrictiva se verificó el bloqueo y el inicio al interactuar. La pista queda pausada y a volumen cero en partida libre, al continuar y en campaña, incluido el cambio de mapa. El cliente de juego confirmó el inicio de la partida.
+
+## Torre de alarma y radio argentina
+Cada ciudad nueva arranca con una torre con cuatro altavoces y baliza roja. En partidas antiguas se puede construir con G → Alarma. El último impacto enemigo en el centro cívico mantiene la alarma por seis segundos. Derribar la torre corta el sonido y conserva la radio. La central agrega 16 mensajes de Sound con cuatro variantes por situación. Umbral crítico del 30 % y recordatorio cada 15 s.
+Pasaron 245 pruebas de Node, audio-check, radio-check, dialogo-check y siren-check en Chrome. Se verificó la mezcla con OfflineAudioContext y se regeneraron ambos HTML. Capturas y mezcla local en output/alarma/. Queda evaluar la frecuencia de avisos en partidas largas.
+
+## Operación Alerta Roja
+Se incorporaron 24 locuciones adicionales de Sound al banco, ahora de 76 clips. La prealerta depende de visibilidad y treguas. La sirena se acelera al 30 % de vida. El indicador permite centrar la base y el minimapa muestra el nivel. La baliza tiene reflejo local sin sombras. Reforzar anuncia el envío confirmado y la defensa responde al disparar al agresor.
+Pasaron las 248 pruebas, audio-check, radio-check, dialogo-check y siren-check. Se revisó la vista en Chrome de escritorio y a 390×844 y 844×390. La demo Radio-Austral.wav usa el mezclador offline con una secuencia programada. No se midieron FPS sostenidos ni se probó en teléfonos físicos.
+
+## Hackeo de mando
+Operaciones permite desviar hasta cuatro tropas detectadas de Carmín contra Índigo o viceversa. Requiere laboratorio, Automatización, informe vigente y ambos rivales sin tregua. El minimapa marca las unidades visibles y su objetivo. Se probó combate en ambos sentidos en los tres mapas, cancelación, recarga y guardado. Pasaron 251 pruebas Node, hack-check.mjs en Chrome offline y el arranque del cliente de juego. Capturas en output/hack/. Pendiente ajustar el costo con partidas largas si hace falta.
+
+## Pampa Abierta y ofensivas
+Mapa libre #pampa de 180 × 180 con cinco puentes, 28 depósitos extra, cámara hasta 99 y guardado propio. La IA conserva el último plan, penaliza puentes defendidos o repetidos, varía el blanco según sus contactos y decide entre avance directo, flanqueo y dos columnas. Las partidas clásicas sin perfil en los mapas anteriores mantienen su comportamiento.
+Verificados los cinco pasos en ambos sentidos, dos frentes en cuatro escenarios y continuidad al guardar. Pasaron 261 pruebas Node, pampa-check.mjs en Chrome offline y cliente de juego. En tres partidas simuladas sin intervención se observaron entre uno y cuatro cruces distintos por partida antes de caer Austral. Capturas en output/pampa. Falta medir rendimiento sostenido y equilibrio con jugador humano.
+
+## Lanzador Tomahawk
+Blindado de la fábrica, 320 de metal y 180 de cristal, requiere Armamento II. Misil guiado de alcance 18 que usa shells con kind:'tomahawk' y corrige el rumbo en guide(). Daña en zona a la altura del blanco, con ventaja contra edificios y aeronaves (cruiseRules). tomahawk.js dibuja vuelo y explosión. Los rivales con personalidad mantienen hasta launchers según la dificultad; las partidas clásicas no lo fabrican.
+Pasaron 269 pruebas Node y nueve verificaciones en Chrome, entre ellas tomahawk-check.mjs. Capturas en output/tomahawk. Falta ajustar el equilibrio con partidas completas y medir FPS con muchos lanzadores.

@@ -39,7 +39,7 @@ export function createRadio(ctx,master,duck){
    duck(false)
   }
  }
- const defense=key=>key==='defiendan'||key==='fuego'
+ const defense=key=>key==='defiendan'||key==='fuego'||/^(capital|critical|sector|approach|down)\d$/.test(key)
  function say(key,priority=1){
   if(!clips[key])return
   if(!buffer){if(!pending||priority>=pending[1])pending=[key,priority];return}
@@ -76,10 +76,11 @@ export function createRadio(ctx,master,duck){
   const t=ctx.currentTime
   count=kind===type&&t-previous<2?count+1:1
   kind=type;previous=t
+  if(type==='tomahawk')type='tank'
   if(count>=3&&t-jokeAt>20){
    count=0;jokeAt=t
    say(type==='heli'||type==='drone'?'hey':'che',3)
-  }else if(type==='soldier'||type==='gunner'||type==='boat')say('tank2')
+  }else if(type==='soldier'||type==='gunner'||type==='cluster'||type==='boat')say('tank2')
   else if(type==='architect'||type==='engineer'||type==='geologist')say('worker')
   else say(type)
  }

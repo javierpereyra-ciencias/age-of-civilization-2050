@@ -1,7 +1,7 @@
 import {missions,route,objectives,control} from './campana.js'
 import {defs,personalities,levels} from './sim.js'
 import {urbanStage} from './evolucion.js'
-import {spyRules} from './espionaje.js'
+import {spyRules,hijackRules} from './espionaje.js'
 import {pactRules as pact} from './diplomacia.js'
 
 const clock=s=>Math.floor(s/60)+' min '+Math.floor(s%60)+' s'
@@ -37,6 +37,22 @@ export function showOperations(panel,g,factions,back){
  const t=g.teams[0],city=urbanStage(g)
  const left=end=>end>g.time?Math.ceil(end-g.time)+' s':''
  const button=(id,k,label,cost,wait)=>'<button data-team="'+id+'" data-op="'+k+'" '+(wait?'disabled':'')+'>'+label+'<span>'+(wait||cost)+'</span></button>'
+ function operation(i,k,a){
+  const s=t.spy,other=3-i,cost=a.metal+' M · '+a.crystal+' C'
+  let wait=left(g.teams[i].truceUntil)||left(s?.active?.until)||left(s?.ready[k])
+  if(k!=='hack')return button(i,k,a.name,cost,wait)
+  const target=g.teams[other]
+  if(!target.alive)wait='Sin objetivo'
+  else if(left(target.truceUntil))wait='Tregua · '+left(target.truceUntil)
+  return button(i,k,'Hackeo · atacar a '+factions[other],cost,wait)
+ }
+ function hackStatus(){
+  const h=t.spy?.hack
+  if(!left(h?.until))return ''
+  const count=h.ids.length
+  return '<p data-hack-status><b>Hackeo activo · '+factions[h.team]+' → '+factions[3-h.team]+'</b> · '+
+   count+(count===1?' unidad':' unidades')+' · '+left(h.until)+' restantes</p>'
+ }
  function card(i){
   const rival=g.teams[i],s=t.spy,r=s?.reports[i],peace=left(rival.truceUntil)
   const title='<small>'+factions[i]+' · '+(personalities[rival.personality]?.name||'Clásica')+'</small>'
@@ -44,7 +60,8 @@ export function showOperations(panel,g,factions,back){
   return '<section>'+title+'<h3>'+(peace?'Tregua · '+peace:'Diplomacia')+'</h3>'+
    button(i,'truce','Tregua '+pact.duration+' s',pact.cost+' M · '+pact.crystal+' C',peace||left(rival.nextTruce))+
    button(i,'trade','Trueque',pact.give+' M → '+pact.receive+' C',left(rival.nextTrade))+
-   '<h3>Espionaje</h3>'+Object.entries(spyRules).map(([k,a])=>button(i,k,a.name,a.metal+' M · '+a.crystal+' C',peace||left(s?.active?.until)||left(s?.ready[k]))).join('')+
+   '<h3>Espionaje</h3>'+Object.entries(spyRules).map(([k,a])=>operation(i,k,a)).join('')+
+   button(i,'hijack',hijackRules.name,hijackRules.metal+' M · '+hijackRules.crystal+' C',peace||(t.hijack?.link?'Enlace en curso':left(t.hijack?.ready)))+
    (left(s?.jam[i])?'<p>Interferencia · '+left(s.jam[i])+'</p>':'')+
    (r&&left(r.until)?'<p><b>Informe de '+clock(r.at)+' · válido '+left(r.until)+'</b></p>'+[r.buildings,r.units].map(group=>Object.entries(group).map(([k,n])=>defs[k].name+' × '+n).join(' · ')).join('<br>'):'')+'</section>'
  }
@@ -52,10 +69,11 @@ export function showOperations(panel,g,factions,back){
   panel.innerHTML='<small>Austral · '+Math.floor(t.metal)+' metal · '+Math.floor(t.crystal)+' cristal</small><h2>Operaciones</h2>'+
    '<p><b>'+city.name+' · '+city.buildings+' edificios · '+city.tech+' tecnologías</b> '+(city.next?'<br>Para llegar a '+city.next:'')+'</p>'+
    (t.spy?.active?'<p>Operación en curso · '+factions[t.spy.active.team]+' · '+left(t.spy.active.until)+'</p>':'')+
+   hackStatus()+
    '<div class="opbar"><button class="primary" data-back>Volver</button><span role="status"></span></div>'+
    '<div class="rival-grid">'+card(1)+card(2)+'</div>'+
    '<p>La tregua suspende el combate bilateral y bloquea el espionaje. El tiempo avanza al volver al mapa.</p>'+
-   Object.values(spyRules).map(a=>'<p><b>'+a.name+'</b> · '+a.description+'</p>').join('')+missionText(g)
+   [...Object.values(spyRules),hijackRules].map(a=>'<p><b>'+a.name+'</b> · '+a.description+'</p>').join('')+missionText(g)
   panel.querySelector('[role=status]').textContent=message
  }
  panel.onclick=e=>{
@@ -63,8 +81,9 @@ export function showOperations(panel,g,factions,back){
   if(!b)return
   if(b.hasAttribute('data-back'))return back()
   const {op,team}=b.dataset
-  const error=spyRules[op]?g.spy(+team,op):g.diplomacy(+team,op)
-  render(error||factions[team]+' · '+(op==='truce'?'Tregua firmada':op==='trade'?'Trueque realizado':op==='jam'?'Interferencia activa':'Reconocimiento iniciado'))
+  const error=op==='hijack'?g.hijack(null,+team):spyRules[op]?g.spy(+team,op):g.diplomacy(+team,op)
+  const messages={truce:'Tregua firmada',trade:'Trueque realizado',jam:'Interferencia activa',hijack:'Hackeo de vehículo en marcha',hack:'Ataque desviado hacia '+factions[3-team]}
+  render(error||factions[team]+' · '+(messages[op]||'Reconocimiento iniciado'))
  }
  render()
 }

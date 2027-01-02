@@ -10,14 +10,15 @@ import {weather} from './weather.js'
 import {mortars} from './mortar.js'
 import {rounds} from './rounds.js'
 import {missiles} from './missile.js'
+import {tomahawks} from './tomahawk.js'
 import {fallen} from './fallen.js'
 import {district} from './district.js'
 import {pass} from './campana.js'
 import {terrain} from './terrain.js'
 import {model,modelLight} from './models.js'
 import {environment,optics,profiles} from './optics.js'
-import {defs,hidden,cover,reach as weaponReach,isSource,hammerTime,strikeRules,fallout,airborne} from './sim.js'
-import {river,mountain,bridge,halfWidth,size,bases,cordillera,delta,water,crossings} from './world.js'
+import {clusterRules,defs,hidden,cover,reach as weaponReach,isSource,hammerTime,strikeRules,fallout,airborne} from './sim.js'
+import {river,mountain,bridge,halfWidth,size,bases,cordillera,delta,water,crossings,pampa} from './world.js'
 
 export const colors=['#56ffd1','#ff554d','#cc83ff']
 export const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
@@ -35,7 +36,7 @@ export function createView(g){
  renderer.shadowMap.autoUpdate=false
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(39,1,.3,240)
  const vehicles=fleet(scene)
- const debris=wrecks(scene),climate=weather(scene),shells=mortars(scene),direct=rounds(scene),bodies=fallen(scene),nukes=missiles(scene),screens=smokes(scene)
+ const debris=wrecks(scene),climate=weather(scene),shells=mortars(scene),direct=rounds(scene),bodies=fallen(scene),nukes=missiles(scene),cruisers=tomahawks(scene),screens=smokes(scene)
  // Minas sin descubrir y tropas rivales tapadas por el humo: no se dibujan ni se pueden elegir.
  const unseen=e=>hidden(e)||g.concealed(e)
  const reach={blast:strikeRules.radius,fallout:fallout.strike.radius,time:fallout.strike.time}
@@ -49,14 +50,17 @@ export function createView(g){
  scene.background=new T.Color(0xb9e3f0)
  scene.fog=new T.Fog(0xbadee9,30,120)
  scene.add(sky,sun,sun.target)
+ // Una sola luz sin sombras para el reflejo de la baliza local.
+ const beacon=new T.PointLight(0xff1608,0,9,2)
+ scene.add(beacon)
  if(post.canHDR)scene.environment=environment(renderer)
  const temp=new T.Color(),dir=new T.Vector3()
  const update=terrain(scene,g.entities),urban=district(scene,g.entities,update.marks),steam=industry(scene),field=probeField(scene,urban.sources,study!=='sinSondas')
- const focus={x:29,z:bases[0].z,a:.55,d:39}
+ const focus={x:pampa?bases[0].x:29,z:bases[0].z,a:.55,d:39}
  const items=new Map(),ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0)
  const layer=document.querySelector('#bars'),visibleBars=[],placed=[],anchor=new T.Vector3()
- const heights={hq:10.8,factory:4,lab:4,barracks:2.6,solar:1.3,wind:7.7,hydro:2.4,nuclear:3.5,silo:3.7,mine:.3,tower:5,turret:1.49,
-  worker:1.15,tank:1.4,heli:1.2,plane:1.5,para:1.32,drone:.55,boat:2.36,bridge:1.5,soldier:1.32,gunner:1.5,architect:1.36,engineer:1.36,geologist:1.36}
+ const heights={hq:10.8,factory:4,lab:4,barracks:2.6,solar:1.3,wind:7.7,hydro:2.4,nuclear:3.5,silo:3.7,mine:.3,tower:5,turret:1.49,siren:4.58,
+  worker:1.15,tank:1.4,tomahawk:1.9,heli:1.2,plane:1.5,para:1.32,drone:.55,boat:2.36,bridge:1.5,soldier:1.32,gunner:1.5,cluster:1.6,architect:1.36,engineer:1.36,geologist:1.36}
  let allBars=false
  function toggleBars(on=!allBars){return allBars=on}
  function healthBar(item,active,d){
@@ -131,7 +135,7 @@ export function createView(g){
  zone.scale.setScalar(pass.r)
  scene.add(zone)
  function showRange(type,x,z,color){
-  if(type!=='turret'&&type!=='tower'&&type!=='gunner')return
+  if(type!=='turret'&&type!=='tower'&&type!=='gunner'&&type!=='cluster'&&type!=='tomahawk')return
   coverage.visible=true
   coverage.position.set(x,.145,z)
   coverage.scale.setScalar(weaponReach(type,g.weather.fog))
@@ -181,6 +185,8 @@ export function createView(g){
    return
   }
   if(e.type==='lightning')return climate.bolt(start,e)
+  if(e.type==='blast'&&e.kind==='tomahawk')return cruisers.blast(e,start)
+  if(e.type==='split')return shells.split(e,start,clusterRules.height)
   if(e.type==='blast')return shells.blast(e,start)
   if(e.type==='nuke')return nukes.blast(e,start)
   if(e.type==='hammer'){
@@ -190,16 +196,22 @@ export function createView(g){
    o.position.set(e.x+(e.tx-e.x)/d*.62,.85,e.z+(e.tz-e.z)/d*.62)
    o.userData.size=.42;duration=.13
    scene.add(o)
+  }else if(e.type==='shot'&&e.weapon==='tomahawk'){
+   // El misil se dibuja desde la simulación, que corrige su rumbo.
+   const i=items.get(e.fromId)
+   if(i)i.kick=start
+   return cruisers.launch(e,start)
   }else if(e.type==='shot'&&e.flight){
    // Fogonazo hacia arriba en la boca del mortero, retroceso y proyectil en arco.
    const d=Math.max(.01,Math.hypot(e.tx-e.x,e.tz-e.z)),i=items.get(e.fromId)
    if(i)i.kick=start
-   shells.fire(e,start)
+   shells.fire(e.weapon==='cluster'?{...e,end:clusterRules.height}:e,start)
    o=muzzle(0xffdc9a)
    o.position.set(e.x+(e.tx-e.x)/d*.95,1.15,e.z+(e.tz-e.z)/d*.95)
    o.userData.size=1.7;duration=.12
    scene.add(o)
   }else if(e.type==='shot'){
+   if(e.weapon==='soldier'&&items.has(e.fromId))items.get(e.fromId).shotAt=start
    const pos=(id,x,z)=>new T.Vector3(x,(items.get(id)?.mesh.position.y||0)+.9,z)
    const from=pos(e.fromId,e.x,e.z),to=pos(e.toId,e.tx,e.tz),spread=e.rounds>1?.5:.15,target=items.get(e.toId)?.e
    const span=Math.max(.01,Math.hypot(e.tx-e.x,e.tz-e.z))
@@ -232,7 +244,7 @@ export function createView(g){
     for(let i=-3;i<=3;i++)shells.blast({x:e.x+i*5,z:e.z},start)
     for(const side of [-1,1])debris.add({...e,x:e.x+side*(halfWidth(e.z)+1),fromId:side*e.fromId},start)
    }else if(bodies.add(e,start)){
-    if(e.kind==='gunner'&&e.setup>=.2){
+    if((e.kind==='gunner'||e.kind==='cluster')&&e.setup>=.2){
      debris.add({...e,kind:'mortar',x:e.x+.75*Math.sin(e.yaw),z:e.z+.75*Math.cos(e.yaw)},start)
     }
    }else debris.add(e,start)
@@ -383,6 +395,7 @@ export function createView(g){
    x=bases[0].x-6.3*Math.cos(a);z=bases[0].z+6.3*Math.sin(a)
    if(delta){x=62+19*k;z=72-19*k;d=42+39*k;b=.58+.22*k}
    if(cordillera){x+=44*k;z-=39*k;d+=12*k}
+   if(pampa){x+=62*k;z-=36*k;d+=18*k}
   }
   const y=intro?2.7:1.1+Math.max(0,23-d)*.15
   cam.position.set(x+d*Math.sin(a)*Math.cos(b),y+d*Math.sin(b),z+d*Math.cos(a)*Math.cos(b))
@@ -446,13 +459,15 @@ export function createView(g){
   const shown=g.entities.filter(e=>!unseen(e))
   update(t,shown,l,air.wind,air.rain||0,g.time,profile.id,air.hail||0);urban(shown,l,t,g.teams,air.wind);steam(t,l,g.entities,canvas.height,g.blow)
   // Al reanudar puede cambiar el objeto incluso si se reutiliza su ID.
-  for(const [id,i] of items)if(g.byId(id)!==i.e){
+  // Un vehículo hackeado cambia de bando: se vuelve a armar con los colores nuevos.
+  for(const [id,i] of items)if(g.byId(id)!==i.e||i.team!==i.e.team){
    if(i.mound)scene.remove(i.mound)
    i.plant?.dispose()
    i.bar?.remove()
    scene.remove(i.mesh,i.ring);i.ring.material.dispose();items.delete(id)
   }
   visibleBars.length=0
+  beacon.intensity=0
   coverage.visible=false
   if(shown.length<g.entities.length){
    const seen=new Set(shown)
@@ -469,7 +484,7 @@ export function createView(g){
     const plant=e.type==='nuclear'?plantSurface(mesh):null
     const growth=e.type==='hq'?urban.growth(mesh,e.team):null
     mesh.userData.entity=e;field.attach(mesh);scene.add(mesh)
-    i={mesh,e,plant,growth,parts:vehicles.prepare(mesh,e.type),ring:ring(colors[e.team]||'#ffffff')};items.set(e.id,i)
+    i={mesh,e,team:e.team,plant,growth,parts:vehicles.prepare(mesh,e.type),ring:ring(colors[e.team]||'#ffffff')};items.set(e.id,i)
    }
    const {mesh,ring:r}=i,def=defs[e.type]
    if(i.growth){
@@ -499,6 +514,14 @@ export function createView(g){
    const boat=e.type==='boat'
    mesh.position.set(e.x,boat?-.47+.021*Math.sin(t*2.8+e.id):flying,e.z)
    if(boat)mesh.userData.sail(t,e.task==='move',e.cargo.length)
+   if(e.type==='siren'){
+    mesh.userData.signal(e.sounding,g.time)
+    if(e.sounding&&!e.team){
+     const phase=g.time*2*Math.PI
+     beacon.position.set(e.x+.62*Math.sin(phase),3.65,e.z+.62*Math.cos(phase))
+     beacon.intensity=10+32*(.5+.5*Math.cos(phase))
+    }
+   }
    if(e.type==='silo')mesh.userData.load(e.armed?1:.85*(e.queue[0]?.progress||0))
    if(e.type==='turret')mesh.userData.aim(e.yaw)
    else if(e.type==='tower'){
@@ -516,6 +539,11 @@ export function createView(g){
    mesh.visible=cam.position.distanceToSquared(mesh.position)<(intro?15500:20000)
    if(mesh.visible)mesh.userData.animate?.(e.type==='wind'?climate.turbine:t,!!e.path.length,working(e))
    if(mesh.visible&&e.type==='para')mesh.userData.chute(e.fall>0?1-e.fall/airborne.fall:1,g.time-(e.landedAt??-10),g.weather.wind,e.id)
+   if(mesh.visible&&mesh.userData.spin){
+    const age=t-(i.shotAt??-9)
+    if(age>=0&&age<2.5)mesh.userData.spin(age,Math.min(.1,Math.max(0,t-(i.spunAt??t))))
+    i.spunAt=t
+   }
    if(mesh.visible&&mesh.userData.deploy){
     // El despliegue sigue a la simulación. Al plegarlo se suaviza el salto.
     const dt=Math.min(.1,Math.max(0,t-(i.seen??t))),goal=e.setup||0
@@ -525,8 +553,11 @@ export function createView(g){
    }
    const active=!intro&&selected.includes(e.id)
    if(active&&!photo&&!build&&selected.length===1)showRange(e.type,e.x,e.z,colors[e.team])
-   r.visible=active
-   r.position.set(e.x,.16,e.z);r.scale.setScalar(def.radius*1.22)
+   // Aro amarillo que late mientras dura un hackeo.
+   const linked=!intro&&g.teams.some(o=>o.hijack?.link?.id===e.id)
+   r.visible=active||linked
+   r.material.color.set(linked?'#ffdc62':colors[e.team]||'#ffffff')
+   r.position.set(e.x,.16,e.z);r.scale.setScalar(def.radius*(linked?1.5+.3*Math.sin(t*12):1.22))
    const show=!intro&&!photo&&mesh.visible&&(e.team>=0||e.type==='bridge')&&(allBars||active||e.hp<e.maxHp)&&healthBar(i,active,d)
    if(!show&&i.bar&&!i.bar.hidden)i.bar.hidden=true
   }
@@ -553,7 +584,7 @@ export function createView(g){
   }
   field.refresh(t,shown,dir,sun,l,profile.id==='rendimiento')
   debris.update(t,canvas.height,g.blow)
-  shells.update(t,canvas.height,l,g.blow);direct.update(t,canvas.height,l,g.blow);bodies.update(t)
+  shells.update(t,canvas.height,l,g.blow);direct.update(t,canvas.height,l,g.blow);cruisers.update(t,g.time,g.shells,canvas.height,l,g.blow);bodies.update(t)
   screens.update(t,g.time,g.clouds,canvas.height,l)
   nukes.update(t,g.time,g.missiles,g.zones,striking&&!photo?ground(mouse.x,mouse.y):null,reach,canvas.height,l,g.entities.filter(e=>e.task==='clean'&&e.swing>0),g.blow)
   // Las piezas y ambas cámaras comparten las mismas transformaciones.
@@ -569,7 +600,7 @@ export function createView(g){
   if(!intro) minimap(shown)
  }
  function quality(){profile=profiles[(profiles.indexOf(profile)+1)%profiles.length];level=0;patience=10;resize();return profile.name}
- return {pace,get sharpness(){return steps[level]},get bodies(){return bodies.bodies},get shells(){return shells.flying},get rounds(){return direct.flying},get mushrooms(){return nukes.bursts},strike(on){striking=on},draw,pick,project,ground,focus,effect,impact:update.impact,renderer,quality,toggleBars,fires:debris.fires,
+ return {pace,get sharpness(){return steps[level]},get bodies(){return bodies.bodies},get shells(){return shells.flying},get bomblets(){return shells.bombs},get cruisers(){return cruisers.flying},get rounds(){return direct.flying},get mushrooms(){return nukes.bursts},strike(on){striking=on},draw,pick,project,ground,focus,effect,impact:update.impact,renderer,quality,toggleBars,fires:debris.fires,
   get rangeRadius(){return coverage.visible?coverage.scale.x:0},
   get wreckCount(){return debris.fires.length},get allBars(){return allBars},get profile(){return profile.name}}
 }

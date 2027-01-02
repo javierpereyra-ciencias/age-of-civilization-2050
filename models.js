@@ -11,8 +11,16 @@ const curtain=0x395575, photovoltaic=0x4772b4, concrete=0xb6ad99, trim=0xd9b075
 const mineral=[0x245779,0x4da7cb,0x94dded,0x286491]
 const copper=[0xae5834,0xe79461,0xe3a777,0x91472c]
 const teamPaint=[0x00b0a3,0xe04034,0x8d54db]
+// Acabados propios de la pieza que se está armando: color → [acabado, suciedad].
+// 11 tela de camuflaje, 12 chapa camuflada, 13 chaleco y correaje, 14 pintura del bando, 15 pintura civil.
+const coats=new Map()
+let airborne=false
 function finishFor(c,lit){
   if(lit)return [.32,.08,3,0]
+  if(coats.has(c)){
+    const [kind,mud]=coats.get(c)
+    return [kind===11?.95:kind===13?.86:.58,kind===11||kind===13?0:.16,kind,mud]
+  }
   if(c===curtain)return [.094,.18,1,0]
   if(c===photovoltaic)return [.21,.24,2,0]
   if(c===glass)return [.12,.21,6,0]
@@ -43,7 +51,7 @@ function batch(parent){
     const coating=finishFor(c,lit), {position,normal}=geo.attributes
     for(let i=0;i<count;i++){
       const height=position.getY(i)
-      const contact=.54+.46*T.MathUtils.smoothstep(height,.04,.41)
+      const contact=airborne?.9:.54+.46*T.MathUtils.smoothstep(height,.04,.41)
       const ao=lit?1:contact*(.83+.17*normal.getY(i))
       values.set([color.r*ao,color.g*ao,color.b*ao],3*i)
       params.set(coating,4*i)
@@ -121,11 +129,23 @@ function batch(parent){
   return {b,cyl,lamp,beam,ring,dome,finish,put,loft}
 }
 
-const radii = {hq:4, factory:3, lab:2.5, barracks:2, solar:2, wind:2, hydro:2, nuclear:2, silo:2.4, tower:2, turret:1.45, mine:.6,
-  worker:.8,tank:.85,drone:.8,heli:1.6,metal:1.6,crystal:1.6,soldier:.85,gunner:.85,boat:1,para:.85,plane:2.5,architect:.85,engineer:.85,geologist:.85}
+const radii = {hq:4, factory:3, lab:2.5, barracks:2, solar:2, wind:2, hydro:2, nuclear:2, silo:2.4, tower:2, turret:1.45, siren:1.25, mine:.6,
+  worker:.8,tank:.85,tomahawk:1.05,drone:.8,heli:1.6,metal:1.6,crystal:1.6,soldier:.85,gunner:.85,cluster:.85,boat:1,para:.85,plane:2.5,architect:.85,engineer:.85,geologist:.85}
 function build(type,team){
   const root = new T.Group()
   const teamColor = teamPaint[team] ?? steel
+  coats.clear()
+  airborne=type==='heli'||type==='drone'||type==='plane'
+  const coat=(kind,mud,...colors)=>colors.forEach(c=>coats.set(c,[kind,mud]))
+  if(type==='tank'||type==='tomahawk'||type==='worker'){
+    coat(12,1,0x66705a,0x77806a)
+    coat(14,1,teamColor)
+    if(type==='worker')coat(15,1,gold,white,0xbb6a1b,0xbf7022,0xbd7919)
+  }
+  if(airborne){
+    coat(12,0,0x425458,0x47565c,0x59645a,0x4c574e)
+    coat(14,0,teamColor)
+  }
   const light = [0x53fff8,0xff755f,0xd799ff][team] ?? 0xffdb80
   const {b,cyl,lamp,beam,ring,dome,finish,put,loft} = batch(root)
   function spin(x,y,z,axis,speed,draw,drive=false){
@@ -688,6 +708,46 @@ function build(type,team){
       root.add(head)
       break
     }
+    case 'siren': {
+      // Bastidor de cuatro patas y gabinete de control.
+      plinth(concrete,0,-.23,0,1.47,.4,1.47,.17)
+      plinth(teamColor,0,.17,0,1.36,.12,1.36,.14)
+      b(dark,0,.6,0,.82,.62,.81)
+      b(ice,0,.6,.42,.74,.51,.04)
+      for(let i=0;i<4;i++)b(ink,0,.51+i*.06,.445,.46,.025,.02)
+      const corner=(i,j)=>{
+        const r=.48-j*.075
+        return [i&1?r:-r,.28+j*.56,i&2?r:-r]
+      }
+      for(let i=0;i<4;i++){
+        beam(white,corner(i,0),corner(i,4),.056,8)
+        for(let j=0;j<4;j++){
+          beam(steel,corner(i,j),corner(i^(j%2?1:2),j+1),.027)
+        }
+      }
+      for(let j=1;j<=4;j++){
+        const side=1.04-j*.15
+        b(j%2?teamColor:dark,0,.28+j*.56,0,side,.085,side)
+      }
+      cyl(dark,0,2.56,0,.385,.12)
+      cyl(teamColor,0,2.91,0,.195,.66)
+      // Cuatro bocinas huecas. La curva interior vuelve hasta el diafragma.
+      const shell=profile=>new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),16)
+      const horn=shell([[.083,.16],[.1,.39],[.21,.61],[.33,.78],[.33,.82],[.3,.82]])
+      const throat=shell([[.3,.82],[.18,.62],[.068,.39]])
+      for(let i=0;i<4;i++){
+        const a=i*P/2,x=Math.cos(a),z=Math.sin(a)
+        const rot=new T.Quaternion().setFromUnitVectors(V(0,1,0),V(x,0,z))
+        put(horn,white,0,2.93,0,1,1,1,rot)
+        put(throat,dark,0,2.93,0,1,1,1,rot)
+        cyl(ink,.39*x,2.93,.39*z,.07,.02,12,.07,rot)
+        cyl(gold,.28*x,2.93,.28*z,.118,.1,12,.118,rot)
+      }
+      cyl(dark,0,3.27,0,.27,.09)
+      cyl(0x98111b,0,3.43,0,.204,.24)
+      dome(0x98111b,0,3.55,0,.204,.11,.204)
+      break
+    }
     case 'tower': {
       cyl(concrete,0,.206,0,.571,.199,12,.513)
       cyl(teamColor,0,.339,0,.517,.071,12,.472)
@@ -742,6 +802,7 @@ function build(type,team){
       // distingue el oficio y las bandas, la ciudad.
       const plans=type==='architect',geo=type==='geologist'
       const cloth=plans?0x3d5878:0x6a4c33,vest=geo?0x76b13b:plans?0xe9e4d2:0xf08a24,helmet=geo?0x4098e9:plans?0xf6f5ee:0xf5b81f
+      coat(13,1,cloth,vest)
       plinth(ink,0,.70,0,.335,.12,.219,.048)
       loft(cloth,[[.81,.32,.22,.046],[1.17,.404,.255,.066,0,.03],[1.24,.25,.19,.042,0,.04]])
       plinth(vest,0,.86,.01,.40,.33,.30,.07)
@@ -792,11 +853,14 @@ function build(type,team){
     }
     case 'soldier':
     case 'para':
-    case 'gunner': {
-      const heavy=type==='gunner'
+    case 'gunner':
+    case 'cluster': {
+      // El de racimo viste arena con chaleco ocre, sombrero de ala ancha y detalles naranjas.
+      const racimo=type==='cluster',heavy=racimo||type==='gunner'
       // Infantería. La mochila y el visor permiten reconocer el frente desde arriba.
       const jumper=type==='para'
-      const cloth=heavy?0x5a5240:jumper?0x7b7355:0x475846,armor=heavy?0x3a342a:jumper?0x4a3b2a:0x293d37
+      const cloth=racimo?0xd2b981:heavy?0x86734f:jumper?0x8a8160:0x6c7a52,armor=racimo?0xb5894a:heavy?0x5f5038:jumper?0x5d4c34:0x46543a
+      coat(11,1,cloth);coat(13,1,armor)
       plinth(ink,0,.70,0,.345,.12,.229,.048)
       loft(cloth,[[.81,.32,.22,.046],[1.17,.414,.265,.066,0,.048],[1.24,.25,.19,.042,0,.06]])
       plinth(armor,0,.91,.059,.405,.27,.293,.078)
@@ -837,13 +901,26 @@ function build(type,team){
       dome(armor,0,1.405,.075,.152,.143,.163)
       cyl(teamColor,0,1.409,.075,.151,.046,12)
       b(teamColor,0,1.538,.074,.066,.022,.118)
+      if(racimo){
+        const orange=0xff7a1c
+        cyl(0xd2b981,0,1.425,.07,.3,.026,18,.285)
+        cyl(0xd2b981,0,1.5,.07,.168,.14,14,.135)
+        cyl(teamColor,0,1.452,.07,.174,.045,14)
+        b(teamColor,0,1.574,.07,.14,.016,.2)
+        b(orange,0,1.345,.19,.21,.062,.05)
+        // Bandolera con granadas a la vista.
+        for(let i=0;i<5;i++)put(new T.SphereGeometry(.045,8,6),orange,-.15+i*.075,.83+i*.068,.225,1,1,1)
+        for(const s of [-1,1])b(orange,s*.104,.66,.1,.11,.045,.04)
+      }
       if(heavy){
+        // El racimo usa un tubo más corto y grueso, oscuro y con anillos naranjas.
+        const paint=racimo?0x2c3135:0x4d5a3c,band=racimo?0xff7a1c:teamColor,fat=racimo?1.5:1
         // Plegado, el tubo viaja cruzado en la espalda y se distingue desde arriba.
         const pack=new T.Group(),carried=batch(pack)
         pack.name='tubo'
-        carried.beam(0x4d5a3c,[-.36,.78,-.36],[.36,1.62,-.36],.088,12)
-        carried.beam(ink,[.3,1.55,-.36],[.4,1.67,-.36],.112,12)
-        carried.beam(teamColor,[.02,1.22,-.36],[.14,1.36,-.36],.1,12)
+        carried.beam(paint,[-.36,.78,-.36],[.36,1.62,-.36],.088*fat,12)
+        carried.beam(ink,[.3,1.55,-.36],[.4,1.67,-.36],.112*fat,12)
+        carried.beam(band,[.02,1.22,-.36],[.14,1.36,-.36],.1*fat,12)
         carried.finish();root.add(pack)
         // Desplegado: placa base, tubo inclinado y bípode. El origen es el punto de apoyo.
         const mortar=new T.Group(),barrel=new T.Group(),base=batch(mortar),tube=batch(barrel)
@@ -854,12 +931,12 @@ function build(type,team){
         for(const s of [-1,1])base.beam(steel,[s*.06,.74,.3],[s*.33,.02,.62],.026,8)
         base.beam(steel,[-.2,.38,.46],[.2,.38,.46],.018,6)
         base.finish()
-        tube.beam(0x4d5a3c,[0,.07,0],[0,1.13,.5],.095,14)
-        tube.beam(ink,[0,1.07,.47],[0,1.18,.524],.122,14)
-        tube.beam(teamColor,[0,.62,.26],[0,.78,.335],.107,14)
+        tube.beam(paint,[0,.07,0],[0,1.13,.5],.095*fat,14)
+        tube.beam(ink,[0,1.07,.47],[0,1.18,.524],.122*fat,14)
+        tube.beam(band,[0,.62,.26],[0,.78,.335],.107*fat,14)
         tube.finish()
         mortar.add(barrel);root.add(mortar)
-        for(const s of [-1,1])beam(0x7c8a55,[s*.08,.92,-.31],[s*.08,1.25,-.31],.05,8)
+        for(const s of [-1,1])beam(racimo?0xff7a1c:0x7c8a55,[s*.08,.92,-.31],[s*.08,1.25,-.31],.05,8)
       }else if(jumper){
         // RPG al hombro: tubo, bocina trasera y granada cónica en la boca.
         beam(0x4d5a3c,[.2,1.31,-.38],[.2,1.31,.5],.082,12)
@@ -892,11 +969,26 @@ function build(type,team){
         geo.morphAttributes.position=[bulge]
         fabric.updateMorphTargets()
       }else{
-        b(ink,.083,1.121,.279,.092,.103,.447)
-        b(steel,.083,1.129,.392,.097,.068,.157)
-        beam(ink,[.083,1.136,.449],[.083,1.136,.747],.023,8)
-        b(ink,.083,1.193,.291,.06,.067,.126)
-        lamp(light,.083,1.198,.356,.034,.035,.007)
+        // Minigun M134: cajón con motor eléctrico, seis cañones que giran y cinta desde la mochila.
+        b(ink,.083,1.1,.25,.15,.15,.3)
+        b(steel,.083,1.19,.2,.085,.07,.2)
+        beam(ink,[.083,1.19,.3],[.083,1.27,.16],.018,6)
+        lamp(light,.083,1.17,.37,.05,.03,.02)
+        b(0x59613c,0,.95,-.36,.4,.4,.2)
+        b(teamColor,0,1.16,-.36,.41,.035,.21)
+        const belt=[[.2,.99,-.34],[.37,.93,-.16],[.38,.93,.06],[.17,1.06,.22]]
+        for(let i=0;i<3;i++)beam(0xc79a3f,belt[i],belt[i+1],.036,6)
+        const cluster=new T.Group(),gun=batch(cluster)
+        cluster.name='canones'
+        cluster.position.set(.083,1.1,.4)
+        for(let i=0;i<6;i++){
+          const x=.055*Math.cos(i*P/3),y=.055*Math.sin(i*P/3)
+          gun.beam(i%2?0x6b7278:0x3d4347,[x,y,0],[x,y,.56],.019,6)
+        }
+        gun.beam(ink,[0,0,0],[0,0,.07],.085,12)
+        gun.beam(ink,[0,0,.28],[0,0,.32],.08,12)
+        gun.beam(ink,[0,0,.49],[0,0,.53],.08,12)
+        gun.finish();root.add(cluster)
       }
       break
     }
@@ -1006,11 +1098,11 @@ function build(type,team){
         beam(steel,[0,.787,.829],[0,1.087,.69],.022)
       }else{
         // Blindado de reconocimiento. Carrocería facetada y sensores ópticos.
-        loft(0x465552,[[.416,1.245,1.798,.211],[.646,1.293,1.676,.221],[.793,1.083,1.351,.18,0,-.086]])
+        loft(0x66705a,[[.416,1.245,1.798,.211],[.646,1.293,1.676,.221],[.793,1.083,1.351,.18,0,-.086]])
         plinth(teamColor,0,.77,-.094,1.107,.046,1.372,.194)
         loft(teamColor,[[.813,.933,.952,.214,0,.043],[1.034,.83,.701,.159,0,-.062],[1.091,.721,.647,.162,0,-.079]],.088,2)
         loft(glass,[[.854,.819,.883,.172,0,.052],[1.107,.719,.665,.152,0,-.063]],.088,2)
-        plinth(0x536765,0,1.108,-.063,.751,.045,.693,.15)
+        plinth(0x77806a,0,1.108,-.063,.751,.045,.693,.15)
         for(const s of [-1,1]){
           beam(steel,[s*.238,.851,.493],[s*.206,1.123,.271],.026)
           b(dark,s*.476,.836,-.163,.115,.11,.462)
@@ -1036,6 +1128,66 @@ function build(type,team){
         for(let i=0;i<4;i++)b(ink,0,.833,-.681+i*.063,.625,.035,.034)
         antenna(-.359,.816,-.484,.524)
       }
+      break
+    }
+    case 'tomahawk': {
+      // Chasis blindado de cuatro ejes, cabina adelante y contenedor de cuatro tubos.
+      for(const z of [-.76,-.33,.24,.67])spin(0,.215,z,'x',16,({cyl,b})=>{
+        for(const s of [-1,1]){
+          cyl(tire,s*.5,0,0,.215,.2,14,.215,[0,0,P/2])
+          cyl(steel,s*.608,0,0,.115,.024,10,.115,[0,0,P/2])
+          cyl(ink,s*.622,0,0,.055,.02,8,.055,[0,0,P/2])
+          for(let j=0;j<8;j++){
+            const a=j*P/4
+            b(0x272b2a,s*.505,.211*Math.cos(a),.211*Math.sin(a),.19,.02,.07,[a,0,0])
+          }
+        }
+      },true)
+      loft(dark,[[.19,.72,1.86,.1],[.36,.8,2,.1],[.45,.8,2,.1]])
+      loft(0x66705a,[[.43,1.16,2.02,.13],[.56,1.2,2.06,.14],[.64,1.1,1.96,.14]])
+      for(const s of [-1,1]){
+        b(teamColor,s*.565,.6,-.1,.1,.065,1.72)
+        b(0x66705a,s*.6,.47,-.045,.055,.17,.3)
+        b(steel,s*.632,.47,-.045,.014,.11,.22)
+        // Patas estabilizadoras.
+        b(steel,s*.5,.3,-1,.09,.34,.08)
+        b(dark,s*.5,.13,-1,.17,.035,.15)
+        lamp(0xff3022,s*.38,.53,-1.035,.14,.05,.025)
+        lamp(0xfff9df,s*.4,.52,1.035,.15,.07,.03)
+      }
+      // Cabina facetada con parabrisas estrecho y visera.
+      loft(0x66705a,[[.62,1.06,.66,.1,0,.67],[.84,1.02,.62,.1,0,.66],[1.06,.84,.44,.09,0,.6]])
+      loft(glass,[[.85,1.03,.63,.1,0,.66],[.99,.91,.51,.09,0,.625]],.088,2)
+      plinth(teamColor,0,1.05,.6,.8,.045,.42,.08)
+      for(const s of [-1,1])beam(steel,[s*.17,.85,.975],[s*.14,1.05,.83],.018)
+      b(ink,0,.6,1.02,.42,.09,.04)
+      // Radar de guiado y antena.
+      cyl(steel,.22,1.13,.56,.05,.09,10)
+      b(dark,.22,1.22,.58,.2,.13,.06,[-.25,0,0])
+      lamp(light,.22,1.225,.615,.12,.05,.012,[-.25,0,0])
+      antenna(-.3,1.08,.5,.5)
+      b(dark,0,.69,-.72,.66,.12,.34)
+      const launcher=new T.Group(),part=batch(launcher)
+      launcher.name='lanzador'
+      // El eje está atrás: al desplegar se levanta la boca de los tubos.
+      launcher.position.set(0,.8,-.82)
+      part.b(0x77806a,0,.16,.56,.82,.44,1.16)
+      part.b(teamColor,0,.16,.2,.84,.46,.1)
+      part.b(teamColor,0,.16,.95,.84,.46,.1)
+      for(const s of [-1,1]){
+        part.b(steel,s*.425,.16,.56,.02,.05,1.1)
+        for(let j=0;j<3;j++)part.b(dark,s*.42,.16,.34+j*.22,.018,.34,.03)
+      }
+      for(const x of [-.2,.2])for(const y of [.055,.265]){
+        part.cyl(dark,x,y,1.15,.096,.05,16,.096,[P/2,0,0])
+        part.cyl(ink,x,y,1.172,.082,.02,16,.082,[P/2,0,0])
+        // Ojiva a la vista en cada tubo.
+        part.put(new T.SphereGeometry(.066,12,8),white,x,y,1.17,1,1,1.3)
+        part.put(new T.SphereGeometry(.03,8,6),0xc8452f,x,y,1.237,1,1,1)
+        part.cyl(ink,x,y,-.03,.08,.03,12,.08,[P/2,0,0])
+      }
+      part.finish()
+      root.add(launcher)
       break
     }
     case 'heli': {
@@ -1189,8 +1341,8 @@ function build(type,team){
     default: throw new Error('Tipo de modelo desconocido '+type)
   }
   finish()
-  if(['worker','tank','heli','plane','boat','drone','turret','tower','nuclear','factory','hq','barracks','lab','silo','hydro'].includes(type)){
-    const paint=['worker','tank','heli','plane','boat','drone','turret','tower'].includes(type)
+  if(['worker','tank','tomahawk','heli','plane','boat','drone','turret','tower','nuclear','factory','hq','barracks','lab','silo','hydro'].includes(type)){
+    const paint=['worker','tank','tomahawk','heli','plane','boat','drone','turret','tower'].includes(type)
     root.traverse(o=>{
       const attr=o.geometry?.attributes.finish
       if(!attr)return
@@ -1207,10 +1359,37 @@ function build(type,team){
 
 const foam=new T.MeshBasicMaterial({color:0xdeffff,transparent:true,opacity:.48,depthWrite:false})
 const streak=new T.PlaneGeometry(.15,3.6)
+// Halo compartido sin luces dinámicas. El núcleo recorre el borde de la baliza.
+let beaconMaterial
+function addBeacon(root){
+  if(!beaconMaterial){
+    const size=64,data=new Uint8Array(size*size*4)
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      const d=Math.hypot(x-31.5,y-31.5)/32,core=Math.exp(-65*d*d)
+      data.set([255,4+128*core,3+62*core,255*Math.max(0,1-d)**2],(y*size+x)*4)
+    }
+    const map=new T.DataTexture(data,size,size)
+    map.magFilter=T.LinearFilter
+    map.needsUpdate=true
+    beaconMaterial=new T.SpriteMaterial({map,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending})
+  }
+  const glow=new T.Sprite(beaconMaterial)
+  glow.visible=false
+  glow.raycast=()=>{}
+  root.add(glow)
+  root.userData.signal=(active,time)=>{
+    glow.visible=!!active
+    if(!active)return
+    const angle=time*2*P
+    glow.position.set(.24*Math.sin(angle),3.57,.24*Math.cos(angle))
+    glow.scale.setScalar(2+.58*Math.cos(angle))
+  }
+}
 export function model(type,team=0){
   const key = type+'_'+team
   if(!cache.has(key))cache.set(key,build(type,team))
   const root = cache.get(key).clone()
+  if(type==='siren')addBeacon(root)
   if(type==='boat'){
     const passengers=Array.from({length:4},(_,i)=>root.getObjectByName('infante'+i))
     const wake=new T.Group()
@@ -1244,7 +1423,7 @@ export function model(type,team=0){
     const head=root.getObjectByName('turretHead')
     root.userData.aim=yaw=>{head.rotation.y=yaw}
   }
-  if(type==='soldier'||type==='para'||type==='gunner'||type==='architect'||type==='engineer'||type==='geologist'){
+  if(type==='soldier'||type==='para'||type==='gunner'||type==='cluster'||type==='architect'||type==='engineer'||type==='geologist'){
     const arm=root.children.find(o=>o.userData.hammer)
     const legs=root.children.filter(o=>o.userData.leg)
     root.userData.animate=(time,moving,swing=-1)=>{
@@ -1257,7 +1436,20 @@ export function model(type,team=0){
       }
     }
   }
-  if(type==='gunner'){
+  if(type==='soldier'){
+    const barrels=root.getObjectByName('canones')
+    // age son los segundos desde la última bala. Tras la ráfaga el motor se frena de a poco.
+    root.userData.spin=(age,dt)=>{barrels.rotation.z+=24*dt*Math.exp(-3*Math.max(0,age-.35))}
+  }
+  if(type==='tomahawk'){
+    const launcher=root.getObjectByName('lanzador')
+    root.userData.deploy=(p,kick)=>{
+      launcher.rotation.x=-.82*p*p*(3-2*p)
+      launcher.position.z=-.82-.07*kick
+    }
+    root.userData.deploy(0,0)
+  }
+  if(type==='gunner'||type==='cluster'){
     const mortar=root.getObjectByName('mortero'),barrel=root.getObjectByName('cano'),pack=root.getObjectByName('tubo')
     const legs=root.children.filter(o=>o.userData.leg)
     // p va de 0 (plegado) a 1 (listo). kick es el retroceso de 1 a 0 tras el disparo.

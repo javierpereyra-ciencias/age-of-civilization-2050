@@ -1,7 +1,7 @@
 import {defs,crew,isSource} from './sim.js'
 
 export const armed=u=>defs[u.type].unit&&Boolean(defs[u.type].hit)&&!crew.includes(u.type)
-const order=['wind','solar','hydro','nuclear','silo','tower','turret','barracks','factory','lab','hq']
+const order=['wind','solar','hydro','nuclear','silo','tower','turret','siren','barracks','factory','lab','hq']
 
 // Un objetivo por tipo y ciudad: el más cercano a la tropa. Primero las fuentes de energía.
 export function targets(g,from){

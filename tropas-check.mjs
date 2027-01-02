@@ -42,7 +42,7 @@ try{
  // La fábrica ya no ofrece transporte. Los mineros se piden y se ponen a trabajar solos.
  await click('factory')
  assert.equal(await page.locator('[data-key=truck]').count(),0)
- assert.equal(await page.locator('#commands [data-key]').count(),3)
+ assert.equal(await page.locator('#commands [data-key]').count(),4)
  await step(24000)
  const ids=(await own('soldier')).map(s=>s.id)
  assert.equal(ids.length,4)

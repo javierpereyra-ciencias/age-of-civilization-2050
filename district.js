@@ -184,7 +184,7 @@ export function district(scene,initial,marks){
    if(!d.unit&&e.team>=0&&urbanBuilding(e))buildings[e.team]++
    if(d.air||e.fall>0||n===512)continue
    const r=d.radius*(d.unit?1.36:1.38)
-   if(e.type==='tank'||e.type==='worker'){
+   if(e.type==='tank'||e.type==='tomahawk'||e.type==='worker'){
     // La sombra de contacto sigue el largo y la orientación del chasis.
     mat.makeRotationY(e.yaw||0).scale(footprint.set(r*.79,1,r*1.12))
    }else mat.makeScale(r,1,r)

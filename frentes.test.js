@@ -5,7 +5,7 @@ import {Worker,isMainThread,workerData} from 'node:worker_threads'
 // Cada escenario lee location.hash al cargar world.js y necesita su propia
 // caché de módulos. Verificamos el cruce físico además del destino ordenado.
 if(isMainThread){
-  for(const map of ['valle','cordillera','delta'])test(map+' divide una ofensiva en dos frentes transitables',()=>new Promise((resolve,reject)=>{
+  for(const map of ['valle','cordillera','delta','pampa'])test(map+' divide una ofensiva en dos frentes transitables',()=>new Promise((resolve,reject)=>{
     const worker=new Worker(new URL(import.meta.url),{workerData:map})
     worker.once('error',reject)
     worker.once('exit',code=>code?reject(new Error('Falló '+map)):resolve())

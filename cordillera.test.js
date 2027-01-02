@@ -169,7 +169,7 @@ test('Austral puede ganar en Cordillera mediante órdenes públicas',()=>{
   const hq=first(g,'hq'),engineer=first(g,'engineer'),lab=first(g,'lab'),factory=first(g,'factory')
   if(engineer&&engineer.task!=='build'&&count('turret')<Math.min(3,1+Math.floor(i/50)))
    [[36,82],[36,76],[37,87]].some(([x,z])=>!g.build(engineer.id,'turret',x,z))
-  const upgrade=['weapons','advanced'].find(key=>!g.teams[0].tech.includes(key))
+  const upgrade=['weapons','advanced','auto'].find(key=>!g.teams[0].tech.includes(key))
   if(upgrade&&lab?.progress===1&&!lab.queue.length)g.research(lab.id,upgrade)
   if(hq&&!hq.queue.length&&count('worker')<7)g.train(hq.id,'worker')
   if(hq&&!hq.queue.length&&!engineer)g.train(hq.id,'engineer')
@@ -179,6 +179,8 @@ test('Austral puede ganar en Cordillera mediante órdenes públicas',()=>{
    const army=g.entities.filter(e=>e.team===0&&defs[e.type].unit&&defs[e.type].hit)
    if(army.length>=10)assert.equal(g.order(army.map(e=>e.id),target.x,target.z,target.id),undefined)
   }
+  // Los rivales hackean vehículos desde los 6 minutos: Austral usa la misma herramienta.
+  if(g.hijack(null,1))g.hijack(null,2)
   for(let j=0;j<20;j++)g.step(step)
  }
  assert.ok(g.teams[0].tech.includes('advanced'))

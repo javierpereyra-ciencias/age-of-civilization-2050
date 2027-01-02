@@ -23,7 +23,7 @@ try{
  await page.click('#start');await step(100)
  await page.keyboard.press('r');await step(50)
  assert.equal((await state()).war,true)
- assert.equal(await page.locator('#commands [data-key]').count(),6)
+ assert.equal(await page.locator('#commands [data-key]').count(),8)
  assert.equal(await need('tank').getAttribute('data-state'),'yes')
  assert.equal(await need('heli').getAttribute('data-state'),'no')
  assert.match(await need('heli').innerText(),/laboratorio|Automatización|Aeronáutica/)

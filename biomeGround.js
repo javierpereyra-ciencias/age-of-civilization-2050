@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {cordillera,delta,size} from './world.js'
+import {cordillera,delta,size,pampa} from './world.js'
 
 // Ruido de valores periódico. El período explícito evita costuras en el mapa.
 const hash=(i,j)=>{
@@ -117,6 +117,7 @@ export function groundMaterial(marks){
   const mat=new T.MeshLambertMaterial({vertexColors:true})
   if(cordillera)mat.defines={...mat.defines,PASO_ANDINO:1}
   if(delta)mat.defines={...mat.defines,PARANA:1}
+  if(pampa)mat.defines={...mat.defines,PAMPA:1}
   const detail=stoneMap()
   mat.userData.stone=detail
   const micro=meadowMap()
@@ -175,6 +176,10 @@ export function groundMaterial(marks){
         float blades=thatch.r-.5;
         float patchiness=thatch.b*.42+sand.b*.31+wet*.79+dust*.82;
         vec3 meadow=mix(diffuseColor.rgb,vec3(.365,.242,.073),smoothstep(.29,.68,patchiness)*.72);
+        #ifdef PAMPA
+          snow=0.;
+          meadow=mix(meadow,vec3(.115,.179,.043),smoothstep(.05,.69,wet+.28)*.54);
+        #endif
         #ifdef PARANA
           // Bajíos húmedos y albardones cubiertos de pasto.
           snow=0.;

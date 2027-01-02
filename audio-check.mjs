@@ -92,7 +92,7 @@ try{
  // Cada arma se distingue de las demás y se oye en un parlante de celular, que casi no da graves.
  const arms=await page.evaluate(async()=>{
   const {createAudio}=await import('/audio.js'),out={}
-  for(const weapon of ['soldier','hq','turret','tower','tank','gunner','heli','drone','para']){
+  for(const weapon of ['soldier','hq','turret','tower','tank','gunner','cluster','heli','drone','para']){
    let seed=741
    Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
    const ctx=new OfflineAudioContext(2,48000,48000),audio=createAudio(ctx),camera={x:60,z:60,a:0,d:39}
@@ -121,6 +121,46 @@ try{
   assert.ok(gap>.12,a+' y '+b+' suenan demasiado parecido: '+gap.toFixed(3))
  }))
  console.log('armas',Object.fromEntries(list.map(([k,v])=>[k,+v.phone.toFixed(4)])))
+ // La sirena se sostiene, se oye en un celular y supera a los disparos. En crisis ulula más rápido.
+ const alarms=await page.evaluate(async()=>{
+  const {createAudio}=await import('/audio.js'),out={}
+  for(const [name,hp,raid] of [['capital',1500],['critica',300],['misil',1500,true]]){
+   const ctx=new OfflineAudioContext(1,48000*12,48000),audio=createAudio(ctx)
+   const list=raid?[]:[{id:1,type:'siren',team:0,hp:220,sounding:true,x:60,z:60,progress:1},{id:2,type:'hq',team:0,hp,maxHp:1500,x:60,z:60,progress:1}]
+   audio.raid?.(!!raid)
+   audio.update({x:60,z:60,a:0,d:39},list)
+   const b=await ctx.startRendering(),o=new OfflineAudioContext(1,48000*12,48000),q=o.createBufferSource(),f=o.createBiquadFilter()
+   f.type='highpass';f.frequency.value=700;q.buffer=b;q.connect(f).connect(o.destination);q.start()
+   const d=(await o.startRendering()).getChannelData(0),rms=(a,z)=>Math.sqrt(d.subarray(a*48000,z*48000).reduce((n,v)=>n+v*v,0)/((z-a)*48000))
+   const raw=b.getChannelData(0);let peak=0;for(const v of raw)peak=Math.max(peak,Math.abs(v))
+   out[name]={inicio:+rms(1,3).toFixed(4),sostenida:+rms(9.5,11.5).toFixed(4),pico:+peak.toFixed(3)}
+  }
+  return out
+ })
+ console.log('sirena',alarms)
+ for(const [name,{inicio,sostenida,pico}] of Object.entries(alarms)){
+  assert.ok(inicio>.05&&sostenida>.035,name+' debe oírse claramente')
+  assert.ok(pico<.98,name+' no debe saturar')
+ }
+ // La M134 zumba a su cadencia: la energía de la ráfaga se repite unas 66 veces por segundo.
+ const beat=await page.evaluate(async()=>{
+  const {createAudio}=await import('/audio.js')
+  let seed=741
+  Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+  const ctx=new OfflineAudioContext(2,48000,48000),audio=createAudio(ctx)
+  audio.update({x:60,z:60,a:0,d:39},[])
+  for(let round=0;round<6;round++)audio.effect({type:'shot',weapon:'soldier',x:62,z:60,rounds:6,round})
+  const d=(await ctx.startRendering()).getChannelData(0)
+  let best=0,rate=0
+  for(let hz=30;hz<=150;hz++){
+   let re=0,im=0
+   for(let i=7200;i<26400;i++){const p=2*Math.PI*hz*i/48000;re+=d[i]**2*Math.cos(p);im+=d[i]**2*Math.sin(p)}
+   if(Math.hypot(re,im)>best){best=Math.hypot(re,im);rate=hz}
+  }
+  return {rate}
+ })
+ console.log('minigun',beat)
+ assert.ok(beat.rate>=58&&beat.rate<=74,'Cadencia de la M134: '+beat.rate)
 }finally{
  await browser.close()
 }

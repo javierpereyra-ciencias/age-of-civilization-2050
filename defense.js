@@ -3,7 +3,7 @@ import {armed} from './targets.js'
 import {size} from './world.js'
 
 // Conservamos coordenadas del impacto aunque el edificio desaparezca.
-export function createDefense({g,byId,center,notify,active,mini}){
+export function createDefense({g,byId,center,notify,active,mini,onReinforce}){
  const log=[],panel=document.querySelector('#alarms')
  let expanded=false,collapsed=false,serial=0,previous=''
  function record(e){
@@ -26,8 +26,12 @@ export function createDefense({g,byId,center,notify,active,mini}){
    .sort((a,b)=>distance(a)-distance(b)).slice(0,4)
   if(!troops.length)return notify('Sin tropas disponibles para reforzar')
   const err=g.tactic(troops.map(u=>u.id),'advance',report.x,report.z)
-  notify(err||'Refuerzos en camino · '+troops.filter(u=>u.task==='advance').length)
-  if(!err)jump(report)
+  const sent=troops.filter(u=>u.task==='advance')
+  notify(err||'Refuerzos en camino · '+sent.length)
+  if(!err&&sent.length){
+   onReinforce?.(sent)
+   jump(report)
+  }
  }
  panel.onclick=ev=>{
   if(!active())return

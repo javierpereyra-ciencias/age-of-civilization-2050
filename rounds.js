@@ -13,7 +13,7 @@ const kinds={
  hq:{speed:46,muzzle:.42,hit:.34},
  heli:{speed:50,muzzle:.34,hit:.34},
  drone:{speed:46,muzzle:.22,hit:.24},
- soldier:{speed:46,muzzle:.2,hit:.2}
+ soldier:{speed:50,muzzle:.32,hit:.22}
 }
 export function rounds(scene){
  const list=[],smoke=cloud(scene,capacity),dummy=new T.Object3D(),at=new T.Vector3()

@@ -1,5 +1,5 @@
 import {levels} from './sim.js'
-const names={valle:'Valle Patagónico',cordillera:'Paso Cordillerano',delta:'Delta del Paraná'}
+const names={valle:'Valle Patagónico',cordillera:'Paso Cordillerano',delta:'Delta del Paraná',pampa:'Pampa Abierta'}
 const titles={auto:'Autoguardado',prev1:'Copia anterior',prev2:'Segunda copia',manual1:'Manual 1',manual2:'Manual 2',manual3:'Manual 3'}
 const button=(key,label,primary=false)=>'<button data-file="'+key+'"'+(primary?' class="primary"':'')+'>'+label+'</button>'
 const time=s=>Math.floor((s+1e-6)/60)+':'+String(Math.floor((s+1e-6)%60)).padStart(2,'0')

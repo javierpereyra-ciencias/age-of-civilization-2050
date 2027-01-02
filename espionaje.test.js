@@ -113,3 +113,66 @@ test('La interferencia inhibe disparos de la torre detectada y luego se recupera
   g.step(1)
   assert.equal(fired(),true)
 })
+
+test('El hackeo desvía tropas reales contra la otra ciudad y sobrevive al guardado',()=>{
+  for(const team of [1,2]){
+    const {g,p,find}=setup()
+    assert.equal(g.spy(team,'satellite'),undefined)
+    g.step(8.1)
+    const before=[p.metal,p.crystal],hq=find(3-team,'hq')
+    assert.equal(g.spy(team,'hack'),undefined)
+    assert.deepEqual([p.metal,p.crystal],[before[0]-120,before[1]-65])
+    const {ids,until}=p.spy.hack
+    assert.ok(ids.length>0&&ids.length<=4)
+    assert.equal(until,g.time+45)
+    assert.ok(g.spy(3-team,'hack'))
+    g.step(3)
+    assert.ok(g.load(g.save()))
+    assert.deepEqual(p.spy.hack,{team,ids,until})
+    for(const id of ids)assert.equal(g.byId(id).target,hq.id)
+    const fired=new Set()
+    for(let j=0;j<430;j++){
+      g.step(.1)
+      for(const e of g.events.splice(0)){
+        if(e.type!=='shot')continue
+        const v=g.byId(e.toId)
+        if(ids.includes(e.fromId)&&v?.team===3-team)fired.add(team)
+        if(e.team===3-team&&ids.includes(e.toId))fired.add(3-team)
+      }
+    }
+    assert.equal(fired.size,2)
+    assert.equal(p.spy.hack,null)
+    assert.ok(g.spy(team,'hack'))
+  }
+})
+
+test('El hackeo exige informe, tropas vigentes y dos ciudades sin tregua. No cobra si falla',()=>{
+  const {g,p}=setup()
+  assert.ok(g.spy(1,'hack'))
+  g.spy(1,'satellite')
+  g.step(8.1)
+  const before=[p.metal,p.crystal]
+  g.teams[2].truceUntil=50
+  assert.ok(g.spy(1,'hack'))
+  delete g.teams[2].truceUntil
+  p.tech=[]
+  assert.ok(g.spy(1,'hack'))
+  p.tech=['auto']
+  for(const u of g.entities)if(u.team===1&&u.type!=='hq')u.hp=0
+  assert.ok(g.spy(1,'hack'))
+  assert.deepEqual([p.metal,p.crystal],before)
+})
+
+test('Firmar una tregua con cualquiera de las ciudades cancela las órdenes falsas',()=>{
+  for(const team of [1,2]){
+    const {g,p}=setup()
+    p.crystal=300
+    g.spy(1,'satellite')
+    g.step(8.1)
+    assert.equal(g.spy(1,'hack'),undefined)
+    const {ids}=p.spy.hack
+    assert.equal(g.diplomacy(team,'truce'),undefined)
+    assert.equal(p.spy.hack,null)
+    for(const id of ids)assert.equal(g.byId(id).task,'idle')
+  }
+})

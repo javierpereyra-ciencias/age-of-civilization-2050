@@ -1,13 +1,25 @@
 // El fragmento de la URL también funciona en el HTML autónomo abierto desde disco.
 export const cordillera=globalThis.location?.hash==='#cordillera'
 export const delta=globalThis.location?.hash==='#delta'
-export const size=cordillera||delta?160:120
-export const crossings=cordillera||delta?[24,80,136]:[25,60,95]
-export const bases=cordillera||delta?
+export const pampa=globalThis.location?.hash==='#pampa'
+export const mapName=pampa?'pampa':delta?'delta':cordillera?'cordillera':'valle'
+export const size=pampa?180:cordillera||delta?160:120
+export const crossings=pampa?[18,54,90,126,162]:cordillera||delta?[24,80,136]:[25,60,95]
+export const bases=pampa?
+ [{x:31,z:90},{x:147,z:38,post:{x:146,z:56}},{x:147,z:142,post:{x:146,z:124}}]:
+ cordillera||delta?
  [{x:29,z:80},{x:128,z:33,post:{x:127,z:51}},{x:128,z:127,post:{x:127,z:109}}]:
  [{x:28,z:60},{x:94,z:28,post:{x:94,z:46.5}},{x:94,z:92,post:{x:108,z:76}}]
 export const river=z=>size/2+3*Math.sin(z*.105)+1.3*Math.sin(z*.22)
 export const bridge=z=>crossings.some(p=>Math.abs(p-z)<=3)
+// En cada orilla hay metal y cristal fuera del eje de paso de los convoyes.
+// La paridad de z determina el mineral en la simulación.
+export const pampaDeposits=pampa?[
+ ...crossings.flatMap(z=>[-1,1].flatMap(side=>[
+   [Math.round(river(z))+side*15,z-6],[Math.round(river(z))+side*15,z+7]
+ ])),
+ [25,42],[37,51],[25,138],[37,129],[148,84],[148,97],[166,24],[166,155]
+]:[]
 // Distancia con signo a la orilla más próxima. El cero coincide con la
 // línea de flotación y los valores positivos son tierra firme o isla.
 export const halfWidth=z=>delta?17+5*Math.sin((z-24)*Math.PI/56)**2:4.6
@@ -50,7 +62,16 @@ export function waterSound(x,z){
  }
  return {x:bx,z:bz,calm:delta}
 }
-const peaks=delta?[[3,15,8],[3,121,7],[155,8,7],[155,93,6],[156,154,8]]:cordillera?[
+// Lomas bajas entre vados. Los corredores centrales y los flancos quedan abiertos.
+const peaks=pampa?[
+ [6,6,13],[34,3,10],[63,4,9],[119,4,9],[153,3,10],[176,6,13],
+ [6,174,13],[34,177,10],[63,176,9],[119,176,9],[153,177,10],[176,174,13],
+ [3,54,9],[4,126,9],[177,63,9],[177,117,9],
+ [56,36,8],[63,33,5],[58,72,6],[53,70,5],
+ [58,108,6],[53,110,5],[56,144,8],[63,147,5],
+ [120,36,7],[115,39,5],[126,72,8],[119,69,5],
+ [126,108,8],[119,111,5],[120,144,7],[115,141,5]
+]:delta?[[3,15,8],[3,121,7],[155,8,7],[155,93,6],[156,154,8]]:cordillera?[
  [54,50,14],[45,49,9],[60,55,8],[108,55,12],[103,49,8],
  [54,110,14],[45,111,9],[60,105,8],[108,105,12],[103,111,8],
  [7,8,16],[38,2,13],[62,3,11],[110,2,14],[154,5,19],[158,53,14],

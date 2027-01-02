@@ -37,9 +37,15 @@ En pantallas táctiles el juego empieza en Rendimiento. Podés cambiarlo desde l
 
 ## Escenarios y rutas de ataque
 
-En la portada podés elegir **01 Valle Patagónico** (120 × 120), **02 Paso Cordillerano** o **03 Delta del Paraná** (ambos de 160 × 160). Tras ganar el Valle o el Paso, **Siguiente nivel** abre la presentación del siguiente escenario. Cada partida comienza con su propia base y recursos.
+En la portada podés elegir **01 Valle Patagónico** (120 × 120), **02 Paso Cordillerano** y **03 Delta del Paraná** (160 × 160), o **04 Pampa Abierta** (180 × 180). Tras ganar el Valle o el Paso, **Siguiente nivel** abre la presentación del siguiente escenario. Cada partida comienza con su propia base y recursos.
 
 En Cordillera y el Delta, seleccioná tropas terrestres o un camión. Pulsá **Ruta** o **J** para alternar entre Auto, Norte, Centro y Sur. El círculo amarillo del minimapa marca el puente elegido. Hacé clic en la otra orilla o en un enemigo para dar la orden. La preferencia se mantiene hasta que la cambies. Podés mandar un grupo por el norte y después elegir el sur para otro grupo sin desviar al primero. Los helicópteros vuelan directo. La IA también puede cambiar de puente entre oleadas.
+
+### Pampa Abierta
+
+Este escenario de partida libre ofrece cinco puentes y 28 yacimientos adicionales a los seis iniciales. Cada orilla tiene metal y cristal cerca de los pasos. Seleccioná tropas terrestres y pulsá **J** para elegir Norte, Centro norte, Centro, Centro sur, Sur o Auto. Podés alejar la cámara hasta 99 unidades. Las partidas de Pampa se guardan por separado. La campaña conserva sus tres misiones.
+
+En las partidas con personalidad rival, cada ciudad combina avances directos, flanqueos y ataques simultáneos por dos cruces cuando dispone de tropas suficientes. Al elegir el camino, pesa la distancia, las defensas observadas y los pasos de la última ofensiva. Un fracaso aumenta el costo de volver a usar el mismo paso. Las incursiones pueden dirigirse a instalaciones de producción, laboratorios o fuentes de energía identificadas. Consultá Estadísticas para repasar las maniobras de cada ciudad.
 
 ### Delta del Paraná
 
@@ -116,7 +122,7 @@ Se registran población, extracción acumulada de metal y cristal, generación y
 
 El registro empieza con una muestra cada 10 segundos. En partidas largas se amplía el intervalo para limitar el tamaño de los guardados. Las partidas antiguas comienzan a registrar desde la reanudación y las tropas sin experiencia previa empiezan como reclutas.
 
-## Objetivo de los tres escenarios
+## Objetivo de los cuatro escenarios
 
 Dirigís Austral, la ciudad turquesa. Carmín e Índigo se expanden al otro lado del río. Para ganar, eliminá los dos centros cívicos rivales. En campaña también podés ganar cumpliendo el objetivo del mapa. El mapa está visible desde el inicio. La partida se guarda sola y podés seguirla otro día.
 
@@ -125,7 +131,7 @@ Dirigís Austral, la ciudad turquesa. Carmín e Índigo se expanden al otro lado
 1. Tus tres mineros ya extraen metal y cristal. Encargá dos más en el centro cívico o con **R**. Al salir van solos a un yacimiento.
 2. Con **B** elegís al arquitecto y con **G** al ingeniero, que arma torres y torretas. Seleccioná un edificio y buscá un terreno donde su silueta se vea verde. Hacé clic para iniciar la obra. Si recibe otra orden, la construcción se interrumpe. Podés reanudarla con clic derecho o sumar varios especialistas a la misma obra.
 3. Sumá complejos militares para formar más infantería a la vez y protegé el acceso a la ciudad. Revisá el rayo de la barra superior. El primer número es el consumo y el segundo, la generación. Cada día dura cuatro minutos. Reservá energía para la noche.
-4. Construí un laboratorio para mejorar el suministro, automatizar la extracción o investigar armamento. Pasá el puntero por los botones para conocer costos, duración y requisitos.
+4. Pulsá **Z**, o elegí **Laboratorio** en el centro cívico: el arquitecto lo levanta solo en un terreno libre cercano, por 145 de metal y 55 de cristal. Si querés decidir el lugar, usá el arquitecto (**B**). Cuando termina, **Z** te lleva a él. Cada mejora muestra qué da, cuánto cuesta y qué hace falta antes. Las flechas indican el orden.
 5. Hacé clic izquierdo sobre una unidad y otro en el suelo para moverla. Para formar un grupo, mantené apretado el izquierdo y arrastrá un marco sobre tus unidades. El número indica cuántas seleccionás. Soltá y hacé clic en el destino. El grupo sigue seleccionado para la próxima orden. Con Esc lo deseleccionás.
 6. Seleccioná tus tropas y hacé clic izquierdo o derecho sobre una unidad o edificio rival para atacar. Para consultar los datos de un rival, deseleccioná antes con Esc. Las unidades terrestres buscan los puentes, las aéreas cruzan directamente. En reposo las unidades militares responden automáticamente a amenazas cercanas.
 
@@ -268,11 +274,26 @@ El **artillero** (75 de metal y 10 de cristal) pelea con mortero. Al llegar a di
 - **Puntería:** el proyectil tarda más de un segundo en caer. Apunta adonde va el blanco, así que quien cambia de rumbo lo esquiva.
 - Si se mueve, pliega el mortero y debe volver a apoyarlo. Tiene poca vida: conviene llevar soldados o blindados adelante.
 
+El **artillero de racimo** (110 de metal y 35 de cristal) pide **Armamento I**. Viste uniforme arena, chaleco ocre y sombrero de ala ancha, con granadas naranjas:
+
+- **Alcance:** 11. No puede tirar a menos de 4,5 ni contra aeronaves.
+- **Daño:** el proyectil se abre en el aire y reparte 8 bombas de 36 en un radio de 4,2, cada 5 segundos. Cada una daña 1,8 a su alrededor.
+- **Para qué sirve:** castiga grupos de tropas. Contra edificios hace un 70 % menos; para eso conviene el artillero común.
+- Con Armamento I, los rivales lo alternan con el artillero común.
+
+El **lanzador Tomahawk** (320 de metal y 180 de cristal) es la unidad más cara. Sale de la fábrica y pide **Armamento II**:
+
+- **Alcance:** 18, más que cualquier defensa. No puede tirar a menos de 4.
+- **Daño:** 120 en una zona de 2,6, un 25 % más a edificios y un 50 % más a aeronaves. El misil es guiado y sigue al blanco.
+- **Ritmo:** se detiene, despliega los tubos en 1,2 segundos y lanza cada 7.
+- **Debilidades:** es lento, pisa minas y queda indefenso de cerca. Llevalo con escolta.
+- En Normal cada rival puede tener uno y en Difícil dos. En Tranquila no lo usan.
+
 Cada edificio admite hasta cinco pedidos en cola.
 
 ## Infantería y armamento
 
-Reclutá soldados en el centro cívico (45 de metal cada uno). Van a pie. En el Delta cruzan el río en lancha.
+Reclutá soldados en el centro cívico (45 de metal cada uno). Llevan una minigun M134 con mochila de munición y cañones que giran al disparar. Van a pie. En el Delta cruzan el río en lancha.
 
 En el laboratorio, **Armamento I** mejora el daño un 20 % y **Armamento II** eleva el beneficio total al 40 %. Se aplican a soldados, vehículos armados, aeronaves y torres, incluidos los existentes. Un soldado pasa de 8 a 9,6 y luego a 11,2 de daño por ráfaga.
 
@@ -345,6 +366,7 @@ Tras la explosión, los restos arden hasta los 5,7 segundos desde el impacto. Al
 | Espacio / M | Centro cívico / ejército |
 | Y / T | Tácticas / ir al último ataque |
 | B / G / N | Recorrer arquitectos / ingenieros / mineros |
+| Z | Construir el laboratorio o ir a él |
 | R / X | Reclutar / lista de objetivos |
 | C | Lanzar una cortina de humo con los blindados elegidos |
 | I / U | Seleccionar infantería a pie / desembarcar de la lancha |
@@ -394,7 +416,7 @@ El servidor de desarrollo muestra la dirección en la terminal. Usá otra termin
 Consultá [la documentación técnica](TECNICA.md) y [el informe de pruebas](PRUEBAS.md).
 
 ### Sonido 3D
-Hay nueve sonidos de armas con muestras generadas con Sound y mezcladas para el juego. Se distinguen fusil, ametralladora del centro cívico, torreta, antiaérea, cañón del blindado, mortero, helicóptero, dron y RPG. También tienen muestras propias las explosiones, las minas, los impactos y el agua. El HTML incluye todos los efectos.
+Hay ocho sonidos de armas con muestras generadas con Sound y mezcladas para el juego. La M134 del soldado se sintetiza aparte: zumba a 66 disparos por segundo y deja oír el motor eléctrico que frena. También se distinguen ametralladora del centro cívico, torreta, antiaérea, cañón del blindado, mortero, helicóptero, dron y RPG. También tienen muestras propias las explosiones, las minas, los impactos y el agua. El HTML incluye todos los efectos.
 
 El cauce se escucha al acercar la cámara a la costa. El volumen y la posición se calculan desde la orilla más cercana, incluidas las islas. Sobre el agua la corriente queda centrada. Tiene un canal reservado aunque haya muchos vehículos cerca.
 
@@ -403,7 +425,15 @@ Con auriculares estéreo, iniciá la partida y dejá el helicóptero a un costad
 Para escuchar la actividad industrial, acercate a la fábrica y encargá un blindado. La prensa se oye mientras haya unidades en producción. En campo abierto se distinguen las ráfagas, las aves de día y los grillos de noche. Las fachadas producen reflejos breves y en la montaña los sonidos tardan más en apagarse.
 
 ### Radio de Austral
-Las voces en castellano rioplatense vienen incluidas en Jugar.html. Cuando atacan cualquier edificio, fuente de energía, defensa u obra de Austral, la radio alterna «¡Defiendan, boludos!» y «¡Fuego en el hoyo!» entre ataques. El aviso identifica el componente afectado. Cada estructura tiene su propia espera de 15 segundos. Los ataques que comienzan dentro de tres segundos se agrupan en un único llamado con los nombres de los objetivos. Si una tropa terrestre o aérea devuelve el fuego contra el agresor en los primeros cuatro segundos, responde por radio. Las dos exclamaciones usan la voz argentina de la jefa de operaciones de Sound. «Perdimos la capital» se reserva para la derrota definitiva. Durante el grito bajan los efectos de combate y se conserva la respuesta por radio hasta que termina. Elegí un arquitecto con B o un blindado con el mouse. Probá tres selecciones rápidas del mismo tipo para escuchar una respuesta informal. Incluye «Che, boludo, ¿qué pasa?». Hay una espera de 20 segundos entre bromas.
+Jugar.html incluye 76 clips de radio en castellano rioplatense. Los avisos de emergencia bajan el volumen del combate. La operadora alterna mensajes de defensa y las tropas responden si disparan contra el agresor en los primeros cuatro segundos. Al pulsar **Reforzar**, la confirmación se activa cuando al menos una unidad recibe la orden de avanzar.
+
+**Alarma de la capital**
+
+- El indicador amarillo avisa de combatientes rivales visibles cerca del centro cívico. Tocá el indicador para centrar la cámara.
+- Un impacto enemigo en el centro activa la baliza y la sirena. Suena como una sirena antiaérea: arranca grave, sube y ulula. Con el 30 % de vida o menos, o con un misil en vuelo, ulula rápido y más agudo. La radio la baja un poco, pero no la tapa. Se apaga a los seis segundos del último impacto.
+- Cada ciudad nueva empieza con una torre de cuatro altavoces. Tiene 220 PV. Derribarla silencia la sirena, pero siguen la radio y el indicador. Con un ingeniero (**G → Alarma**) podés reconstruirla por 60 de metal y 5 de cristal. Las partidas antiguas también permiten construirla.
+
+Elegí un arquitecto con B o un blindado con el mouse. Probá tres selecciones rápidas del mismo tipo para escuchar una respuesta informal. Incluye «Che, boludo, ¿qué pasa?». Hay una espera de 20 segundos entre bromas.
 
 Con M seleccionás el ejército. Si hay unidades terrestres y aéreas en el grupo, ambas tripulaciones se turnan al responder a tus órdenes. Dejá terminar cada respuesta para escuchar la siguiente. La central anuncia ataques, obras, unidades, investigaciones, problemas de energía y el resultado de la partida. El parlante controla también las voces.
 
@@ -420,6 +450,9 @@ Abrí **Operaciones** con **O** o el botón del globo. El reloj se detiene mient
 - El trueque entrega 70 de metal por 25 de cristal del rival. Cada socio necesita 45 segundos para repetirlo.
 - Una tregua cuesta 120 de metal y 40 de cristal. Dura 60 segundos y deben pasar 180 desde la firma para renovarla. El otro rival sigue combatiendo. No podés lanzar misiles durante una tregua ni pactar con un misil en vuelo.
 - Un dron libre puede reconocer la base rival y regresar. Con laboratorio y Aeronáutica podés solicitar una observación satelital de 8 segundos. Los informes reflejan los contactos observados y caducan al minuto. Con laboratorio y Automatización podés interferir durante 20 segundos las antiaéreas detectadas. La tregua impide espiar al firmante.
+- **Hackeo de vehículo.** Con laboratorio y Automatización, elegí un blindado o un helicóptero enemigo y tocá **Hackear**, o usá el botón de Operaciones para tomar el más sano que tengas cerca. Cuesta 150 de metal y 70 de cristal, y se recarga en 120 segundos. Necesitás una unidad o un edificio propio a menos de 14. A los 4 segundos el vehículo cambia de bando para siempre, con su vida y su experiencia, y ataca a su antigua ciudad. Esa ciudad queda protegida de otro hackeo por 120 segundos.
+- **Los rivales también hackean.** Tienen el mismo costo, los mismos requisitos y la misma recarga. Para darte tiempo a prepararte, no lo intentan antes de los 10 minutos en Tranquila, 6 en Normal y 4 en Difícil. Un aviso y un aro amarillo marcan al vehículo. Si lo alejás a más de 18 de sus unidades y edificios, el enlace se corta y pierden lo que gastaron. La misma protección de 120 segundos te cubre a vos, aunque tengas dos rivales.
+- **Hackeo de mando.** Con laboratorio y Automatización, obtené un informe por dron o satélite sobre la ciudad que querés engañar. En su columna, elegí **Hackeo**. Por 120 de metal y 65 de cristal, hasta cuatro tropas detectadas avanzan contra la otra capital durante 45 segundos. Los círculos amarillos del minimapa señalan a las tropas visibles y la línea punteada indica el objetivo. El hackeo se cancela al pactar una tregua con cualquiera de los dos rivales. La recarga es de 180 segundos desde la activación.
 - El centro cívico se amplía según las construcciones terminadas del arquitecto y las tecnologías investigadas. Barrio requiere 5 edificios, Ciudad requiere 6 y 2 tecnologías, y Metrópolis requiere 8 y 4 tecnologías. El apagón apaga las luces y conserva la arquitectura.
 
 El guardado de cada mapa conserva la misión en curso, los acuerdos y los informes. El registro de mejores tiempos es local a cada navegador y se guarda por separado de las copias exportadas.

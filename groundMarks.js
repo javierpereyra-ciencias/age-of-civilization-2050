@@ -46,12 +46,12 @@ export function groundMarks(){
     }
   }
   function impact(e){
-    if(e.type==='blast')stamp(e.x,e.z,1.48,true)
+    if(e.type==='blast'&&!e.air)stamp(e.x,e.z,e.kind==='tomahawk'?2.6:e.kind==='bomblet'?.85:1.48,true)
     if(e.type==='nuke')stamp(e.x,e.z,strikeRules.radius*1.08,true)
     if(e.type==='destroy'){
       const def=defs[e.kind]
       if(e.kind==='mine')stamp(e.x,e.z,1.82,true)
-      else if(e.kind==='tank')stamp(e.x,e.z,1.42,false)
+      else if(e.kind==='tank'||e.kind==='tomahawk')stamp(e.x,e.z,1.42,false)
       else if(def&&!def.unit&&e.kind!=='bridge')stamp(e.x,e.z,def.radius*1.16,false)
     }
   }
@@ -98,7 +98,7 @@ export function groundMarks(){
       next=time+interval
       // Sólo se enlazan posiciones visibles en dos muestras consecutivas.
       const current=new Map()
-      for(const e of live)if(e.type==='tank'&&!water(e.x,e.z)){
+      for(const e of live)if((e.type==='tank'||e.type==='tomahawk')&&!water(e.x,e.z)){
         const prev=previous.get(e),now={x:e.x,z:e.z,path:prev?.path||0}
         if(prev)treads(prev,now)
         current.set(e,now)

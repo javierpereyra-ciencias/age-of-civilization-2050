@@ -4,7 +4,7 @@ import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 import {canopy} from './biomeCanopy.js'
 import {groundMarks} from './groundMarks.js'
 import * as T from 'three'
-import {river,height,bridge,size,crossings,cordillera,bases,delta,shore,halfWidth} from './world.js'
+import {river,height,bridge,size,crossings,cordillera,bases,delta,shore,halfWidth,pampa} from './world.js'
 import {defs} from './sim.js'
 
 // La semilla fija mantiene las mismas costas y bosques en cada partida.
@@ -53,7 +53,19 @@ function mountainRoads(){
   }
   return result
 }
-const roads=cordillera||delta?mountainRoads():[
+// Dos colectoras rodean las lomas, con un camino de ripio por cada puente.
+function pampaRoads(){
+  const [home,north,south]=bases
+  const paths=crossings.map(z=>[[40,z],[62,z],[112,z],[139,z]])
+  paths.push([[home.x,home.z],[40,home.z]])
+  for(const [city,sign] of [[north,-1],[south,1]]){
+    const outer=sign<0?crossings[0]:crossings.at(-1)
+    paths.push([[40,home.z],[43,home.z+sign*18],[40,home.z+sign*36],[40,outer]])
+    paths.push([[139,home.z],[139,home.z+sign*36],[city.x,city.z],[139,outer]])
+  }
+  return paths
+}
+const roads=pampa?pampaRoads():cordillera||delta?mountainRoads():[
   [[28,60],[35,61],[44,61],[51,60],[70,60],[72,58],[72,40],[76,30],[80,27]],
   [[72,58],[71,64],[74,72],[78,88],[81,93]],
   [[44,61],[46,57],[48,47],[49,33],[51,27],[55,25],[72,25],[80,27],[94,28]],
@@ -64,7 +76,7 @@ const segments=roads.flatMap(path=>path.slice(1).map(([a,b],i)=>{
   return {x,z,dx,dz,inv:1/(dx*dx+dz*dz)}
 }))
 function trail(x,z) {
-  if(cordillera||delta?(x<24||x>134||z<18||z>142):(x<25||x>97||z<22||z>98))return 100
+  if(pampa?(x<24||x>154||z<12||z>168):cordillera||delta?(x<24||x>134||z<18||z>142):(x<25||x>97||z<22||z>98))return 100
   let d2=100
   for(const seg of segments){
     const a=x-seg.x, b=z-seg.z
@@ -133,15 +145,16 @@ export function terrain(scene,entities=[]) {
     roots.push([x,z,h*(broad?.52:.37),start,leaves.count(),false,1])
   }
   // Rodales de distinta edad y densidad, con corredores abiertos cerca de los depósitos.
-  const clusters=delta?[[16,68],[15,86],[39,68],[42,94],[26,96],[16,93],[80,45],[81,59],[78,101],[82,116],[53,56],[53,99],[109,69],[108,91]]:
+  const clusters=pampa?[[15,85],[17,98],[25,73],[39,76],[35,107],[49,98],[74,34],[107,73],[75,110],[106,145]]:
+    delta?[[16,68],[15,86],[39,68],[42,94],[26,96],[16,93],[80,45],[81,59],[78,101],[82,116],[53,56],[53,99],[109,69],[108,91]]:
     cordillera?[[16,68],[15,86],[39,68],[42,94],[26,96],[16,93],[40,56],[43,110],[63,61],[62,101],[117,69],[118,91]]:
     [[16,52],[37,48],[20,71],[42,70],[11,64],[33,76],[44,55],[27,45],[9,47],[12,56],[26,49],[39,72]]
-  for(let i=0;i<(delta?222:cordillera?205:157);i++) {
+  for(let i=0;i<(pampa?178:delta?222:cordillera?205:157);i++) {
     const x=range(-12,size+12),z=range(-12,size+12)
     if(hypot(x-bases[0].x,z-bases[0].z)>23)clusters.push([x,z])
   }
   for(const [cx,cz] of clusters){
-    const count=range(8,23),broad=rng()<(delta?.92:cordillera?.075:.36)
+    const count=range(8,23),broad=rng()<(pampa?.77:delta?.92:cordillera?.075:.36)
     for(let j=0;j<count;j++){
       const x=cx+range(-5,5),z=cz+range(-5,5),y=relief(x,z)
       if(bankAt(x,z)<(delta?9.6:5.6)||trail(x,z)<(cordillera?3.65:1.92)||y>2.85||y<-.1||!clear(x,z,1.6))continue
@@ -232,6 +245,7 @@ export function terrain(scene,entities=[]) {
     tint.lerp(color(0x394824),sat((noise(x*.126+5,z*.115)-.44)*1.36))
     if(cordillera)tint.lerp(color(0x587467),sat(.82-abs(x-river(z))*.023+.32*moisture))
     if(delta)tint.lerp(color(0x377633),sat(.56+moisture*.36))
+    if(pampa)tint.lerp(color(0xa5a14c),sat(.38+moisture*.45-abs(x-river(z))*.002))
     tint.multiplyScalar(range(.89,1.12))
     baseTints.push(tint.r,tint.g,tint.b)
     tint.multiplyScalar(occlusion(x,z))
@@ -250,7 +264,7 @@ export function terrain(scene,entities=[]) {
   geo.setAttribute('uv',new T.Float32BufferAttribute(uvs,2))
   geo.setIndex(idx)
   geo.computeVertexNormals()
-  add(new T.Mesh(geo,valleyMaterial),delta?'Delta del Paraná':cordillera?'Paso Cordillerano':'Valle cordillerano',false)
+  add(new T.Mesh(geo,valleyMaterial),pampa?'Llanura pampeana':delta?'Delta del Paraná':cordillera?'Paso Cordillerano':'Valle cordillerano',false)
   // Al despejar una parcela desaparecen también las sombras de contacto.
   const natural=new Float32Array(baseTints)
   function refreshShade(x,z,r){
@@ -270,9 +284,9 @@ export function terrain(scene,entities=[]) {
   // Los claros, las zonas bajas y las orillas reciben especies diferentes.
   const herbStart=leaves.count()
   const herbs=delta?[0x639430,0x9cae4e,0x6ea84a,0x617d27,0x587432]:[0x746c29,0xadb048,0xce9844,0x697027,0x666928,0xc3ab65]
-  for(let i=0;i<(delta?7500:6450);i++){
+  for(let i=0;i<(pampa?9200:delta?7500:6450);i++){
     let a=range(0,size),b=range(0,size)
-    if(i>=6450)a=river(b)+choose([-1,1])*(halfWidth(b)+range(.11,1.2))
+    if(delta&&i>=6450)a=river(b)+choose([-1,1])*(halfWidth(b)+range(.11,1.2))
     const bank=bankAt(a,b), reeds=bank<5.82&&bank>4.7
     if((bank<5.4&&!reeds)||trail(a,b)<1.5||height(a,b)>.36||!clear(a,b,.22))continue
     const count=range(2,5)
@@ -285,7 +299,7 @@ export function terrain(scene,entities=[]) {
     }
     roots.push([a,b,.62,start,leaves.count(),false,1])
   }
-  const trees=add(leaves.mesh(),delta?'Monte ribereño y juncales':'Bosque andino y pastizal')
+  const trees=add(leaves.mesh(),pampa?'Talares y pastizal pampeano':delta?'Monte ribereño y juncales':'Bosque andino y pastizal')
   if(delta)trees.material.color.multiply(color(0xb0ffca))
   const attributes=[rocks.geometry.attributes.position,trees.geometry.attributes.position]
   let nextCheck=0

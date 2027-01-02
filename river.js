@@ -1,7 +1,10 @@
 import * as T from 'three'
 import {river,size as worldSize,crossings,cordillera,delta,shore} from './world.js'
 
-const [north,middle,south]=crossings
+// El tablero y su sombra en el río comparten todos los pasos del escenario.
+const closestLane=sample=>crossings.map((z,i)=>sample(z,i)).reduceRight((a,b)=>'min('+b+','+a+')')
+const deckCenter=crossings.map((z,i)=>i===crossings.length-1?String(river(z)):
+  'deck.z<'+((z+crossings[i+1])/2).toFixed(1)+'?'+river(z)+':').join('')
 const reach=worldSize+102
 const mirrors=new WeakMap()
 const waterLevel=-.45
@@ -236,7 +239,7 @@ function water(scene,field,clock,day,bridgeZ,roots,rain){
     s.uniforms.reflectionMap=mirror.reflection
     s.uniforms.reflectionVP=mirror.project
     s.uniforms.reflectStrength=mirror.enabled
-    const base='uniform float riverClock,riverRain; varying float turbulence; varying vec3 stream; varying vec4 reflectionUV; uniform mat4 reflectionVP; uniform vec3 bridgeZ;\n'
+    const base='uniform float riverClock,riverRain; varying float turbulence; varying vec3 stream; varying vec4 reflectionUV; uniform mat4 reflectionVP; uniform float bridgeZ['+crossings.length+'];\n'
     s.vertexShader='attribute float wake;\n'+base+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       turbulence=wake;
@@ -290,7 +293,7 @@ function water(scene,field,clock,day,bridgeZ,roots,rain){
       float glitter=smoothstep(.31,.51,ripple.x-ripple.y)*smoothstep(.54,.79,grain.a);
       outgoingLight+=riverDay*glitter*vec3(2.9,2.65,2.2);
       float zHit=q.y+.31*reflected.z/max(reflected.y,.14);
-      float bridgeDist=min(abs(zHit-bridgeZ.x),min(abs(zHit-bridgeZ.y),abs(zHit-bridgeZ.z)));
+      float bridgeDist=${closestLane((z,i)=>'abs(zHit-bridgeZ['+i+'])')};
       outgoingLight*=.32+.68*smoothstep(3.12,3.62,bridgeDist);
       float spill=exp(-2.6*abs(bridgeDist-3.45))*smoothstep(.4,.95,flecks.b);
       outgoingLight+=vec3(.22,.112,.04)*spill*(1.-riverDay)*smoothstep(1.1,4.55,bank);
@@ -397,14 +400,14 @@ function bridges(scene,field,day){
     s.fragmentShader='uniform sampler2D grit; uniform float riverDay; varying vec3 deck;\n'+s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec4 patina=texture2D(grit,deck.xz*.36);
-      float distLane=min(abs(deck.z-${north}.),min(abs(deck.z-${middle}.),abs(deck.z-${south}.)));
+      float distLane=${closestLane(z=>'abs(deck.z-'+z.toFixed(1)+')')};
       float tracks=1.-smoothstep(.10,.45,abs(abs(distLane-1.27)-.475));
       float asphalt=step(.039,deck.y)*step(deck.y,.042);
       vec4 dust=texture2D(grit,deck.xz*vec2(.068,.94));
       vec4 chips=texture2D(grit,deck.xz*.227+deck.y*.235);
       diffuseColor.rgb*=(.56+.38*patina.b+.54*chips.a)*(1.-asphalt*tracks*.29);
       // Cuatro manchas de luz por tablero sin doce PointLight adicionales.
-      float cx=deck.z<${((north+middle)/2).toFixed(1)}?${river(north)}:(deck.z<${((middle+south)/2).toFixed(1)}?${river(middle)}:${river(south)});
+      float cx=${deckCenter};
       ${delta?'cx+=14.*clamp(floor((deck.x-cx)/14.+.5),-1.,1.);':''}
       float shoulder=smoothstep(4.3,7.08,abs(deck.x-cx)+.6*(dust.b-.5));
       float seam=abs(fract((deck.x-cx)*.5+.017*patina.b)-.5);
@@ -438,7 +441,7 @@ function bridges(scene,field,day){
 
 export function waterways(scene,roots=[]){
   const field=flowField(),clock={value:0},day={value:1},rain={value:0}
-  const bridgeZ={value:new T.Vector3(north,middle,south)}
+  const bridgeZ={value:new Float32Array(crossings)}
   water(scene,field,clock,day,bridgeZ,roots,rain)
   const {bulbs,parts}=bridges(scene,field,day)
   const update=(time,sun=1,precipitation=0)=>{
@@ -452,7 +455,7 @@ export function waterways(scene,roots=[]){
     for(const {z,mesh} of parts)mesh.visible=zs.includes(z)
     for(let i=0;i<crossings.length;i++){
       const z=crossings[i]
-      bridgeZ.value.setComponent(i,zs.includes(z)?z:-1000)
+      bridgeZ.value[i]=zs.includes(z)?z:-1000
     }
   }
   return update

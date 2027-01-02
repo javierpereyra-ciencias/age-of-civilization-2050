@@ -7,7 +7,7 @@ import {mountain,river,bridge,delta,water} from './world.js'
 // Tiempos en segundos desde el impacto. El humo residual arranca al cesar las llamas.
 const limit=24,ignition=.18,out=5.7,black=9.4,gray=12.4,lifetime=14
 const gravity=11
-const sizes={tank:1,worker:.85,heli:1.3,plane:2.1,drone:.55,boat:1.12,mortar:.52,bridge:1.35}
+const sizes={tank:1,tomahawk:1.25,worker:.85,heli:1.3,plane:2.1,drone:.55,boat:1.12,mortar:.52,bridge:1.35}
 // La capital estalla por tramos y después se derrumba.
 const collapse={from:.75,to:2.9,charges:9,every:.24}
 const slots=84,extra=3*(collapse.charges*7+26),fragments=9
@@ -167,7 +167,7 @@ export function wrecks(scene){
    mesh.position.set(x,y,z)
    mesh.rotation.set(fall?-.21*u:.055,yaw+(fall?u*2.1:0),(id%2?1:-1)*(fall?.51*u:.17),'YXZ')
    mesh.scale.y=mesh.scale.x*(1-.29*fade(0,.25,impact))
-   if(kind==='tank'){
+   if(kind==='tank'||kind==='tomahawk'){
     // Sin rebote, giro ni desplazamiento aunque el impacto sea de un misil.
     // Se desprenden chapas, pero la estructura permanece sobre el terreno.
     y=0

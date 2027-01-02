@@ -4,7 +4,7 @@ import {uploadActive} from './dynamicBuffers.js'
 // Un lote por pieza de prototipo. Los originales mantienen la jerarquía animada
 // y la selección por rayos. Cada instancia conserva su transformación exacta.
 export function fleet(scene){
- const batches=new Map(),moving=new Set(['tank','worker','heli','drone'])
+ const batches=new Map(),moving=new Set(['tank','tomahawk','worker','heli','drone'])
  function prepare(root,type){
   if(!moving.has(type))return
   const parts=[]

@@ -109,6 +109,15 @@ function workshop(){
  tex.generateMipmaps=tex.needsUpdate=true
  return tex
 }
+// Ruido continuo en el espacio del modelo: el camuflaje sigue de una placa a la otra sin cortes.
+const fieldNoise=`
+  float fieldHash(vec3 p){p=fract(p*.3183+vec3(.71,.113,.419));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+  float fieldNoise(vec3 p){
+    vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+    return mix(mix(mix(fieldHash(i),fieldHash(i+vec3(1,0,0)),f.x),mix(fieldHash(i+vec3(0,1,0)),fieldHash(i+vec3(1,1,0)),f.x),f.y),
+      mix(mix(fieldHash(i+vec3(0,0,1)),fieldHash(i+vec3(1,0,1)),f.x),mix(fieldHash(i+vec3(0,1,1)),fieldHash(i+vec3(1,1,1)),f.x),f.y),f.z);
+  }
+`
 export const surface=new T.MeshStandardMaterial({vertexColors:true,map:surfaceAtlas(),normalMap:workshop()})
 surface.onBeforeCompile=function(shader){
   shader.uniforms.damageLevel=this.userData.damageLevel||{value:0}
@@ -116,14 +125,14 @@ surface.onBeforeCompile=function(shader){
   shader.uniforms.valley={value:valley}
   shader.vertexShader='attribute vec4 finish; flat varying vec4 coat; varying vec3 panelPos;\n'+shader.vertexShader
     .replace('#include <uv_vertex>','#include <uv_vertex>\ncoat=finish; panelPos=position;')
-  shader.fragmentShader='uniform float night,damageLevel; flat varying vec4 coat; varying vec3 panelPos; uniform sampler2D valley;\n'+shader.fragmentShader
+  shader.fragmentShader=fieldNoise+'uniform float night,damageLevel; flat varying vec4 coat; varying vec3 panelPos; uniform sampler2D valley;\n'+shader.fragmentShader
     .replace('#include <map_fragment>',`
       vec4 mask=texture2D(map,vMapUv);
       // Acumulación en zócalos y escurrimientos verticales sobre revestimientos.
       vec2 wall=vec2(panelPos.x+panelPos.z*.817,panelPos.y);
       float dirt=texture2D(map,wall*vec2(.87,.19)).r;
       float seam=1.-smoothstep(.0,.18,panelPos.y-.08);
-      float patina=clamp((.88-dirt)*3.+seam*.24,0.,1.)*coat.w;
+      float patina=clamp((.88-dirt)*3.+seam*.24,0.,1.)*(coat.z>=11.?0.:coat.w);
     `)
     .replace('#include <opaque_fragment>',`
       if(coat.z==1. || coat.z==6.){
@@ -148,7 +157,8 @@ surface.onBeforeCompile=function(shader){
     `)
     .replace('#include <roughnessmap_fragment>',`
       float roughnessFactor=min(1.,coat.x+.17*patina);
-      diffuseColor.rgb*=mix(1.,mask.r,coat.w);
+      diffuseColor.rgb*=mix(1.,mask.r,coat.z>=11.?0.:coat.w);
+      float bare=0.;vec2 plate=vec2(0.);
       diffuseColor.rgb*=1.-patina*vec3(.26,.31,.37);
       if(coat.z==1.){
         // Intersección del rayo visual con el fondo de una oficina virtual.
@@ -184,12 +194,56 @@ surface.onBeforeCompile=function(shader){
         if(coat.z!=8.)totalEmissiveRadiance+=diffuseColor.rgb*(.06+night*.41);
       }else if(coat.z==5.){
         totalEmissiveRadiance+=diffuseColor.rgb*(.07+night*.32);
+      }else if(coat.z>=11.){
+        // Tropas y vehículos. Las tramas finas se apagan de lejos para que no titilen.
+        vec3 facing=abs(normalize(cross(dFdx(panelPos),dFdy(panelPos))));
+        plate=facing.y>.62?panelPos.xz:facing.x>facing.z?panelPos.zy:panelPos.xy;
+        float pixel=max(fwidth(plate.x),fwidth(plate.y));
+        if(coat.z==11.||coat.z==13.){
+          float weave=sin(plate.x*240.)*sin(plate.y*240.)*(1.-smoothstep(.004,.013,pixel));
+          float folds=fieldNoise(panelPos*vec3(15.,8.,15.)+4.);
+          if(coat.z==11.){
+            // Camuflaje pixelado de tres tonos.
+            vec3 cell=floor(panelPos*34.)/34.;
+            float blot=fieldNoise(cell*9.)*.68+fieldNoise(cell*21.+9.)*.32;
+            diffuseColor.rgb*=blot<.4?vec3(.5,.52,.5):blot>.6?vec3(1.34,1.27,1.1):vec3(1.);
+          }else{
+            // Correaje cosido: cintas horizontales con costura.
+            float strap=abs(fract(plate.y*13.)-.5)*2.;
+            diffuseColor.rgb*=.8+.3*smoothstep(.12,.3,strap);
+          }
+          diffuseColor.rgb*=(.8+.36*folds)*(1.+.13*weave);
+          float dust=(1.-smoothstep(.06,.5,panelPos.y))*smoothstep(.3,.75,folds+.2)*coat.w;
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.125,.075),dust*.62);
+        }else{
+          vec4 worn=texture2D(normalMap,plate*.83+.21);
+          float broad=fieldNoise(panelPos*3.1+2.)*.7+fieldNoise(panelPos*7.3)*.3;
+          if(coat.z==12.){
+            // Manchas grandes de borde definido, pintadas a mano sobre la chapa.
+            float edge=max(.012,fwidth(broad));
+            diffuseColor.rgb*=mix(vec3(1.12,1.08,.96),vec3(.5,.54,.5),smoothstep(.55-edge,.55+edge,broad));
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.3,.235,.14),.72*(1.-smoothstep(.37-edge,.37+edge,broad)));
+          }
+          if(coat.z==14.)totalEmissiveRadiance+=diffuseColor.rgb*(.05+night*.32);
+          // Juntas entre paneles, saltaduras hasta el metal y polvo acumulado abajo.
+          vec2 joint=abs(fract(plate*2.35+.5)-.5)/2.35;
+          float gap=(1.-smoothstep(.004,.004+max(.005,pixel),min(joint.x,joint.y)))*(1.-smoothstep(.01,.03,pixel));
+          float fleck=fieldNoise(panelPos*31.)*.6+fieldNoise(panelPos*67.)*.4;
+          bare=smoothstep(.7,.76,fleck+.1*worn.a+.07*broad)*(1.-smoothstep(.012,.035,pixel));
+          diffuseColor.rgb*=(.84+.3*fieldNoise(panelPos*vec3(13.,2.4,13.)))*(1.-.5*gap);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.33,.34,.33),bare*.8);
+          float mud=(1.-smoothstep(.1,.78,panelPos.y+.25*broad))*smoothstep(.28,.7,fleck*.5+broad*.6)*coat.w;
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.115,.066),mud*.72);
+          roughnessFactor=mix(mix(roughnessFactor+.2*(worn.b-.7),.34,bare),.95,mud);
+          bare*=1.-mud;
+        }
       }
     `)
     .replace('#include <metalnessmap_fragment>',`
-      float metalnessFactor=coat.y;
+      float metalnessFactor=mix(coat.y,.82,bare);
       vec2 relief=vec2(0.);
-      if(coat.z>=9.){
+      if(coat.z==12.||coat.z>=14.)relief=(texture2D(normalMap,plate*.83+.21).rg*2.-1.)*.28;
+      if(coat.z==9.||coat.z==10.){
         vec4 finishMap=texture2D(normalMap,vNormalMapUv);
         float wear=finishMap.a;
         relief=(finishMap.rg*2.-1.)*(coat.z==9.?.62:.3);
